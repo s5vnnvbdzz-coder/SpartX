@@ -151,6 +151,11 @@
    '<h4>Assistance performance</h4>'+(assistance||'<p>No cycle-linked assistance sets recorded yet.</p>')+
    '<p class="small-copy">Estimated strength and support exposure are observational signals. Different rep schemes, effort, equipment and fatigue limit comparisons; no causal claims or automatic prescription changes.</p></section>';
  }
+ function cycleReview(id,snapshot){
+  const host=$(id);if(!host)return;
+  const report=snapshot?.ascension;
+  host.innerHTML=report?.cycleTrend?cycleTrendPanel(report.cycleTrend):'<h3>Five-week strength &amp; support analysis</h3><p class="small-copy">No active AscensionX cycle.</p>';
+ }
  function intelligence(id,options={}){
   const host=$(id);if(!host)return;
   const data=load();
@@ -171,15 +176,14 @@
   const r=data.ascension,active=r?.status!=='no-cycle',bodybuilding=data.bodybuilding;
   const decisions=global.SXDecisionPolicy?.powerbuilding(r);
   host.innerHTML='<div class="eyebrow">ASCENSIONX · PROGRAMME DECISION ENGINE</div>'+
-   '<h3>Training decisions, grounded in your own linked sessions</h3>'+
+   '<h3>Programme recommendations</h3>'+
    ((!linkedHistory||data.status==='empty'||data.status==='partial')?'<p class="small-copy"><strong>REAL ASCENSIONX CYCLE DATA:</strong> These recommendations use your saved AscensionX logs. Other general Intelligence charts may still be showing demonstration data.</p>':'')+
-   (active?'<p class="small-copy">'+esc(r.message)+'</p>'+
+   (active?
     '<div class="sx-decision-intel-lifts">'+(r.lifts||[]).map(l=>
      '<article class="sx-decision-intel-lift"><div class="sx-decision-row"><strong>'+esc(l.lift)+
      '</strong><small>Cycle week '+l.week+' · '+l.recordedWeeks+' logged week(s)</small></div>'+
-     '<p>'+esc(l.title)+': '+esc(l.reason)+'</p></article>').join('')+'</div>':
+     '<details><summary>'+esc(l.title)+'</summary><p>'+esc(l.reason)+'</p></details></article>').join('')+'</div>':
     '<p class="small-copy">No active AscensionX cycle is available in this browser.</p>')+
-   (active?cycleTrendPanel(r.cycleTrend):'')+
    (active&&decisions?.decisions?.length?
     '<p class="small-copy"><strong>NEXT-SESSION POLICY:</strong> '+esc(decisions.summary)+'</p>'+
      '<div class="sx-decision-intel-lifts">'+decisions.decisions.map(d=>
@@ -193,5 +197,5 @@
    (bodybuilding&&bodybuilding.status!=='no-programme'?'<section id="sxIntelBodyDecisionReview" aria-label="Bodybuilding programme decision review"></section>':'');
   if(bodybuilding&&bodybuilding.status!=='no-programme')body('sxIntelBodyDecisionReview',data);
  }
- global.SXDecisionPanels=Object.freeze({overview,power,body,intelligence,load});
+ global.SXDecisionPanels=Object.freeze({overview,power,body,intelligence,cycleReview,load});
 })(window);

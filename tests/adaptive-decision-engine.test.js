@@ -228,8 +228,6 @@ test('partial and previous-cycle AscensionX logs are excluded without overwritin
  assert.equal(squat.records[1].heaviest,137.5);
  store.set('ascensionx_strength_v1',JSON.stringify({cycle}));
 });
-console.log('Passed '+count+' adaptive programme decision tests.');
-
 test('five-week trend includes every loading week and linked support without duplicating main lifts',()=>{
  const active={id:created,lifts:['Bench Press'],weeks:{'Bench Press':6},currentWeek:6};
  const main=[100,105,95,110,115,60].map((weight,i)=>liftSession('Bench Press',i+1,weight,3,8));
@@ -249,7 +247,11 @@ test('five-week trend includes every loading week and linked support without dup
  assert.equal(trend.lifts[0].slopeKgPerWeek,3.85);
  assert.equal(r.lifts[0].status,'deload');
  for(const w of trend.weeks){assert.equal(w.mainSets,1);assert.equal(w.attachedSets,1);assert.equal(w.supportSets,1);assert.equal(w.supportSessions,1);}
- assert.equal(trend.assistance.find(x=>x.name==='Bench Press').weeks.length,5);
+ const assistance=trend.assistance.find(x=>x.name==='Bench Press');
+ assert.equal(assistance.weeks.length,5);
+ assert.equal(assistance.weeks[0].top.weight,70);
+ assert.equal(assistance.weeks[0].top.reps,8);
+ assert.equal(assistance.weeks[0].top.rpe,7);
  assert.equal(JSON.stringify(input),before);
 });
 test('cycle trend shows missing weeks as missing, not zero estimated strength',()=>{
@@ -261,3 +263,5 @@ test('cycle trend shows missing weeks as missing, not zero estimated strength',(
  assert.equal(r.weeks[0].main.length,0);
  assert.equal(r.lifts[0].points[0].avgRpe,null);
 });
+
+console.log('Passed '+count+' adaptive programme decision tests.');

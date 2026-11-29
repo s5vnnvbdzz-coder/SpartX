@@ -117,3 +117,38 @@ body.sx-intel-obsidian #overviewPage .sx-intel-compact-details .consistency-pane
   gap:8px;
  }
 }
+
+/* Approved compact dashboard: one card, short metrics, clear drilldowns. */
+body.sx-intel-obsidian .page-heading .eyebrow:empty,body.sx-intel-obsidian .page-heading .subtitle:empty{display:none}
+body.sx-intel-obsidian .page-heading{margin-bottom:12px;gap:8px}
+body.sx-intel-obsidian .sx-goal-picker{padding:9px 12px;margin-block:8px;gap:8px}
+body.sx-intel-obsidian .sx-goal-picker #sxGoalDescription{display:none}
+body.sx-intel-obsidian #overviewPage .sx-athlete-overview{padding:16px;gap:12px;margin:0;box-shadow:none!important;background:#101113!important}
+body.sx-intel-obsidian .sx-athlete-cycle-caption{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;margin:0 0 12px}
+body.sx-intel-obsidian #sxOverviewAscensionInsights{min-width:0}
+body.sx-intel-obsidian .sx-athlete-totals .kpi{background:#151618!important;box-shadow:none!important;min-height:92px;border-radius:10px}
+body.sx-intel-obsidian .sx-athlete-totals .kpi-top{font-size:11px}
+body.sx-intel-obsidian .sx-athlete-totals .kpi-sub{font-size:10px;line-height:1.35}
+body.sx-intel-obsidian .sx-athlete-heading{padding-top:12px;margin-top:0;border-top:1px solid #303238}
+body.sx-intel-obsidian #sxOverviewAscensionInsights .sx-athlete-heading{border:0;margin-top:12px;padding-top:0}
+body.sx-intel-obsidian .sx-athlete-heading .text-button{min-height:36px;font-size:10px}
+body.sx-intel-obsidian .sx-athlete-lifts .sx-athlete-lift{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,.55fr) minmax(48px,.35fr);gap:12px;background:transparent!important;box-shadow:none!important;border:0;border-bottom:1px solid #303238!important;border-radius:0;padding:9px 0;min-height:44px;text-align:left;font-size:13px}
+body.sx-intel-obsidian .sx-athlete-lift strong{text-align:right;font-variant-numeric:tabular-nums}
+body.sx-intel-obsidian .sx-athlete-overview .sx-athlete-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;background:transparent!important;border:0!important;box-shadow:none!important;padding:0}
+body.sx-intel-obsidian .sx-athlete-body .sx-intel-anatomy-panel{padding:0;background:transparent!important;border:0!important}
+body.sx-intel-obsidian .sx-athlete-body .sx-intel-anatomy-map .sx-anatomy-view svg{height:clamp(150px,48vw,280px);max-width:100%}
+body.sx-intel-obsidian .sx-athlete-muscle-row{display:block;border:0;padding:5px 0;font-size:11px}
+.sx-athlete-muscle-row>div:first-child{display:flex;justify-content:space-between;gap:4px}
+.sx-athlete-muscle-bar{height:5px;background:#303236;border-radius:3px;overflow:hidden;margin:5px 0 2px}
+.sx-athlete-muscle-bar i{display:block;height:100%;background:#76ce98;border-radius:3px}
+body.sx-intel-obsidian .sx-athlete-note{font-size:10px;line-height:1.45;margin:0}
+body.sx-intel-obsidian .sx-athlete-signal{display:grid;grid-template-columns:20px minmax(0,1fr) 12px;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 0;min-height:44px;border:0;border-bottom:1px solid #303238;background:transparent;color:var(--txt);font:inherit;font-size:13px}
+body.sx-intel-obsidian .sx-athlete-signal span:last-child{color:var(--muted)}
+body.sx-intel-obsidian .sx-athlete-overview .positive{color:#76ce98}
+body.sx-intel-obsidian .sx-athlete-overview .negative{color:#e5b16e}
+body.sx-intel-obsidian #sxCycleTrendHost .sx-cycle-trend{margin:0;padding:0;border:0}
+body.sx-intel-obsidian #performancePage .sx-overview-supporting-training{border:1px solid #303238;border-radius:12px;padding:12px;margin:12px 0}
+body.sx-intel-obsidian #performancePage .sx-overview-supporting-training>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.sx-intel-obsidian #performancePage .sx-overview-supporting-training>summary small{display:block;color:var(--muted);font-size:10px}
+body.sx-intel-obsidian #performancePage .sx-overview-support-toggle{font-size:10px}
+@media(max-width:390px){body.sx-intel-obsidian #overviewPage .sx-athlete-overview{padding:12px;gap:10px}body.sx-intel-obsidian .sx-athlete-overview .sx-athlete-body{gap:8px}body.sx-intel-obsidian .sx-athlete-lifts .sx-athlete-lift{gap:6px;font-size:12px}}

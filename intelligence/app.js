@@ -257,7 +257,38 @@
       kpi('Strength trend',formatPct(delta),deltaSub,'↗')+
       kpi('Training days',format(metrics.activeDays),'Unique '+escapeHtml(lift)+' training days','◷');
   }
+  function renderAthleteOverview(){
+    const a=state.analysis,root=$('sxAthleteOverview');
+    if(!root)return;
+    const period=state.range===0?'All time':'Last '+state.range+' days';
+    $('sxAthletePeriod').textContent=period+' · saved workouts';
+    $('sxAthleteTotals').innerHTML=kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'')+
+      kpi('Working volume',format(a.volumeRange)+' kg','Load × repetitions','');
+    $('sxAthleteLifts').innerHTML=core.map(name=>{
+      const records=a.strength[name].records.filter(r=>r.programme?.week!==6);
+      const first=records[0],last=records.at(-1);
+      const delta=records.length>=2&&first.max>0?100*(last.max/first.max-1):null;
+      const vals=records.map(r=>r.max),lo=Math.min(...vals),hi=Math.max(...vals);
+      const points=vals.map((v,i)=>(vals.length===1?50:i*100/(vals.length-1))+','+(26-20*(v-lo)/(hi-lo||1))).join(' ');
+      const spark=vals.length>=2?'<svg viewBox="0 0 100 30" aria-hidden="true"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>':'';
+      const tone=delta==null||Math.abs(delta)<2?'':delta>0?'positive':'negative';
+      return '<button type="button" class="sx-athlete-lift" data-overview-lift="'+escapeHtml(name)+'"><span>'+escapeHtml(name)+'</span><strong>'+fmtKg(last?.max)+'</strong><span class="sx-athlete-spark '+tone+'">'+spark+'</span><span class="'+tone+'">'+formatPct(delta)+'</span></button>';
+    }).join('');
+    $('sxAthleteMuscles').innerHTML=a.muscleRows.filter(m=>m.sets>0).slice(0,6).map(m=>
+      '<div class="sx-athlete-muscle-row"><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets)+' sets</strong></div>').join('')||'<p>No primary working sets recorded in the last 7 days.</p>';
+    const signals=core.flatMap(name=>{
+      const records=a.strength[name].records.filter(r=>r.programme?.week!==6).slice(-3);
+      if(records.length<3||new Set(records.map(r=>r.id)).size<3)return [];
+      const [first,mid,last]=records;
+      if(!records.every(r=>r.set.rpe!=null&&r.max>0)||!records.every(r=>r.set.reps===first.set.reps))return [];
+      if(last.set.weight===first.set.weight&&last.set.rpe<=first.set.rpe-1)return [name+': same load and reps at lower RPE.'];
+      if(records.every(r=>Math.abs(r.max/first.max-1)<=.02)&&last.set.rpe>=first.set.rpe&&mid.set.rpe>=first.set.rpe)return [name+': three comparable exposures with stable estimated strength; review recovery and technique before changing assistance.'];
+      return [];
+    });
+    $('sxAthleteSignals').textContent=signals.length?signals.join(' • '):'No repeated comparable plateau signal established in this range. Continue logging load, reps and RPE.';
+  }
   function renderOverview(){
+    renderAthleteOverview();
     // Read-only AscensionX cycle insights take priority over accessory history.
     // General charts may use demo data; this panel must never use those figures.
     window.SXDecisionPanels?.overview?.('sxOverviewAscensionInsights');
@@ -356,6 +387,8 @@
         }catch(_){}
       }
       mapNode.innerHTML=anatomy.render(primary,secondary,{gender});
+      const overviewMap=$('sxAthleteBodyMap');
+      if(overviewMap)overviewMap.innerHTML=anatomy.render(primary,secondary,{gender});
       mapNode.setAttribute('aria-label',primary.size
         ?'Front and back SpartanX muscle map: '+[...primary].join(', ')+' highlighted as trained in the last seven days.'
         :'Front and back SpartanX muscle map: no recognised muscle groups trained in the last seven days.');
@@ -406,6 +439,7 @@
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);
     renderLivePanel();
   });
+  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;setTab('performance')}});
   $('overviewLift').addEventListener('change',e=>{state.overviewLift=e.target.value;renderOverview()});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
   const goalField=$('goalInput');

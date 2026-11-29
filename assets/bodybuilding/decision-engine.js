@@ -250,16 +250,18 @@
      if(day&&!week.supportDays.includes(day))week.supportDays.push(day);
     }else week.attachedSets+=sets.length;
     const key=norm(ex.name),entry=exercises.get(key)||{name:String(ex.name).slice(0,100),weeks:{}};
-    const row=entry.weeks[w]||{week:w,sets:0,volume:0,rpeTotal:0,rpeCount:0};
+    const row=entry.weeks[w]||{week:w,sets:0,volume:0,rpeTotal:0,rpeCount:0,top:null};
     row.sets+=sets.length;row.volume+=sets.reduce((n,z)=>n+Number(z.weight)*Number(z.reps),0);
-    for(const z of sets){const r=numeric(z.rpe);if(r!==null&&r>=6&&r<=10){row.rpeTotal+=r;row.rpeCount++;}}
+    for(const z of sets){const r=numeric(z.rpe),weight=Number(z.weight),reps=Number(z.reps);if(r!==null&&r>=6&&r<=10){row.rpeTotal+=r;row.rpeCount++;}
+     if(!row.top||weight>row.top.weight||weight===row.top.weight&&reps>row.top.reps)row.top={weight,reps,rpe:r!==null&&r>=6&&r<=10?r:null};
+    }
     entry.weeks[w]=row;exercises.set(key,entry);
    }
   }
   weeks.forEach((w,i)=>{w.supportSessions=supportSessions[i].size;w.mainSets=w.main.reduce((n,p)=>n+p.sets,0);});
   const assistance=[...exercises.values()].map(e=>({name:e.name,weeks:Object.values(e.weeks).map(w=>({
    week:w.week,sets:w.sets,volume:round(w.volume,1),avgRpe:w.rpeCount?round(w.rpeTotal/w.rpeCount,1):null,
-   rpeRecorded:w.rpeCount}))}));
+   rpeRecorded:w.rpeCount,top:w.top}))}));
   return {weeks,lifts:trends,assistance,readOnly:true};
  }
  function analyseAscension(cycle,sessions=[],schedule=null,ascensionLogs=[]){

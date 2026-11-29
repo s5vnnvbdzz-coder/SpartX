@@ -12,7 +12,7 @@ const KEY_TO_SLUG={
  adductors:['adductors'],calves:['calves'],
  upper_back:['upper-back'],lats:['lats'],lower_back:['lower-back'],
  back:['upper-back','lats','lower-back'], /* backward-compatible general back */
- shoulders:['deltoids'],traps:['trapezius'],biceps:['biceps'],
+ shoulders:['deltoids'],lateral_delts:['deltoids'],traps:['trapezius'],biceps:['biceps'],
  triceps:['triceps'],forearms:['forearm'],core:['abs','obliques'],
  hip_flexors:[] /* no dedicated hip flexor path: do not color adductors incorrectly */
 };

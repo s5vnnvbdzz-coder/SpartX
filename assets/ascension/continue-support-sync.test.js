@@ -46,7 +46,8 @@ check('fresh Continue import uses active six-week assistance without a new 2.0 p
  const response=t.sync.reconcile(work,d,t.companion,t.storage);
  assert.equal(response.handled,true);assert.equal(response.changed,true);
  assert.equal(work[0],m);assert.equal(JSON.stringify(m.sets),originalMain);
- assert.equal(m.ascensionLink.supportSyncVersion,419);
+ assert.equal(m.ascensionLink.supportSyncVersion,t.sync.VERSION);
+ assert.ok(t.sync.VERSION>=423,'Support migration must include current reconciliation safeguards');
  const plan=t.api.plan(d.exercise,d.week,{},t.storage);
  assert.deepEqual(work.slice(1).map(e=>e.name),Array.from(plan,e=>e.name));
  assert.equal(work[1].name,'Leg Press');
@@ -129,7 +130,7 @@ check('production Continue Training calls the live reconciliation before old nam
   html.indexOf('function import531IntoWorkout('));
  assert.ok(body.includes('SXAscensionContinueSupport?.reconcile?.(work,d,api,localStorage)'));
  assert.ok(body.indexOf('SXAscensionContinueSupport')<body.indexOf('const extras=api.forImport'));
- assert.ok(html.includes('continue-support-sync.js?v=419'));
+ assert.match(html,/<script\b[^>]*\bsrc="[^"\n]*\/continue-support-sync\.js(?:\?v=\d+)?"[^>]*>/);
  assert.ok(html.includes('if(linked||existingUnlinked){'));
  assert.ok(!html.includes('if(window.SXAscensionV2Bridge?.read(localStorage))return;'),
   'An old beta preference must not disable live active-cycle assistance recovery');

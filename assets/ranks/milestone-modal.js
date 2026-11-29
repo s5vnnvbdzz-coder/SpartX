@@ -91,6 +91,7 @@
   $('sxMilestoneCollection').innerHTML=model.categories.map(card).join('');
   ui.hidden=false;
   document.body.classList.add('sx-milestones-open');
+  window.SXModalViewport?.refresh?.();
   ui.querySelector('.sx-milestone-close').focus();
   return true;
  }
@@ -98,6 +99,8 @@
   if(!overlay||overlay.hidden)return;
   overlay.hidden=true;
   document.body.classList.remove('sx-milestones-open');
+  // Release this modal synchronously; preserve ownership of any other open modal.
+  window.SXModalViewport?.refresh?.();
   if(opener?.isConnected&&typeof opener.focus==='function')opener.focus();
   opener=null;
  }

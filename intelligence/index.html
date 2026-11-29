@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="SpartanX Intelligence: athlete performance analytics, strength trends and explainable training insights. Integrated SpartanX performance module.">
   <title>SpartanX Intelligence — Athlete Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <link rel="stylesheet" href="./goal-navigation.css?v=1">
   <link rel="stylesheet" href="../assets/anatomy/muscle-role.css?v=326">
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
@@ -21,14 +21,14 @@
   <script src="../assets/bodybuilding/programme-model.js?v=5" defer></script>
   <script src="../assets/bodybuilding/adaptive-engine.js?v=301" defer></script>
   <script src="../assets/bodybuilding/ascension-companion.js?v=345" defer></script>
-  <script src="../assets/bodybuilding/decision-engine.js?v=305" defer></script>
+  <script src="../assets/bodybuilding/decision-engine.js?v=306" defer></script>
   <script src="../assets/bodybuilding/decision-policy.js?v=306" defer></script>
   <script src="../assets/bodybuilding/adaptive-intelligence.js?v=427" defer></script>
   <script src="../assets/science/evidence-engine.js?v=443" defer></script>
   <script src="../assets/science/volume-intelligence.js?v=443" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=307" defer></script>
-  <script src="./app.js?v=427" defer></script>
+  <script src="./app.js?v=428" defer></script>
   <script src="./return-navigation.js?v=404" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -112,6 +112,17 @@
       </section>
 
       <section class="page active" id="overviewPage" data-page="overview" aria-labelledby="pageTitle">
+        <article class="panel sx-athlete-overview" id="sxAthleteOverview" aria-label="Athlete performance overview">
+          <div class="panel-head"><div><h3>Performance overview</h3><p id="sxAthletePeriod"></p></div></div>
+          <div class="kpi-grid sx-athlete-totals" id="sxAthleteTotals"></div>
+          <div class="sx-athlete-heading"><h3>Strength development</h3><button type="button" class="text-button" data-go="performance">DETAILS ↗</button></div>
+          <div id="sxAthleteLifts" class="sx-athlete-lifts"></div>
+          <p class="sx-athlete-note">Estimated 1RM · linked classic deloads excluded from this comparison. Not tested maximums.</p>
+          <div class="sx-athlete-heading"><h3>Last 7 days · body graph</h3><button type="button" class="text-button" data-go="muscles">DETAILS ↗</button></div>
+          <div class="workload-hero sx-athlete-body"><div class="sx-intel-anatomy-panel"><div id="sxAthleteBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Anterior and posterior muscles trained over the last seven days"></div><div class="sx-intel-anatomy-caption">Bright green: primary · muted green: secondary · grey: no recorded exposure</div></div><div id="sxAthleteMuscles" class="sx-athlete-muscles"></div></div>
+          <div class="sx-athlete-heading"><h3>Training signals</h3><button type="button" class="text-button" data-go="intelligence">DETAILS ↗</button></div>
+          <p id="sxAthleteSignals" aria-live="polite"></p>
+        </article>
         <div class="section-top sx-overview-lift-priority">
           <div><div class="eyebrow">ASCENSIONX · POWERLIFTING FIRST</div><h3>Powerlifting insights</h3>
             <p>Squat, bench press and deadlift performance, strength trends and progression signals come first.</p></div>

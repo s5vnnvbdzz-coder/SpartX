@@ -25,10 +25,10 @@
   }
   const state={tab:'overview',range:90,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:''};
   const titles={
-    overview:['YOUR TRAINING, DECODED','Athlete Dashboard','Every set is data. Every session is progress.'],
-    performance:['STRENGTH & PROGRESSION','Performance Analytics','Understand your strength trends and track meaningful goals.'],
-    muscles:['TRAINING EXPOSURE','Muscle Workload','Track where your weekly training effort is going.'],
-    intelligence:['SMART TRAINING DECISIONS','SpartanX Intelligence','Explainable recommendations based on your training history.']
+    overview:['','Spartan Intelligence',''],
+    performance:['','Strength',''],
+    muscles:['','Muscles',''],
+    intelligence:['','Insights','']
   };
   const defaultGoal={'Squat':200,'Bench Press':160,'Deadlift':230,'Overhead Press':100};
   const savedGoalsKey='sx_intelligence_demo_goals_v1';
@@ -171,7 +171,7 @@
     const hasLive=['live','waiting'].includes(state.live?.status);
     $('modePill').textContent=hasLive?'● LIVE SESSION':connected?'● CONNECTED':'● '+(status==='empty'?'NO WORKOUTS':'NOT CONNECTED');
     const line=connected
-      ?'<strong>Connected to SpartanX · '+result.sessions.length+' saved workouts.</strong> The Live Session panel separately reads completed sets from an active workout. Historical charts only use saved sessions; your records are not changed.'
+      ?'<strong>Connected · '+result.sessions.length+' saved workouts.</strong>'
       :hasLive
       ?'<strong>Active SpartanX workout connected.</strong> Live completed sets are available below. You have no saved workout history in this browser yet, so comparisons remain unavailable until Finish &amp; Save.'
       :'<strong>SpartanX history not available here.</strong> '+escapeHtml(result?.reason||'Unable to read this device’s workouts.')+' Open Intelligence using the button on SpartanX Home on the same device, or import a backup. iPhone Safari and Home Screen apps can use separate storage.';
@@ -257,49 +257,63 @@
       kpi('Strength trend',formatPct(delta),deltaSub,'↗')+
       kpi('Training days',format(metrics.activeDays),'Unique '+escapeHtml(lift)+' training days','◷');
   }
-  function renderAthleteOverview(){
+  function renderAthleteOverview(snapshot){
     const a=state.analysis,root=$('sxAthleteOverview');
     if(!root)return;
+    const report=snapshot?.ascension,active=report&&report.status!=='no-cycle'&&report.lifts?.length;
+    const cycle=active?report.cycleTrend:null;
     const period=state.range===0?'All time':'Last '+state.range+' days';
-    $('sxAthletePeriod').textContent=period+' · '+(state.source==='demo'?'demo data':state.source==='import'?'imported workouts':'saved workouts');
-    $('sxAthleteTotals').innerHTML=kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'')+
-      kpi('Working volume',format(a.volumeRange)+' kg','Load × repetitions','');
-    $('sxAthleteLifts').innerHTML=core.map(name=>{
+    const source=state.source==='demo'?'Demo data':state.source==='import'?'Imported workouts':'Saved workouts';
+    const linkedRows=(cycle?.lifts||[]).map(t=>({name:t.lift==='Back Squat'?'Squat':t.lift,points:t.points.filter(p=>p.estimatedMax>0).map(p=>({v:p.estimatedMax,x:p.week})),delta:t.changePct}));
+    const generalRows=()=>core.map(name=>{
       const records=a.strength[name].records.filter(r=>r.programme?.week!==6);
       const first=records[0],last=records.at(-1);
-      const delta=records.length>=2&&first.max>0?100*(last.max/first.max-1):null;
-      const vals=records.map(r=>r.max),lo=Math.min(...vals),hi=Math.max(...vals);
-      const points=vals.map((v,i)=>(vals.length===1?50:i*100/(vals.length-1))+','+(26-20*(v-lo)/(hi-lo||1))).join(' ');
-      const spark=vals.length>=2?'<svg viewBox="0 0 100 30" aria-hidden="true"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>':'';
-      const tone=delta==null||Math.abs(delta)<2?'':delta>0?'positive':'negative';
-      return '<button type="button" class="sx-athlete-lift" data-overview-lift="'+escapeHtml(name)+'"><span>'+escapeHtml(name)+'</span><strong>'+fmtKg(last?.max)+'</strong><span class="sx-athlete-spark '+tone+'">'+spark+'</span><span class="'+tone+'">'+formatPct(delta)+'</span></button>';
-    }).join('');
-    $('sxAthleteMuscles').innerHTML=a.muscleRows.filter(m=>m.sets>0).slice(0,6).map(m=>
-      '<div class="sx-athlete-muscle-row"><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets)+' sets</strong></div>').join('')||'<p>No primary working sets recorded in the last 7 days.</p>';
-    const signals=core.flatMap(name=>{
-      const records=a.strength[name].records.filter(r=>r.programme?.week!==6).slice(-3);
-      if(records.length<3||new Set(records.map(r=>r.id)).size<3)return [];
-      const [first,mid,last]=records;
-      if(!records.every(r=>r.set.rpe!=null&&r.max>0)||!records.every(r=>r.set.reps===first.set.reps))return [];
-      if(last.set.weight===first.set.weight&&last.set.rpe<=first.set.rpe-1)return [name+': same load and reps at lower RPE.'];
-      if(records.every(r=>Math.abs(r.max/first.max-1)<=.02)&&last.set.rpe>=first.set.rpe&&mid.set.rpe>=first.set.rpe)return [name+': three comparable exposures with stable estimated strength; review recovery and technique before changing assistance.'];
-      return [];
+      return {name,points:records.map((r,i)=>({v:r.max,x:i+1})),delta:records.length>=2&&first.max>0?100*(last.max/first.max-1):null};
     });
-    $('sxAthleteSignals').textContent=signals.length?signals.join(' • '):'No repeated comparable plateau signal established in this range. Continue logging load, reps and RPE.';
+    // When a real cycle exists, never fill its missing weeks using general/demo history.
+    const rows=active?(cycle?linkedRows:report.lifts.map(l=>({name:l.lift==='Back Squat'?'Squat':l.lift,points:[],delta:null}))):generalRows();
+    const weekNumbers=active?[...new Set(report.lifts.map(l=>l.week))]:[];
+    const status=active?(weekNumbers.length===1?'WEEK '+weekNumbers[0]+' OF 6':'MIXED LIFT WEEKS · '+weekNumbers.sort().join(' / ')):'';
+    $('sxAthletePeriod').textContent=active?'ASCENSIONX · '+status+(state.source==='demo'?' · WORKLOAD DEMO':''):source+' · '+period;
+    const valid=rows.filter(r=>Number.isFinite(r.delta));
+    // Equal-weight mean only if every selected lift has comparable evidence.
+    const change=valid.length===rows.length&&rows.length?valid.reduce((n,r)=>n+r.delta,0)/valid.length:null;
+    if(active){
+      const main=report.lifts.reduce((n,l)=>n+l.recordedWeeks,0),possible=report.lifts.length*5;
+      const supports=cycle?.weeks.reduce((n,w)=>n+w.supportSessions,0)??0;
+      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),'Mean of linked lift estimates','')+
+        kpi('Programme completion',main+'/'+possible,'Main lift-weeks · '+supports+' support sessions','');
+    }else{
+      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),'Estimated 1RM · '+escapeHtml(period),'')+kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'');
+    }
+    $('sxAthleteLifts').innerHTML=rows.map(row=>{
+      const pts=row.points.filter(p=>Number.isFinite(p.v)),vals=pts.map(p=>p.v),lo=Math.min(...vals),hi=Math.max(...vals);
+      const end=active?5:Math.max(1,pts.length),coord=p=>[4+(p.x-1)*92/Math.max(1,end-1),hi===lo?15:26-20*(p.v-lo)/(hi-lo)];
+      const lines=pts.slice(1).map((p,i)=>!active||p.x===pts[i].x+1?'<line x1="'+coord(pts[i])[0]+'" y1="'+coord(pts[i])[1]+'" x2="'+coord(p)[0]+'" y2="'+coord(p)[1]+'" stroke="currentColor" stroke-width="2"/>':'').join('');
+      const dots=pts.map(p=>'<circle cx="'+coord(p)[0]+'" cy="'+coord(p)[1]+'" r="2" fill="currentColor"/>').join('');
+      const spark=pts.length?'<svg viewBox="0 0 100 30" aria-hidden="true">'+lines+dots+'</svg>':'';
+      const tone=row.delta==null||Math.abs(row.delta)<2?'':row.delta>0?'positive':'negative';
+      return '<button type="button" class="sx-athlete-lift sx-overview-lift-card" data-overview-lift="'+escapeHtml(row.name)+'" aria-label="'+escapeHtml(row.name)+' estimated 1RM '+fmtKg(pts.at(-1)?.v)+'; '+formatPct(row.delta)+'"><span>'+escapeHtml(row.name)+'</span><span class="sx-athlete-spark '+tone+'">'+spark+'</span><strong class="'+tone+'">'+formatPct(row.delta)+'</strong></button>';
+    }).join('');
+    const muscleRows=a.muscleRows.filter(m=>m.sets>0).slice(0,6),max=Math.max(1,...muscleRows.map(m=>m.sets));
+    $('sxAthleteMuscles').innerHTML=muscleRows.map(m=>
+      '<div class="sx-athlete-muscle-row"><div><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets)+'</strong></div><div class="sx-athlete-muscle-bar"><i style="width:'+Math.round(100*m.sets/max)+'%"></i></div></div>').join('')||'<p>No recent recorded sets.</p>';
+    const findings=[];
+    if(active){
+      if(change!==null)findings.push([change>2?'positive':change< -2?'negative':'neutral',change>2?'Strength improving':change< -2?'Review strength trend':'Strength broadly stable']);
+      else findings.push(['neutral','Gathering strength evidence']);
+      for(const l of report.lifts.filter(l=>['watch','caution'].includes(l.status)))findings.push(['negative','Review '+l.lift.toLowerCase()+' recovery']);
+      if(weekNumbers.includes(6))findings.push(['neutral','Planned deload']);
+      else if(weekNumbers.includes(5))findings.push(['neutral','Deload scheduled next']);
+      if((cycle?.weeks.reduce((n,w)=>n+w.supportSessions,0)||0)===0)findings.push(['neutral','No linked support sessions recorded']);
+    }else findings.push(...E.insights(a).slice(0,3).map(x=>[x.kind==='positive'?'positive':x.kind==='caution'?'negative':'neutral',x.title]));
+    $('sxAthleteSignals').innerHTML=findings.slice(0,4).map(([kind,label])=>'<button type="button" class="sx-athlete-signal" data-insight-detail><span class="'+kind+'" aria-hidden="true">'+(kind==='positive'?'↗':kind==='negative'?'!':'○')+'</span>'+escapeHtml(label)+'<span aria-hidden="true">›</span></button>').join('')||'<p>Gathering evidence</p>';
   }
-  function renderOverview(){
-    renderAthleteOverview();
-    // Read-only AscensionX cycle insights take priority over accessory history.
-    // General charts may use demo data; this panel must never use those figures.
-    window.SXDecisionPanels?.overview?.('sxOverviewAscensionInsights');
+  function renderOverview(snapshot){
+    renderAthleteOverview(snapshot);
     renderKpis();
-    const records=state.analysis.strength[state.overviewLift].records;
-    $('overviewChartTitle').textContent=state.overviewLift+' estimated 1RM';
-    $('overviewStrengthChart').innerHTML=pathChart(records,false);
-    const items=E.insights(state.analysis);
-    $('overviewInsights').innerHTML=items.slice(0,3).map(x=>'<article class="insight-mini"><div class="insight-head '+x.kind+'">'+escapeHtml(x.title)+'</div><p>'+escapeHtml(x.text)+'</p></article>').join('');
     $('consistencyTitle').textContent=state.overviewLift+' training consistency';
-    $('consistencySubtitle').textContent='Sessions containing '+state.overviewLift+' over the last eight weeks';
+    $('consistencySubtitle').textContent='Sessions · last eight weeks';
     const weeks=state.analysis.weeklyByLift[state.overviewLift];
     const max=Math.max(4,...weeks.map(x=>x.count));
     $('consistencyChart').innerHTML='<div class="week-bars">'+weeks.map(x=>{
@@ -309,7 +323,8 @@
   }
   function selectLift(name){
     if(!core.includes(name))return;
-    state.selectedLift=name;
+    state.selectedLift=name;state.overviewLift=name;
+    renderOverview(window.SXDecisionPanels?.load?.());
     $('goalStatus').textContent='';
     renderPerformance();
   }
@@ -425,7 +440,9 @@
   function renderAll(){
     if(!state.profile)return;
     state.analysis=E.analyse(state.profile.sessions,state.range);
-    renderOverview();renderPerformance();renderMuscles();renderIntelligence();renderLivePanel();
+    const snapshot=window.SXDecisionPanels?.load?.();
+    renderOverview(snapshot);renderPerformance();renderMuscles();renderIntelligence();renderLivePanel();
+    window.SXDecisionPanels?.cycleReview?.('sxCycleTrendHost',snapshot);
     // A complete workout view must include accessories that four-lift
     // powerlifting metrics and simplified muscle mapping do not surface.
     window.SXSessionBreakdown?.render({mode:state.source,range:state.range,
@@ -439,8 +456,8 @@
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);
     renderLivePanel();
   });
-  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;setTab('performance')}});
-  $('overviewLift').addEventListener('change',e=>{state.overviewLift=e.target.value;renderOverview()});
+  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance')}});
+  $('sxAthleteSignals')?.addEventListener('click',e=>{if(e.target.closest('[data-insight-detail]'))setTab('intelligence')});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
   const goalField=$('goalInput');
   // Text input + numeric keyboard allows full text selection on mobile Safari.

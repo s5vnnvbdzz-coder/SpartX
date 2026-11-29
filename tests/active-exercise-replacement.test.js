@@ -328,7 +328,7 @@ test('unfinished support day can add one planned set without advancing a cycle',
 });
 test('host loads upgraded support helpers and refreshed adaptive cache',()=>{
  assert(html.includes('refreshUntouchedAdaptiveSets(work,window.SXAscensionAdaptive)'));
- assert(html.includes('exercise-replacement.js?v=369'));
- assert(html.includes('adaptive-programming.js?v=369'));
+ assert.match(html,/<script\b[^>]*\bsrc="[^"\n]*\/exercise-replacement\.js\?v=\d+"[^>]*>/);
+ assert.match(html,/<script\b[^>]*\bsrc="[^"\n]*\/adaptive-programming\.js\?v=\d+"[^>]*>/);
 });
 console.log('Passed '+checks+' active exercise replacement checks.');

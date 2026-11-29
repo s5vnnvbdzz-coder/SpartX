@@ -99,7 +99,7 @@ test('render never modifies workout storage or adds an independent app',()=>{
  // Exercise the actual bridge rather than requiring an old object-literal spelling.
  const linked={cycleId:'2026-11-01T00:00:00Z',week:2,lift:'Bench Press',
   plannedSets:[{weight:140,reps:3}],targetRpe:8};
- const draft={sessionActive:true,editingSessionId:null,work:[{name:'Bench Press',
+ const draft={version:1,sessionActive:true,editingSessionId:null,work:[{name:'Bench Press',
   ascensionLink:linked,targetRpe:7,sets:[{weight:140,reps:3,rpe:9.5,done:true,type:'Working Set'}]}]};
  const linkedBrowser={localStorage:{getItem:key=>key==='spartx_draft_v1'?JSON.stringify(draft):null,
   setItem(){throw Error('Bridge must not write')}}};

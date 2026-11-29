@@ -18,7 +18,7 @@
  const norm=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const round=(n,d=1)=>Number.isFinite(n)?Number(n.toFixed(d)):null;
  const numeric=n=>n===''||n==null?null:Number.isFinite(Number(n))?Number(n):null;
- const validSet=s=>s?.done===true&&!/^(w|warm.?up|cardio)$/i.test(String(s.type||'').trim())&&
+ const validSet=s=>s?.done===true&&!/warm.?up|cardio|^w$/i.test(String(s.type||'').trim())&&
   numeric(s.weight)>0&&Number.isInteger(numeric(s.reps))&&numeric(s.reps)>0&&numeric(s.reps)<=30;
  const validWorking=ex=>(Array.isArray(ex?.sets)?ex.sets:[]).filter(validSet).slice(0,30);
  const effort=sets=>{
@@ -242,7 +242,7 @@
     if(seen.has(identity))continue;
     seen.add(identity);
     const sets=(Array.isArray(ex.sets)?ex.sets:[]).filter(z=>z?.done===true&&
-      !/^(w|warm.?up|cardio)$/i.test(String(z.type||'').trim())&&
+      !/warm.?up|cardio|^w$/i.test(String(z.type||'').trim())&&
       numeric(z.weight)!==null&&numeric(z.weight)>=0&&Number.isInteger(numeric(z.reps))&&numeric(z.reps)>0).slice(0,80);
     if(!sets.length)continue;
     const week=weeks[w-1],day=String(dayLink?.day||'').toUpperCase();

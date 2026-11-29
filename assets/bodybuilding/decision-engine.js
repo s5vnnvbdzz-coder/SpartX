@@ -107,7 +107,10 @@
   return [...weeks.values()].sort((a,b)=>a.week-b.week);
  }
  function analyseLift(lift,cycle,sessions,ascensionLogs=[]){
-  const records=recordsForLift(lift,cycle.id,sessions,ascensionLogs);
+  // Classic AscensionX week 6 is a prescribed deload, not evidence of regression.
+  // Keep raw records available for history, but do not compare deload loads to loading weeks.
+  const allRecords=recordsForLift(lift,cycle.id,sessions,ascensionLogs);
+  const records=allRecords.filter(record=>record.week!==6);
   const recent=records[records.length-1],before=records[records.length-2];
   const comparable=recent?.estimatedMax!=null&&before?.estimatedMax!=null;
   const delta=comparable&&before.estimatedMax>0?
@@ -138,8 +141,11 @@
    title='More comparable sets needed';
    reason='Continue recording valid working sets of ten reps or fewer to compare estimated top-set strength.';
   }
+  if(currentWeek===6){
+   status='deload';title='Planned deload';reason='Follow the prescribed recovery week. Reduced planned loads are not a plateau; reassess loading-week evidence after the cycle.';
+  }
   const confidence=records.length<2?'insufficient':records.length<4?'early':'moderate';
-  return {lift,week:currentWeek,recordedWeeks:records.length,records,status,
+  return {lift,week:currentWeek,recordedWeeks:records.length,records:allRecords,status,
    confidence,title,reason,delta,latest:recent||null,
    action:status==='caution'||status==='watch'?'review_accessories':'keep_main_lift',
    mainLiftProtected:true};

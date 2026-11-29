@@ -145,7 +145,7 @@
     '<details><summary>Weekly load &amp; volume</summary>'+l.points.map(p=>'<p>W'+p.week+' · '+kg(p.heaviest)+' top load · '+p.sets+' sets · '+kg(p.volume)+' volume</p>').join('')+'</details></article>';
   }).join('');
   const workload='<div class="sx-cycle-trend-week-grid">'+trend.weeks.map(w=>'<div><small>W'+w.week+'</small><b>'+w.mainSets+' main</b><small>'+w.attachedSets+' accessory</small><small>'+w.supportSets+' support</small><small>'+w.supportSessions+' support sessions</small></div>').join('')+'</div>';
-  const assistance=trend.assistance.map(e=>'<details><summary>'+esc(e.name)+' · '+e.weeks.length+'/5 weeks</summary>'+e.weeks.map(w=>'<p>W'+w.week+' · '+w.sets+' sets · '+kg(w.volume)+' volume · RPE '+fmt(w.avgRpe)+' ('+w.rpeRecorded+'/'+w.sets+' recorded)</p>').join('')+'</details>').join('');
+  const assistance=trend.assistance.map(e=>'<details><summary>'+esc(e.name)+' · '+e.weeks.length+'/5 weeks</summary>'+e.weeks.map(w=>'<p>W'+w.week+' · '+(w.top?kg(w.top.weight)+' × '+w.top.reps+' heaviest set · ':'')+w.sets+' sets · '+kg(w.volume)+' volume · RPE '+fmt(w.avgRpe)+' ('+w.rpeRecorded+'/'+w.sets+' recorded)</p>').join('')+'</details>').join('');
   return '<section class="sx-cycle-trend">'+header+'<div class="sx-decision-intel-lifts">'+strength+'</div><h4>Weekly training exposure</h4>'+workload+
    '<p class="small-copy">Main-lift sets, attached accessories and separate support-day sets are counted independently. Zero recorded sets does not prove a session was skipped.</p>'+
    '<h4>Assistance performance</h4>'+(assistance||'<p>No cycle-linked assistance sets recorded yet.</p>')+

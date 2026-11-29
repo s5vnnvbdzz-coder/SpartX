@@ -93,7 +93,7 @@ test('render never modifies workout storage or adds an independent app',()=>{
  const controller=fs.readFileSync('intelligence/app.js','utf8');
  const bridge=fs.readFileSync('intelligence/bridge.js','utf8');
  const live=fs.readFileSync('intelligence/live.js','utf8');
- assert(main.includes('adaptive-intelligence.js?v=369'));
+ assert.match(main, /<script\b[^>]*\bsrc="\.\.\/assets\/bodybuilding\/adaptive-intelligence\.js(?:\?v=\d+)?"[^>]*>/);
  assert(main.includes('id="sxAdaptiveIntelligence"'));
  assert(controller.includes("SXAdaptiveIntelligence?.render?.('sxAdaptiveIntelligence'"));
  assert(bridge.includes('targetRpe,programmed:'));

@@ -48,3 +48,22 @@ assert(app.includes('anatomy.render(primary,secondary,{gender})'),
  'Intelligence anatomical map distinguishes primary and secondary highlights');
 console.log('PASS: '+host.exerciseNames.length+
  ' exercise names match Intelligence, with separate row and pulldown workload totals.');
+
+for(const name of ['Lateral Raise','Dumbbell Lateral Raise','Cable Lateral Raise',
+ 'Single-Arm Cable Lateral Raise','Machine Lateral Raise','Single-Arm Dumbbell Lateral Raise',
+ 'Side Lateral Raise','Lat Raise','Seated Lateral Raise','Leaning Cable Lateral Raise']){
+ const expected={primary:['lateral_delts'],secondary:['traps']};
+ assert.deepEqual(host.exerciseMuscles(name),expected,name+' logger roles');
+ assert.deepEqual(intel.muscles(name),expected,name+' Intelligence roles');
+ assert.equal(intel.primaryGroup(name),'Shoulders');
+}
+const raises=engine.analyse(engine.normalizeSessions([{id:'raises',date,name:'Shoulders',exercises:[
+ {name:'Cable Lateral Raise',sets:[{weight:10,reps:15,done:true,type:'Working Set'}]}
+]}]),90,now);
+assert.equal(raises.muscleRows.find(r=>r.name==='Shoulders').sets,1);
+assert(!raises.muscleRows.some(r=>r.name==='Traps'&&r.sets>0));
+vm.runInNewContext(fs.readFileSync('assets/anatomy/body-map.js','utf8'),{window});
+const map=window.SpartanXAnatomy.render(['lateral_delts'],['traps']);
+assert(map.includes('sx-muscle-primary" data-region="deltoids"'));
+assert(map.includes('sx-muscle-secondary" data-region="trapezius"'));
+console.log('PASS lateral-raise variants, shoulder workload and deltoid anatomy');

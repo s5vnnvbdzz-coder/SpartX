@@ -70,8 +70,10 @@ async function main(){
   const small=await getGeometry(mobile);
   console.log('Mobile layout:',JSON.stringify(small));
   assert(small.main.width>=388,'Mobile builder uses viewport width');
-  assert(small.header.width>=388,'Mobile header spans viewport');
-  assert(small.setup.width>=355&&small.setup.width<=390,'Mobile fields should fit without overflow');
+  assert(small.header.left>=0&&small.header.left<=8.5&&small.header.right<=small.viewport&&small.viewport-small.header.right<=8.5,'Mobile header fills viewport apart from shared 8px gutters');
+  assert(Math.abs(small.header.left-(small.viewport-small.header.right))<=2,'Mobile header centred');
+  assert(small.setup.width>=small.viewport-40&&small.setup.width<=small.viewport,'Mobile fields fit within shared gutters and 12px editor inset');
+  assert(Math.abs(small.setup.left-(small.viewport-small.setup.right))<=2,'Editor centred');
   assert(small.footer.position==='fixed'&&small.footer.width>=388,'Mobile Save/Discard remains visible');
   assert(small.back.width>=44&&small.back.height>=44,'Back action must remain touch-sized');
   assert(small.scrollWidth<=small.viewport+2,'No mobile horizontal overflow');

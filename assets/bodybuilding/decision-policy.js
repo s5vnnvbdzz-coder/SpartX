@@ -13,7 +13,10 @@
    const weeks=Number(l.recordedWeeks)||0;
    const last=l.latest,confidence=weeks<2?'insufficient':weeks<4?'early':'developing';
    let action='collect',severity='neutral',title='Keep planned main lift',details='',accessorySetsDelta=0;
-   if(weeks===0){
+   if(l.status==='deload'||Number(l.week)===6){
+    action='maintain';severity='steady';title='Respect planned deload';
+    details='Follow the prescribed recovery week. Do not increase assistance or infer a plateau from reduced deload loading. Review loading-week evidence after completion.';
+   }else if(weeks===0){
     details='No completed cycle-linked working sets found. Continue the programmed AscensionX session and record actual loads, reps and RPE.';
    }else if(weeks===1){
     details='Only one linked week is available. Follow the next prescribed AscensionX session; gather more evidence before adjusting accessories.';

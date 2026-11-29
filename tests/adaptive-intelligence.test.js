@@ -93,10 +93,23 @@ test('render never modifies workout storage or adds an independent app',()=>{
  const controller=fs.readFileSync('intelligence/app.js','utf8');
  const bridge=fs.readFileSync('intelligence/bridge.js','utf8');
  const live=fs.readFileSync('intelligence/live.js','utf8');
- assert(main.includes('adaptive-intelligence.js?v=369'));
+ assert.match(main, /<script\b[^>]*\bsrc="\.\.\/assets\/bodybuilding\/adaptive-intelligence\.js(?:\?v=\d+)?"[^>]*>/);
  assert(main.includes('id="sxAdaptiveIntelligence"'));
  assert(controller.includes("SXAdaptiveIntelligence?.render?.('sxAdaptiveIntelligence'"));
- assert(bridge.includes('targetRpe,programmed:'));
+ // Exercise the actual bridge rather than requiring an old object-literal spelling.
+ const linked={cycleId:'2026-11-01T00:00:00Z',week:2,lift:'Bench Press',
+  plannedSets:[{weight:140,reps:3}],targetRpe:8};
+ const draft={version:1,sessionActive:true,editingSessionId:null,work:[{name:'Bench Press',
+  ascensionLink:linked,targetRpe:7,sets:[{weight:140,reps:3,rpe:9.5,done:true,type:'Working Set'}]}]};
+ const linkedBrowser={localStorage:{getItem:key=>key==='spartx_draft_v1'?JSON.stringify(draft):null,
+  setItem(){throw Error('Bridge must not write')}}};
+ vm.runInNewContext(fs.readFileSync('intelligence/engine.js','utf8'),{window:linkedBrowser});
+ vm.runInNewContext(bridge,{window:linkedBrowser});
+ const observed=linkedBrowser.SXBridge.readLive();
+ assert.equal(observed.status,'live');
+ assert.equal(observed.exercises[0].targetRpe,8);
+ assert.equal(observed.exercises[0].programmed,true);
+ assert.equal(A.reviewLive(observed)[0].status,'review');
  assert(live.includes("title:'Effort above programme target'"));
 });
 console.log('Passed '+checks+' Adaptive Intelligence checks.');

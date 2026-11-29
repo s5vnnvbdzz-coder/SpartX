@@ -20,7 +20,10 @@ const normal=boot();
 assert.deepEqual(names(normal.api.plan('Back Squat',2)),
  ['Hack Squat','Bulgarian Split Squat','45° Back Extension','Cable Crunch']);
 assert.deepEqual(names(normal.api.plan('Bench Press',2)),
- ['Iso-Lateral Row','Triceps Pushdown (Bar)','Rear Delt Reverse Fly','Lat Pulldown']);
+ ['Iso-Lateral Row','Incline Dumbbell Press','Triceps Pushdown (Bar)','Rear Delt Reverse Fly']);
+const chest=normal.api.plan('Bench Press',2).find(e=>e.name==='Incline Dumbbell Press');
+assert.equal(chest.sets,3);
+assert.equal(chest.targetRpe,7);
 assert.deepEqual(names(normal.api.plan('Deadlift',2)),
  ['Romanian Deadlift','Lat Pulldown','Seated Leg Curl']);
 assert.equal(normal.api.plan('Deadlift',2)[0].tmPercent,45);
@@ -65,5 +68,5 @@ assert.equal(recovery.api.plan('Bench Press',6).length,0);
 assert.equal(recovery.api.plan('Deadlift',6).length,0);
 assert.equal(recovery.api.schedule().slots[3].exercises.length,0);
 for(const file of ['../../index.html','../../AscensionX/index.html'])
- assert.ok(fs.readFileSync(path.join(__dirname,file),'utf8').includes('selection-quality.js?v=420'));
+ assert.match(fs.readFileSync(path.join(__dirname,file),'utf8'), /<script\b[^>]*\bsrc="[^"\n]*\/selection-quality\.js(?:\?v=\d+)?"[^>]*>/);
 console.log('AscensionX smart selection / classic-cycle preservation tests passed');

@@ -60,8 +60,10 @@ assert.equal(high.earned,11);
 const root=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
 const css=fs.readFileSync(path.join(__dirname,'milestone-modal.css'),'utf8');
 const ui=fs.readFileSync(path.join(__dirname,'milestone-modal.js'),'utf8');
-assert(root.includes('milestone-engine.js?v=379')&&root.includes('milestone-modal.js?v=379'));
-assert(root.includes('milestone-modal.css?v=379'));
+for(const name of ['milestone-engine.js','milestone-modal.js','milestone-modal.css']){
+ const asset=name.replace('.','\\.');
+ assert(new RegExp('(?:src|href)="[^"\\n]*/'+asset+'\\?v=\\d+"').test(root),'Versioned milestone asset loaded: '+name);
+}
 assert(ui.includes("grid.insertAdjacentElement('beforebegin',entry)"),'Entry lives inside existing badge collection');
 assert(ui.includes("document.body.classList.add('sx-milestones-open')"),'Modal hides app chrome');
 assert(css.includes('body.sx-milestones-open #trackerNav'),'Bottom navigation hidden within popup');

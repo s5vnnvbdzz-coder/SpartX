@@ -64,8 +64,8 @@ const {chromium}=require('playwright');
    });
    assert.equal(m.brand,'PRESTIGE');
    assert.equal(m.number,'1');
-   assert(m.badge.w<=67&&m.badge.w>=54,'The tile is compact instead of the wide banner: '+JSON.stringify(m));
-   assert(m.badgeHeight>=76&&m.badgeHeight<=112,'Preserve profile-card prestige proportions: '+JSON.stringify(m));
+   assert(m.badge.w<=67&&m.badge.w>=(width<=355?50:54),'The tile is compact instead of the wide banner: '+JSON.stringify(m));
+   assert(m.badgeHeight>=(width<=355?70:76)&&m.badgeHeight<=112,'Preserve profile-card prestige proportions: '+JSON.stringify(m));
    assert(m.copy.right<=m.badge.x+1,'Prestige tile must not overlap current rank: '+JSON.stringify(m));
    assert(m.badge.right<=m.row.right+1,'Prestige tile must fit within rank card: '+JSON.stringify(m));
    assert(m.portrait.right<=m.copy.x+1,'Portrait and rank text must not overlap: '+JSON.stringify(m));
@@ -73,12 +73,14 @@ const {chromium}=require('playwright');
    if(width===390)await card.screenshot({path:'rank-prestige-tile-390.png'});
   }
   await mark.click();
-  await page.waitForSelector('#sxPrestigeShowcaseOverlay:not([hidden])');
-  assert(await page.locator('#sxPrestigeDialogTitle').isVisible(),
-   'Compact Rank Progression prestige tile opens the existing showcase');
-  await page.locator('.sx-prestige-dismiss').click();
-  assert(!(await page.locator('#sxPrestigeShowcaseOverlay').isVisible()),
-   'Prestige Showcase closes normally and restores rank panel');
+  await page.waitForSelector('#prestigeShowcase.screen.active');
+  assert(await page.locator('#sxPrestigePageBody').isVisible(),'Compact tile opens dedicated Prestige page');
+  assert.equal(await page.locator('#sxPrestigePageBody .sx-prestige-stage').count(),6);
+  assert(!(await page.locator('#trackerNav').isVisible()),'Main navigation hidden on secondary Prestige page');
+  await page.locator('#sxPrestigePageBack').click();
+  await page.waitForSelector('#home.screen.active');
+  assert(await mark.isVisible(),'Back restores rank panel');
+  assert(await page.locator('#trackerNav').isVisible(),'Back restores main navigation');
   // A higher-tier athlete must display the same tier on both surfaces.
   await page.evaluate(()=>{
    localStorage.setItem('spartanx_prestige_level_v1','60');

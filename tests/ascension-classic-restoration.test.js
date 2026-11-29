@@ -22,8 +22,11 @@ function ok(value,msg){assert.ok(value,msg);checks++;}
 for(const [label,source] of [['SpartanX',spartan],['original AscensionX',classic],['classic offline shell',classicSW]]){
  ok(!source.includes('classic-v2-bridge.js'),label+' must never load old beta bridge');
  ok(!source.includes('programming-v2.js'),label+' must not load old 8/12/16 preview engine');
- ok(source.includes('selection-quality.js?v=420'),label+' keeps smart exercise selection');
- ok(source.includes('adaptive-programming.js?v=420'),label+' keeps updated assistance');
+ for(const name of ['selection-quality','adaptive-programming']){
+  const asset=new RegExp(name+'\\.js\\?v=(\\d+)');
+  const actual=source.match(asset)?.[1];
+  ok(actual&&actual===spartan.match(asset)?.[1],label+' shares the same versioned '+name+' asset as SpartanX');
+ }
 }
 ok(!spartan.includes('sxAscensionBetaPreviewCard'),'No old 2.0 beta card in SpartanX');
 ok(!spartan.includes('sxAscensionBetaOpen'),'No hidden beta open button');
@@ -44,6 +47,8 @@ ok(oldBeta.includes('../AscensionX2/'),'Old beta bookmark points to independent 
 ok(!oldBeta.includes('APPLY REDESIGN TO CURRENT CYCLE'),'Retired beta cannot alter live cycle');
 ok(standalone.includes('ASCENSION')&&standalone.includes('2.0'),'Standalone 2.0 still present');
 ok(standalone.includes('id="builderForm"'),'Standalone developer cycle builder unaffected');
-ok(classicSW.includes('ascensionx-shell-v133'),'Original six-week PWA shell refreshed');
-ok(spartanSW.includes('spartanx-v421'),'SpartanX PWA cache updated without changing data');
+const classicCache=classicSW.match(/ascensionx-shell-v(\d+)/)?.[1];
+const rootCache=spartanSW.match(/spartanx-v(\d+)/)?.[1];
+ok(classicCache&&classic.includes('sw.js?v='+classicCache+"'"),'Original six-week PWA registers matching cache revision');
+ok(rootCache&&spartan.includes('sw.js?v='+rootCache+"'"),'SpartanX PWA registers matching cache revision');
 console.log('PASS: classic AscensionX restored, smart assistance kept, standalone 2.0 independent ('+checks+' assertions)');

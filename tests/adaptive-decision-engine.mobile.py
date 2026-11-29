@@ -57,10 +57,8 @@ try:
   window.SXBodybuildingProgrammes.open();
  """)
  wait.until(lambda d:run("return document.querySelector('#sxBodybuildingBuilder.screen.active')!==null"))
- note=run("return document.getElementById('sxBBDecisionPanel')?.textContent||''")
- assert 'Programme decision review' in note,note
- assert 'GATHERING EVIDENCE' in note,note
- print('PASS bodybuilding displays linked-only decision review baseline',flush=True)
+ assert run("return !document.getElementById('sxBBDecisionPanel')")
+ print('PASS builder does not duplicate Intelligence recommendations',flush=True)
 
  driver.get('http://127.0.0.1:8765/intelligence/index.html?ci-decision=305')
  wait.until(lambda d:run("""return !!window.SXDecisionEngine &&
@@ -71,7 +69,10 @@ try:
  insight=run("return document.getElementById('sxDecisionIntelligence').textContent")
  assert 'Back Squat' in insight and 'Bench Press' in insight and 'Deadlift' in insight,insight
  assert 'READ-ONLY' in insight.upper(),insight
- print('PASS Spartan Intelligence Insights shares the cycle analysis',flush=True)
+ note=run("return document.getElementById('sxIntelBodyDecisionReview')?.textContent||''")
+ assert 'Programme decision review' in note,note
+ assert 'GATHERING EVIDENCE' in note,note
+ print('PASS Spartan Intelligence shares linked cycle and bodybuilding decision reviews',flush=True)
 
  # A user logging only through AscensionX must still see those real cycle
  # recommendations when the general Strength dashboard uses demo mode.

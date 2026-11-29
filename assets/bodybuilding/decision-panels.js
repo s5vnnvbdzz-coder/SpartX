@@ -123,6 +123,39 @@
     '<strong>FOUR-WEEK BLOCK REVIEW · '+(report.review.due?'READY':'GATHERING EVIDENCE')+'</strong>'+
     '<p>'+esc(report.review.advice)+'</p></div>'+readOnlyMessage+'</article>';
  }
+ function cycleTrendPanel(trend){
+  if(!trend)return '';
+  const kg=n=>n==null?'—':fmt(n)+' kg';
+  const pct=n=>n==null?'—':(n>0?'+':'')+fmt(n)+'%';
+  const recorded=trend.weeks.some(w=>w.mainSets||w.attachedSets||w.supportSets);
+  const header='<div class="eyebrow">ASCENSIONX · LOADING PHASE</div><h3>Five-week strength &amp; support analysis</h3>'+
+   '<p class="small-copy">All five programme weeks, independent of the dashboard date filter. Week 6 is planned recovery and excluded from trend estimates.</p>';
+  if(!recorded)return '<section class="sx-cycle-trend">'+header+'<p>No linked loading-week sets recorded yet.</p></section>';
+  const strength=trend.lifts.map(l=>{
+   const vals=l.points.filter(p=>p.estimatedMax>0);
+   const lo=vals.length?Math.min(...vals.map(p=>p.estimatedMax)):0,hi=vals.length?Math.max(...vals.map(p=>p.estimatedMax)):0;
+   const xy=p=>[12+(p.week-1)*44,46-36*(p.estimatedMax-lo)/(hi-lo||1)];
+   const lines=vals.slice(1).map((p,i)=>p.week===vals[i].week+1?'<line x1="'+xy(vals[i])[0]+'" y1="'+xy(vals[i])[1]+'" x2="'+xy(p)[0]+'" y2="'+xy(p)[1]+'"/>':'').join('');
+   const dots=vals.map(p=>'<circle cx="'+xy(p)[0]+'" cy="'+xy(p)[1]+'" r="3.5"/>').join('');
+   return '<article class="sx-decision-intel-lift sx-cycle-trend-lift"><div class="sx-decision-row"><strong>'+esc(l.lift)+'</strong><small>'+l.observedWeeks+'/5 weeks</small></div>'+
+    '<div class="sx-decision-row"><span>Estimated change: <b>'+pct(l.changePct)+'</b></span><small>'+esc(l.confidence)+' evidence</small></div>'+
+    '<p>Fitted trend: '+(l.slopeKgPerWeek==null?'not enough evidence':(l.slopeKgPerWeek>0?'+':'')+fmt(l.slopeKgPerWeek)+' kg/week')+'</p>'+
+    (vals.length?'<svg class="sx-cycle-trend-chart" viewBox="0 0 200 54" role="img" aria-label="'+esc(l.lift)+' estimated strength by programme week">'+lines+dots+'</svg>':'')+
+    '<div class="sx-cycle-trend-week-grid">'+trend.weeks.map(w=>{const p=l.points.find(x=>x.week===w.week);return '<div><small>W'+w.week+'</small><b>'+kg(p?.estimatedMax)+'</b><small>'+ (p?.avgRpe==null?'RPE —':'RPE '+fmt(p.avgRpe))+'</small></div>';}).join('')+'</div>'+
+    '<details><summary>Weekly load &amp; volume</summary>'+l.points.map(p=>'<p>W'+p.week+' · '+kg(p.heaviest)+' top load · '+p.sets+' sets · '+kg(p.volume)+' volume</p>').join('')+'</details></article>';
+  }).join('');
+  const workload='<div class="sx-cycle-trend-week-grid">'+trend.weeks.map(w=>'<div><small>W'+w.week+'</small><b>'+w.mainSets+' main</b><small>'+w.attachedSets+' accessory</small><small>'+w.supportSets+' support</small><small>'+w.supportSessions+' support sessions</small></div>').join('')+'</div>';
+  const assistance=trend.assistance.map(e=>'<details><summary>'+esc(e.name)+' · '+e.weeks.length+'/5 weeks</summary>'+e.weeks.map(w=>'<p>W'+w.week+' · '+(w.top?kg(w.top.weight)+' × '+w.top.reps+' heaviest set · ':'')+w.sets+' sets · '+kg(w.volume)+' volume · RPE '+fmt(w.avgRpe)+' ('+w.rpeRecorded+'/'+w.sets+' recorded)</p>').join('')+'</details>').join('');
+  return '<section class="sx-cycle-trend">'+header+'<div class="sx-decision-intel-lifts">'+strength+'</div><h4>Weekly training exposure</h4>'+workload+
+   '<p class="small-copy">Main-lift sets, attached accessories and separate support-day sets are counted independently. Zero recorded sets does not prove a session was skipped.</p>'+
+   '<h4>Assistance performance</h4>'+(assistance||'<p>No cycle-linked assistance sets recorded yet.</p>')+
+   '<p class="small-copy">Estimated strength and support exposure are observational signals. Different rep schemes, effort, equipment and fatigue limit comparisons; no causal claims or automatic prescription changes.</p></section>';
+ }
+ function cycleReview(id,snapshot){
+  const host=$(id);if(!host)return;
+  const report=snapshot?.ascension;
+  host.innerHTML=report?.cycleTrend?cycleTrendPanel(report.cycleTrend):'<h3>Five-week strength &amp; support analysis</h3><p class="small-copy">No active AscensionX cycle.</p>';
+ }
  function intelligence(id,options={}){
   const host=$(id);if(!host)return;
   const data=load();
@@ -143,13 +176,13 @@
   const r=data.ascension,active=r?.status!=='no-cycle',bodybuilding=data.bodybuilding;
   const decisions=global.SXDecisionPolicy?.powerbuilding(r);
   host.innerHTML='<div class="eyebrow">ASCENSIONX · PROGRAMME DECISION ENGINE</div>'+
-   '<h3>Training decisions, grounded in your own linked sessions</h3>'+
+   '<h3>Programme recommendations</h3>'+
    ((!linkedHistory||data.status==='empty'||data.status==='partial')?'<p class="small-copy"><strong>REAL ASCENSIONX CYCLE DATA:</strong> These recommendations use your saved AscensionX logs. Other general Intelligence charts may still be showing demonstration data.</p>':'')+
-   (active?'<p class="small-copy">'+esc(r.message)+'</p>'+
+   (active?
     '<div class="sx-decision-intel-lifts">'+(r.lifts||[]).map(l=>
      '<article class="sx-decision-intel-lift"><div class="sx-decision-row"><strong>'+esc(l.lift)+
      '</strong><small>Cycle week '+l.week+' · '+l.recordedWeeks+' logged week(s)</small></div>'+
-     '<p>'+esc(l.title)+': '+esc(l.reason)+'</p></article>').join('')+'</div>':
+     '<details><summary>'+esc(l.title)+'</summary><p>'+esc(l.reason)+'</p></details></article>').join('')+'</div>':
     '<p class="small-copy">No active AscensionX cycle is available in this browser.</p>')+
    (active&&decisions?.decisions?.length?
     '<p class="small-copy"><strong>NEXT-SESSION POLICY:</strong> '+esc(decisions.summary)+'</p>'+
@@ -160,7 +193,9 @@
     '<p class="small-copy">Bodybuilding: '+bodybuilding.sessions+' linked saved sessions. Next block review: '+
      (bodybuilding.review.due?'ready':'awaiting completed linked sessions')+'.</p>':'')+
    '<p class="small-copy">Read-only · Existing AscensionX training maxes and all programmes remain unchanged.</p>'+
-   '<a href="../?sxOpen=powerbuilding" class="sx-decision-link">OPEN FULL CYCLE ANALYSIS</a>';
+   '<a href="../?sxOpen=powerbuilding" class="sx-decision-link">OPEN FULL CYCLE ANALYSIS</a>'+
+   (bodybuilding&&bodybuilding.status!=='no-programme'?'<section id="sxIntelBodyDecisionReview" aria-label="Bodybuilding programme decision review"></section>':'');
+  if(bodybuilding&&bodybuilding.status!=='no-programme')body('sxIntelBodyDecisionReview',data);
  }
- global.SXDecisionPanels=Object.freeze({overview,power,body,intelligence,load});
+ global.SXDecisionPanels=Object.freeze({overview,power,body,intelligence,cycleReview,load});
 })(window);

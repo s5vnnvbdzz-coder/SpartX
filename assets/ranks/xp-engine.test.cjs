@@ -234,11 +234,13 @@ assert(root.includes('data-open-prestige-showcase'),
  'Prestige container is clickable');
 assert(root.includes('SpartanXPrestigeShowcase?.celebrate?.(state)'),
  'Laurel achievement uses a dedicated celebration only on tier upgrades');
-assert(root.includes('prestige-showcase.js?v=383'),
+assert(/<script\b[^>]*\bsrc="[^"\n]*\/prestige-showcase\.js(?:\?v=\d+)?"[^>]*>/.test(root),
  'Prestige Showcase is loaded into the main iOS app');
 const showcase=fs.readFileSync(path.join(__dirname,'prestige-showcase.js'),'utf8');
+assert(root.includes('id="prestigeShowcase"')&&root.includes('id="sxPrestigePageBody"')&&showcase.includes("spartanxNavigateScreen('prestigeShowcase'"),
+ 'Normal Prestige Showcase uses its dedicated page');
 assert(showcase.includes('role="dialog" aria-modal="true"'),
- 'Prestige Showcase is presented as a modal');
+ 'Laurel unlock celebration is presented as a modal');
 assert(showcase.includes('data-sx-prestige-view')&&showcase.includes('data-sx-prestige-close'),
  'The unlock celebration has functioning showcase and dismissal controls');
 assert(!root.includes('spartanx_prestige_month'), 'Prestige is not monthly gated');

@@ -99,4 +99,15 @@ test('UI presents linked recommendations on both SpartanX and Intelligence',()=>
  assert(app.includes('decision-policy.js?v=306'));
  assert(intelligence.includes('decision-policy.js?v=306'));
 });
+test('planned deload prevents both assistance increases and reductions',()=>{
+ for(const status of ['positive','caution','watch','deload']){
+  const input=asc(status,4,9.5);
+  input.lifts[0].week=6;
+  const decision=P.powerbuilding(input).decisions[0];
+  assert.equal(decision.action,'maintain');
+  assert.equal(decision.accessorySetsDelta,0);
+  assert.equal(decision.mainLiftProtected,true);
+  assert.equal(decision.automatic,false);
+ }
+});
 console.log('Passed '+tests+' new decision-policy checks.');

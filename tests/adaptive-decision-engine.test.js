@@ -228,4 +228,40 @@ test('partial and previous-cycle AscensionX logs are excluded without overwritin
  assert.equal(squat.records[1].heaviest,137.5);
  store.set('ascensionx_strength_v1',JSON.stringify({cycle}));
 });
+test('five-week trend includes every loading week and linked support without duplicating main lifts',()=>{
+ const active={id:created,lifts:['Bench Press'],weeks:{'Bench Press':6},currentWeek:6};
+ const main=[100,105,95,110,115,60].map((weight,i)=>liftSession('Bench Press',i+1,weight,3,8));
+ const support=(week,cycleId=created)=>({id:'support-'+week+'-'+cycleId,date:today,exercises:[
+  {name:'Bench Press',sxPowerbuildingSupport:{cycleId,week,day:'SAT'},sets:[
+   {type:'W',weight:40,reps:5,done:true},{type:'Working Set',weight:70,reps:8,rpe:7,done:true},
+   {type:'Working Set',weight:70,reps:8,done:false}]},
+  {name:'Iso-Lateral Row',sxStrengthSizeCompanion:{cycleId,week,lift:'Bench Press'},sets:[
+   {type:'Working Set',weight:100,reps:10,rpe:7,done:true}]}
+ ]});
+ const supportWeeks=[1,2,3,4,5,6].map(w=>support(w));
+ const input=[...main,...supportWeeks,supportWeeks[0],support(2,'old-cycle')];
+ const before=JSON.stringify(input),r=D.analyseAscension(active,input),trend=r.cycleTrend;
+ assert.equal(trend.weeks.length,5);
+ assert.equal(trend.lifts[0].observedWeeks,5);
+ assert.equal(trend.lifts[0].changePct,15);
+ assert.equal(trend.lifts[0].slopeKgPerWeek,3.85);
+ assert.equal(r.lifts[0].status,'deload');
+ for(const w of trend.weeks){assert.equal(w.mainSets,1);assert.equal(w.attachedSets,1);assert.equal(w.supportSets,1);assert.equal(w.supportSessions,1);}
+ const assistance=trend.assistance.find(x=>x.name==='Bench Press');
+ assert.equal(assistance.weeks.length,5);
+ assert.equal(assistance.weeks[0].top.weight,70);
+ assert.equal(assistance.weeks[0].top.reps,8);
+ assert.equal(assistance.weeks[0].top.rpe,7);
+ assert.equal(JSON.stringify(input),before);
+});
+test('cycle trend shows missing weeks as missing, not zero estimated strength',()=>{
+ const active={id:created,lifts:['Bench Press'],weeks:{'Bench Press':4},currentWeek:4};
+ const r=D.analyseAscension(active,[liftSession('Bench Press',3,100,3,'')]).cycleTrend;
+ assert.equal(r.lifts[0].changePct,null);
+ assert.equal(r.lifts[0].slopeKgPerWeek,null);
+ assert.equal(r.lifts[0].points.length,1);
+ assert.equal(r.weeks[0].main.length,0);
+ assert.equal(r.lifts[0].points[0].avgRpe,null);
+});
+
 console.log('Passed '+count+' adaptive programme decision tests.');

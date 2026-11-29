@@ -575,3 +575,8 @@ body:has(>main>#sxBodybuildingBuilder.screen.active){overscroll-behavior-y:none}
 #sxBodybuildingBuilder.screen.active:has(#sxBBEdit[hidden]){padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 #sxBodybuildingBuilder .sx-bb-view-hero>.sx-bb-actions{position:static;display:flex;flex-wrap:wrap;background:transparent;box-shadow:none;padding:12px 0 0;margin:14px 0 12px;border-top:1px solid var(--line)}
 #sxBodybuildingBuilder .sx-bb-view-hero>.sx-bb-actions button{flex:1 1 130px;max-width:none}
+
+/* The document owns scrolling in the builder: an auto-overflow body creates a
+   nested sticky containing block and lets the header scroll away on mobile. */
+body:has(>main>#sxBodybuildingBuilder.screen.active){overflow:visible!important}
+html:has(>body>main>#sxBodybuildingBuilder.screen.active){overflow-x:clip;overflow-y:auto}

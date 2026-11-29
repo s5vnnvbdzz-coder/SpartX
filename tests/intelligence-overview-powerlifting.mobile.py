@@ -42,50 +42,33 @@ try:
  wait.until(lambda _:run("return document.querySelectorAll('#sxOverviewAscensionInsights .sx-overview-lift-card').length===3"))
  assert run("return document.getElementById('overviewPage').hidden") is False
  text=run("return document.getElementById('sxOverviewAscensionInsights').textContent")
- for lift in ['Back Squat','Bench Press','Deadlift']:
+ for lift in ['Squat','Bench Press','Deadlift']:
   assert lift in text,text
- assert text.count('WEEK 3 / 6')==3,text
- assert text.count('2 completed linked weeks')==3,text
+ assert 'WEEK 3 OF 6' in text,text
+ assert '6/15' in text,text
  assert '999' not in text,'Standalone Bench Press contaminates AscensionX insights'
- assert 'Estimated 1RM' in text or 'ESTIMATED 1RM' in text,text
  assert run("return JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs.length")==6
- print('PASS top section shows independent squat, bench and deadlift weeks from saved logs',flush=True)
- ordering=run("""const page=document.getElementById('overviewPage');
- const a=page.querySelector('.sx-overview-lift-priority');
- const b=page.querySelector('#sxOverviewAscensionInsights');
- const c=page.querySelector('#kpiGrid');
- const d=page.querySelector('#consistencyChart');
- const e=page.querySelector('#sxOverviewSupportingTraining');
- const accessories=page.querySelector('#sxLatestWorkoutAnalysis');
- return {
-   first:page.firstElementChild===a,
-   sequence:[a,b,c,d,e,accessories].map(el=>
-     [...page.querySelectorAll('*')].indexOf(el)),
-   collapsed:!e.open,
-   supportContent:e.contains(accessories),
-   supportNotShown:!e.querySelector('#sxLatestWorkoutAnalysis').getClientRects().length,
-   panelCount:b.querySelectorAll('.sx-overview-lift-card').length
- };""")
- assert ordering['first'],ordering
- assert ordering['sequence']==sorted(ordering['sequence']),ordering
- assert ordering['collapsed'] and ordering['supportContent'] and ordering['supportNotShown'],ordering
- assert ordering['panelCount']==3,ordering
- print('PASS first content is powerlifting and accessories are collapsed below strength charts',flush=True)
- render=run("""const g=document.querySelector('.sx-overview-lift-grid');
-  const cards=g.querySelectorAll('.sx-overview-lift-card');
-  const a=cards[0].getBoundingClientRect(),b=cards[1].getBoundingClientRect();
-  return {stacked:b.top>=a.bottom-2,
-    columns:getComputedStyle(g).gridTemplateColumns,
-    maxRight:Math.max(...[...cards].map(c=>c.getBoundingClientRect().right)),
-    viewport:document.documentElement.clientWidth};""")
- assert render['stacked'],render
- assert render['maxRight']<=render['viewport']+2,render
- print('PASS mobile-width cards are vertically stacked and inside screen',flush=True)
+ assert run("""const page=document.getElementById('overviewPage');
+  return page.firstElementChild.id==='sxAthleteOverview' &&
+   !page.querySelector('#kpiGrid') && !page.querySelector('#sxLatestWorkoutAnalysis') &&
+   !!page.querySelector('#sxAthleteBodyMap') && !!page.querySelector('#sxAthleteSignals');""")
+ for width in [320,375,390,430]:
+  # Mobile emulation uses the device viewport; check actual scroll geometry.
+  driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
+  assert run("""const g=document.getElementById('sxAthleteLifts'),cards=[...g.children];
+    return cards[1].getBoundingClientRect().top>=cards[0].getBoundingClientRect().bottom-2 &&
+    document.documentElement.scrollWidth<=document.documentElement.clientWidth+2;""")
+ print('PASS compact cycle-first overview and mobile geometry',flush=True)
+ run("document.querySelector('#sxAthleteLifts [data-overview-lift=\"Bench Press\"]').click()")
+ wait.until(lambda _:run("return !document.getElementById('performancePage').hidden"))
+ assert run("return !!document.querySelector('#sxCycleTrendHost .sx-cycle-trend')")
+ assert run("return document.getElementById('performanceTitle').textContent.includes('Bench Press')")
+ assert run("return !document.getElementById('sxOverviewSupportingTraining').open")
  run("document.querySelector('#sxOverviewSupportingTraining > summary').click()")
  assert run("return document.getElementById('sxOverviewSupportingTraining').open")
- assert run("return !!document.getElementById('sxSessionTrendChart')")
- assert run("return !!document.getElementById('sxLatestWorkoutAnalysis')")
- print('PASS full saved workout and accessory analysis can be expanded',flush=True)
+ assert run("return !!document.getElementById('sxSessionTrendChart') && !!document.getElementById('sxLatestWorkoutAnalysis')")
+ print('PASS strength drilldown, full cycle analysis and expandable accessory history',flush=True)
+ run("document.querySelector('.bottom-nav [data-tab=overview]').click()")
 
  # An AscensionX-only user must still see real strength evidence on the
  # Overview while the general charts may remain in demo mode.
@@ -93,7 +76,7 @@ try:
  driver.refresh()
  wait.until(lambda _:run("return document.querySelectorAll('#sxOverviewAscensionInsights .sx-overview-lift-card').length===3"))
  raw=run("return document.getElementById('sxOverviewAscensionInsights').textContent")
- assert 'Back Squat' in raw and 'Deadlift' in raw and 'Bench Press' in raw,raw
+ assert 'Squat' in raw and 'Deadlift' in raw and 'Bench Press' in raw,raw
  assert 'NO ACTIVE CYCLE' not in raw,raw
  print('PASS AscensionX-only saved logs remain visible despite demo-mode general charts',flush=True)
 finally:

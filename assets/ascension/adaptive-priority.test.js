@@ -12,7 +12,9 @@ function boot(lifts=['Back Squat','Bench Press','Deadlift'],week=1) {
  },logs:[]})]]);
  const storage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),snapshot:()=>Object.fromEntries(values)};
  const win={localStorage:storage,addEventListener(){}};
- vm.runInNewContext(code,{window:win},{filename:'adaptive-programming.js'});
+ const context=vm.createContext({window:win});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'selection-quality.js'),'utf8'),context,{filename:'selection-quality.js'});
+ vm.runInContext(code,context,{filename:'adaptive-programming.js'});
  return {A:win.SXAscensionAdaptive,storage};
 }
 const names=slot=>slot.exercises.map(ex=>ex.name);
@@ -28,8 +30,11 @@ check('draft goal priority changes the actual prescription before a cycle exists
  assert(result.every(x=>x.valid&&x.slots.length===4));
  assert.equal(new Set(result.map(signature)).size,3);
  assert(result[2].slots[1].exercises.some(x=>x.name==='Machine Chest Press'));
- assert(result[1].slots[1].exercises.some(x=>x.name==='Incline Dumbbell Press'));
- assert(!result[0].slots[1].exercises.some(x=>x.name==='Incline Dumbbell Press'));
+ assert(result[1].slots[1].exercises.some(x=>x.name==='Machine Chest Press'));
+ const strengthPress=result[0].slots[1].exercises.find(x=>x.name==='Incline Dumbbell Press');
+ assert(strengthPress,'Strength bench assistance includes the controlled incline press in loading weeks');
+ assert.equal(strengthPress.sets,3);
+ assert.equal(strengthPress.targetRpe,7);
 });
 check('all priorities produce different fifth-day content from Saturday',()=>{
  const {A,storage}=boot();

@@ -18,7 +18,7 @@
  const norm=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const round=(n,d=1)=>Number.isFinite(n)?Number(n.toFixed(d)):null;
  const numeric=n=>n===''||n==null?null:Number.isFinite(Number(n))?Number(n):null;
- const validSet=s=>s?.done===true&&!/warm.?up|cardio/i.test(String(s.type||''))&&
+ const validSet=s=>s?.done===true&&!/warm.?up|cardio|^w$/i.test(String(s.type||'').trim())&&
   numeric(s.weight)>0&&Number.isInteger(numeric(s.reps))&&numeric(s.reps)>0&&numeric(s.reps)<=30;
  const validWorking=ex=>(Array.isArray(ex?.sets)?ex.sets:[]).filter(validSet).slice(0,30);
  const effort=sets=>{
@@ -107,7 +107,10 @@
   return [...weeks.values()].sort((a,b)=>a.week-b.week);
  }
  function analyseLift(lift,cycle,sessions,ascensionLogs=[]){
-  const records=recordsForLift(lift,cycle.id,sessions,ascensionLogs);
+  // Classic AscensionX week 6 is a prescribed deload, not evidence of regression.
+  // Keep raw records available for history, but do not compare deload loads to loading weeks.
+  const allRecords=recordsForLift(lift,cycle.id,sessions,ascensionLogs);
+  const records=allRecords.filter(record=>record.week!==6);
   const recent=records[records.length-1],before=records[records.length-2];
   const comparable=recent?.estimatedMax!=null&&before?.estimatedMax!=null;
   const delta=comparable&&before.estimatedMax>0?
@@ -138,8 +141,11 @@
    title='More comparable sets needed';
    reason='Continue recording valid working sets of ten reps or fewer to compare estimated top-set strength.';
   }
+  if(currentWeek===6){
+   status='deload';title='Planned deload';reason='Follow the prescribed recovery week. Reduced planned loads are not a plateau; reassess loading-week evidence after the cycle.';
+  }
   const confidence=records.length<2?'insufficient':records.length<4?'early':'moderate';
-  return {lift,week:currentWeek,recordedWeeks:records.length,records,status,
+  return {lift,week:currentWeek,recordedWeeks:records.length,records:allRecords,status,
    confidence,title,reason,delta,latest:recent||null,
    action:status==='caution'||status==='watch'?'review_accessories':'keep_main_lift',
    mainLiftProtected:true};
@@ -207,6 +213,57 @@
   return warnings.length?warnings:[{status:'ok',title:'No obvious scheduling conflict detected',
     detail:'The current template avoids obvious consecutive heavy lower-body assistance. This is not a guarantee of recovery.'}];
  }
+ // Five loading weeks; calendar dates do not redefine programme week.
+ // Support work is independent evidence, never a second main-lift record.
+ function cycleTrend(cycleId,lifts,sessions){
+  const weeks=Array.from({length:5},(_,i)=>({week:i+1,main:[],attachedSets:0,supportSets:0,supportDays:[],supportSessions:0}));
+  const trends=lifts.map(l=>{
+   const points=l.records.filter(r=>r.week>=1&&r.week<=5);
+   for(const p of points)weeks[p.week-1].main.push({lift:l.lift,...p});
+   const usable=points.filter(p=>p.estimatedMax>0),first=usable[0],last=usable.at(-1);
+   const mean=usable.length?usable.reduce((n,p)=>n+p.week,0)/usable.length:0;
+   const den=usable.reduce((n,p)=>n+(p.week-mean)**2,0);
+   const avg=usable.length?usable.reduce((n,p)=>n+p.estimatedMax,0)/usable.length:0;
+   const slope=den?round(usable.reduce((n,p)=>n+(p.week-mean)*(p.estimatedMax-avg),0)/den,2):null;
+   return {lift:l.lift,points,observedWeeks:points.length,comparableWeeks:usable.length,
+    changePct:usable.length>=2?round(100*(last.estimatedMax/first.estimatedMax-1),1):null,
+    slopeKgPerWeek:slope,confidence:usable.length<2?'insufficient':usable.length<4?'early':'moderate'};
+  });
+  const exercises=new Map(),seen=new Set(),supportSessions=weeks.map(()=>new Set());
+  for(const [i,session] of sessions.entries()){
+   if(!Array.isArray(session?.exercises))continue;
+   const sid=String(session.id??'position:'+i);
+   for(const [j,ex] of session.exercises.entries()){
+    const dayLink=ex?.sxPowerbuildingSupport,link=dayLink||ex?.sxStrengthSizeCompanion;
+    const w=Number(link?.week);
+    if(link?.cycleId!==cycleId||!Number.isInteger(w)||w<1||w>5||!ex?.name)continue;
+    // A session copied by sync must not contribute duplicate working sets.
+    const identity=sid+'|'+j+'|'+w;
+    if(seen.has(identity))continue;
+    seen.add(identity);
+    const sets=(Array.isArray(ex.sets)?ex.sets:[]).filter(z=>z?.done===true&&
+      !/warm.?up|cardio|^w$/i.test(String(z.type||'').trim())&&
+      numeric(z.weight)!==null&&numeric(z.weight)>=0&&Number.isInteger(numeric(z.reps))&&numeric(z.reps)>0).slice(0,80);
+    if(!sets.length)continue;
+    const week=weeks[w-1],day=String(dayLink?.day||'').toUpperCase();
+    if(dayLink){week.supportSets+=sets.length;supportSessions[w-1].add(sid);
+     if(day&&!week.supportDays.includes(day))week.supportDays.push(day);
+    }else week.attachedSets+=sets.length;
+    const key=norm(ex.name),entry=exercises.get(key)||{name:String(ex.name).slice(0,100),weeks:{}};
+    const row=entry.weeks[w]||{week:w,sets:0,volume:0,rpeTotal:0,rpeCount:0,top:null};
+    row.sets+=sets.length;row.volume+=sets.reduce((n,z)=>n+Number(z.weight)*Number(z.reps),0);
+    for(const z of sets){const r=numeric(z.rpe),weight=Number(z.weight),reps=Number(z.reps);if(r!==null&&r>=6&&r<=10){row.rpeTotal+=r;row.rpeCount++;}
+     if(!row.top||weight>row.top.weight||weight===row.top.weight&&reps>row.top.reps)row.top={weight,reps,rpe:r!==null&&r>=6&&r<=10?r:null};
+    }
+    entry.weeks[w]=row;exercises.set(key,entry);
+   }
+  }
+  weeks.forEach((w,i)=>{w.supportSessions=supportSessions[i].size;w.mainSets=w.main.reduce((n,p)=>n+p.sets,0);});
+  const assistance=[...exercises.values()].map(e=>({name:e.name,weeks:Object.values(e.weeks).map(w=>({
+   week:w.week,sets:w.sets,volume:round(w.volume,1),avgRpe:w.rpeCount?round(w.rpeTotal/w.rpeCount,1):null,
+   rpeRecorded:w.rpeCount,top:w.top}))}));
+  return {weeks,lifts:trends,assistance,readOnly:true};
+ }
  function analyseAscension(cycle,sessions=[],schedule=null,ascensionLogs=[]){
   if(!cycle?.id||!Array.isArray(cycle?.lifts)||!cycle.lifts.length)
    return {status:'no-cycle',lifts:[],warnings:[],message:'No active AscensionX cycle in this browser.'};
@@ -218,7 +275,7 @@
   const warnings=reviewSchedule(schedule,exposure);
   const weeksWithEvidence=lifts.reduce((n,x)=>n+x.recordedWeeks,0);
   return {status:weeksWithEvidence?'evidence':'waiting',cycleId:cycle.id,lifts,warnings,
-   exposure,recordedWeeks:weeksWithEvidence,readOnly:true,
+   exposure,cycleTrend:cycleTrend(cycle.id,lifts,relevant),recordedWeeks:weeksWithEvidence,readOnly:true,
    message:weeksWithEvidence?'Evidence from saved AscensionX logs and cycle-linked SpartanX working sets only.':
     'Your cycle is preserved. No completed AscensionX logs or matching linked strength sets were found on this device.'};
  }
@@ -291,7 +348,7 @@
  }
  global.SXDecisionEngine=Object.freeze({
   LIFTS,canonicalLift,validSet,validWorking,estimatedMax,safeSessions,readAscensionLogs,
-  recordsForLift,analyseLift,analyseAscension,linkedExposure,reviewSchedule,
+  recordsForLift,analyseLift,analyseAscension,linkedExposure,reviewSchedule,cycleTrend,
   analyseBodybuilding,fromStorage
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=global.SXDecisionEngine;

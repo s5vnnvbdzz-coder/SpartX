@@ -46,11 +46,14 @@ check('fresh Continue import uses active six-week assistance without a new 2.0 p
  const response=t.sync.reconcile(work,d,t.companion,t.storage);
  assert.equal(response.handled,true);assert.equal(response.changed,true);
  assert.equal(work[0],m);assert.equal(JSON.stringify(m.sets),originalMain);
- assert.equal(m.ascensionLink.supportSyncVersion,419);
+ assert.equal(m.ascensionLink.supportSyncVersion,t.sync.VERSION);
+ assert.ok(t.sync.VERSION>=423,'Support migration must include current reconciliation safeguards');
  const plan=t.api.plan(d.exercise,d.week,{},t.storage);
  assert.deepEqual(work.slice(1).map(e=>e.name),Array.from(plan,e=>e.name));
  assert.equal(work[1].name,'Leg Press');
- assert.ok(work[1].sets.every(s=>s.weight==='145'),'Recorded machine load must be used in recommended support work');
+ assert.equal(plan[0].suggestedKg,140,'Two recorded sets do not establish a complete three-set exposure for load progression');
+ assert.ok(work[1].sets.every(s=>s.weight===String(plan[0].suggestedKg)),'Continue must use the same evidence-based machine load as View Cycle');
+ assert.equal(work[1].sxStrengthSizeCompanion.prescribedKg,140);
  assert.equal(work[1].sets.length,3,'New support set prescription is loaded, not the original two sets');
  assert.equal(t.storage.getItem('ascensionx_strength_v1'),originalCycle);
  assert.equal(t.storage.getItem('spartx_db'),originalSessions);
@@ -129,7 +132,7 @@ check('production Continue Training calls the live reconciliation before old nam
   html.indexOf('function import531IntoWorkout('));
  assert.ok(body.includes('SXAscensionContinueSupport?.reconcile?.(work,d,api,localStorage)'));
  assert.ok(body.indexOf('SXAscensionContinueSupport')<body.indexOf('const extras=api.forImport'));
- assert.ok(html.includes('continue-support-sync.js?v=419'));
+ assert.match(html,/<script\b[^>]*\bsrc="[^"\n]*\/continue-support-sync\.js(?:\?v=\d+)?"[^>]*>/);
  assert.ok(html.includes('if(linked||existingUnlinked){'));
  assert.ok(!html.includes('if(window.SXAscensionV2Bridge?.read(localStorage))return;'),
   'An old beta preference must not disable live active-cycle assistance recovery');

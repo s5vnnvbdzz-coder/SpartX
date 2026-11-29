@@ -261,7 +261,7 @@
     const a=state.analysis,root=$('sxAthleteOverview');
     if(!root)return;
     const period=state.range===0?'All time':'Last '+state.range+' days';
-    $('sxAthletePeriod').textContent=period+' · saved workouts';
+    $('sxAthletePeriod').textContent=period+' · '+(state.source==='demo'?'demo data':state.source==='import'?'imported workouts':'saved workouts');
     $('sxAthleteTotals').innerHTML=kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'')+
       kpi('Working volume',format(a.volumeRange)+' kg','Load × repetitions','');
     $('sxAthleteLifts').innerHTML=core.map(name=>{

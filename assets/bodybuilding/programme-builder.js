@@ -362,7 +362,6 @@
       '<button type="button" class="sx-bb-secondary" data-bb-action="edit">EDIT PROGRAMME</button></div>'+
       '<button type="button" class="sx-bb-primary sx-bb-full" data-bb-action="start" '+(finished?'disabled':'')+'>'+
       (finished?'PROGRAMME COMPLETE':'CONTINUE TRAINING · WEEK '+progress.week)+'</button></article>'+
-      '<section id="sxBBDecisionPanel" aria-label="Programme decision review"></section>'+
       '<div class="sx-bb-sectionhead"><div class="eyebrow">YOUR TRAINING WEEK</div><h2>Programme sessions</h2>'+
       '<p>Open a training day to review the exercises. Start a session to load its planned sets into SpartanX.</p></div>'+
       '<div class="sx-bb-days">'+p.sessions.map((day,i)=>{
@@ -430,10 +429,7 @@
     $('sxBBModePill').textContent=mode==='edit'?'EDIT PROGRAMME':'PROGRAMME OVERVIEW';
     $('sxBBPageTitle').textContent=mode==='edit'?'Build your programme':'Your programme';
     $('sxBBNotice').hidden=true;
-    if(mode==='edit')renderEdit();else {
-      renderView();
-      window.SXDecisionPanels?.body?.('sxBBDecisionPanel');
-    }
+    if(mode==='edit')renderEdit();else renderView();
     cardRender();renderCompanion();
   }
   function save(){

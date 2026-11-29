@@ -15,28 +15,21 @@ assert(start>=0&&end>start);
 const page=html.slice(start,end);
 let checks=0;
 const test=(name,fn)=>{fn();checks++;console.log('PASS',name)};
-test('powerlifting insights lead the page before strength snapshot and accessories',()=>{
- const priority=page.indexOf('id="sxOverviewAscensionInsights"');
- const snapshot=page.indexOf('id="kpiGrid"');
- const details=page.indexOf('id="sxOverviewSupportingTraining"');
- const sessions=page.indexOf('id="sxLatestWorkoutAnalysis"');
- assert(priority>0&&priority<snapshot&&snapshot<details&&details<sessions);
- assert(page.indexOf('Powerlifting insights')<priority);
- assert(!page.includes('class="hero-card"'),'No marketing hero should displace lift insights');
+test('one compact overview leads with real cycle strength and contains workload and findings',()=>{
+ assert.equal((page.match(/<article class="panel /g)||[]).length,1);
+ const order=['id="sxOverviewAscensionInsights"','id="sxAthleteTotals"','id="sxAthleteLifts"','id="sxAthleteBodyMap"','id="sxAthleteMuscles"','id="sxAthleteSignals"'].map(id=>page.indexOf(id));
+ assert(order.every((n,i)=>n>=0&&(!i||n>order[i-1])));
+ assert(!page.includes('class="hero-card"'));
+ assert(!page.includes('id="overviewStrengthChart"'));
 });
-test('latest full-session analysis and exercise volume remain available in collapsible support section',()=>{
- assert(page.includes('<details class="sx-overview-supporting-training"'));
- assert(!page.includes('<details class="sx-overview-supporting-training" open'));
- assert(page.includes('id="sxLatestWorkoutAnalysis"'));
- assert(page.includes('id="sxSessionTrendSelect"'));
- assert(page.includes('id="sxSessionTrendChart"'));
-});
-test('strength snapshot, 1RM chart and consistency data remain on Overview above accessory analysis',()=>{
- for(const value of ['id="snapshotTitle"','id="overviewChartTitle"','id="overviewStrengthChart"',
-  'id="overviewInsights"','id="consistencyChart"']){
-  assert(page.includes(value),value);
-  assert(page.indexOf(value)<page.indexOf('id="sxOverviewSupportingTraining"'),value+' is below accessories');
+test('detailed cycle, workout history and consistency have one home on Strength',()=>{
+ const strength=html.slice(end,html.indexOf('<section class="page" id="musclesPage"',end));
+ for(const id of ['sxCycleTrendHost','kpiGrid','consistencyChart','sxOverviewSupportingTraining','sxLatestWorkoutAnalysis','sxSessionTrendSelect','sxSessionTrendChart']){
+  assert(strength.includes('id="'+id+'"'),id);
+  assert(!page.includes('id="'+id+'"'),id+' must not duplicate on Overview');
  }
+ assert(strength.includes('<details class="sx-overview-supporting-training"'));
+ assert(!strength.includes('<details class="sx-overview-supporting-training" open'));
 });
 const nodes={};
 function fakeNode(id){
@@ -90,10 +83,11 @@ test('no active cycle produces a clear non-fabricated state',()=>{
  assert(view.includes('Activate an AscensionX cycle'));
  assert(!view.includes('WEEK 3 / 6'));
 });
-test('Overview renderer consumes linked-only read-only engine, not fictional general chart records',()=>{
- assert(app.includes("window.SXDecisionPanels?.overview?.('sxOverviewAscensionInsights')"));
- assert(!app.includes("SXDecisionPanels?.overview?.('sxOverviewAscensionInsights',state.analysis)"));
- assert(style.includes('#overviewPage .sx-overview-lift-grid'));
- assert(style.includes('#overviewPage .sx-overview-supporting-training'));
+test('Overview uses linked cycle snapshot instead of demo/general records',()=>{
+ assert(app.includes('const snapshot=window.SXDecisionPanels?.load?.()'));
+ assert(app.includes('const rows=active?(cycle?linkedRows:'));
+ assert(app.includes('renderOverview(snapshot)'));
+ assert(app.includes("cycleReview?.('sxCycleTrendHost',snapshot)"));
+ assert(app.includes('Mean of linked lift estimates'));
 });
 console.log('Passed '+checks+' Powerlifting-first Overview regression checks.');

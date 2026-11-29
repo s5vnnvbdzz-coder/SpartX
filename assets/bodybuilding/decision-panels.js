@@ -160,7 +160,9 @@
     '<p class="small-copy">Bodybuilding: '+bodybuilding.sessions+' linked saved sessions. Next block review: '+
      (bodybuilding.review.due?'ready':'awaiting completed linked sessions')+'.</p>':'')+
    '<p class="small-copy">Read-only · Existing AscensionX training maxes and all programmes remain unchanged.</p>'+
-   '<a href="../?sxOpen=powerbuilding" class="sx-decision-link">OPEN FULL CYCLE ANALYSIS</a>';
+   '<a href="../?sxOpen=powerbuilding" class="sx-decision-link">OPEN FULL CYCLE ANALYSIS</a>'+
+   (bodybuilding&&bodybuilding.status!=='no-programme'?'<section id="sxIntelBodyDecisionReview" aria-label="Bodybuilding programme decision review"></section>':'');
+  if(bodybuilding&&bodybuilding.status!=='no-programme')body('sxIntelBodyDecisionReview',data);
  }
  global.SXDecisionPanels=Object.freeze({overview,power,body,intelligence,load});
 })(window);

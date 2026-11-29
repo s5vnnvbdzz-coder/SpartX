@@ -372,7 +372,7 @@
           '<strong>'+esc(day.name)+'</strong></div><span class="sx-bb-day-state '+(complete?'is-done':'')+'">'+
           (complete?'✓ COMPLETE':logged?'PARTIAL LOG':'PLANNED')+'</span></summary>'+
           '<div class="sx-bb-day-body">'+plannedDay(p,day,progress.week).exercises.map(e=>
-            '<div class="sx-bb-preview-ex"><strong>'+esc(e.name)+'</strong><span>'+e.sets+' × '+(e.startingKg>0?e.startingKg+'kg':'choose load')+' - '+e.repsMin+(e.repsMin===e.repsMax?'':' - '+e.repsMax)+'</span>'+
+            '<div class="sx-bb-preview-ex"><strong>'+esc(e.name)+'</strong><span>'+e.sets+' × '+(e.startingKg>0?e.startingKg+' kg':'choose load')+' - '+e.repsMin+(e.repsMin===e.repsMax?'':' - '+e.repsMax)+'</span>'+
             '</div>').join('')+
             (!finished?'<button type="button" class="sx-bb-secondary sx-bb-full sx-bb-day-start" data-bb-action="start" data-day-id="'+esc(day.id)+'">'+
             (complete?'REPEAT THIS DAY':'START '+esc(day.name).toUpperCase())+' · WEEK '+progress.week+'</button>':'')+'</div></details>';

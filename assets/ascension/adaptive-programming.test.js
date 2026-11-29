@@ -180,12 +180,12 @@ assert.equal(activeSupport.exercises[0].name,'Bench Press');
 assert.equal(activeSupport.exercises[0].sets,3);
 assert.equal(activeSupport.exercises[0].suggestedKg,90,
  'Upper assistance bench is derived conservatively from its existing 150 kg TM');
-assert.ok(existingLive.api.formatPrescription(activeSupport.exercises[0]).includes('90kg - 8'),
+assert.ok(existingLive.api.formatPrescription(activeSupport.exercises[0]).includes('90 kg - 8'),
  'Live cycle exposes the prescribed load and rep range');
 const preview=existingLive.api.formatPrescription({name:'Example',sets:3,suggestedKg:10,min:8,max:10,targetReps:8},{showRpe:false});
-assert.equal(preview,'Example · 3 × 10kg - 8 - 10');
-assert.equal(existingLive.api.formatPrescription({name:'Pause Squat',sets:3,suggestedKg:85,min:4,max:4},{showRpe:false}),'Pause Squat · 3 × 85kg - 4');
-assert.equal(existingLive.api.formatPrescription({name:'Row',sets:[{weight:'68',reps:'10'},{weight:'68',reps:'10'},{weight:'68',reps:'10'}],sxStrengthSizeCompanion:{repsMin:10,repsMax:15}},{showRpe:false}),'Row · 3 × 68kg - 10 - 15');
+assert.equal(preview,'Example · 3 × 10 kg - 8 - 10');
+assert.equal(existingLive.api.formatPrescription({name:'Pause Squat',sets:3,suggestedKg:85,min:4,max:4},{showRpe:false}),'Pause Squat · 3 × 85 kg - 4');
+assert.equal(existingLive.api.formatPrescription({name:'Row',sets:[{weight:'68',reps:'10'},{weight:'68',reps:'10'},{weight:'68',reps:'10'}],sxStrengthSizeCompanion:{repsMin:10,repsMax:15}},{showRpe:false}),'Row · 3 × 68 kg - 10 - 15');
 assert.equal(existingLive.api.formatPrescription({name:'Raise',sets:3,min:12,max:20},{showRpe:false}),'Raise · 3 × choose load - 12 - 20');
 assert.equal(existingLive.api.plan('Back Squat',4)[0].name,'Leg Press',
  'Active cycle uses logged machine history to select a familiar quad support exercise');
@@ -194,9 +194,9 @@ assert.equal(existingLive.localStorage.getItem('ascensionx_strength_v1'),oldClas
 assert.equal(existingLive.localStorage.getItem('spartx_db'),oldHistoryJson,
  'Replanning support never edits completed workout records');
 const liveCycleHtml=fs.readFileSync(path.join(__dirname,'../../AscensionX/index.html'),'utf8');
-assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex)')&&
- liveCycleHtml.includes('adaptive.formatPrescription?.(ex)')&&
- liveCycleHtml.includes('SXAscensionAdaptive?.formatPrescription?.(ex)'),
+assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex,{showRpe:false})')&&
+ liveCycleHtml.includes('adaptive.formatPrescription?.(ex,{showRpe:false})')&&
+ liveCycleHtml.includes('SXAscensionAdaptive?.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})'),
  'View Cycle, six-week roadmap, and Continue show the same live support prescription');
 
 // Build 310: previously saved manual Powerbuilding preferences must NOT

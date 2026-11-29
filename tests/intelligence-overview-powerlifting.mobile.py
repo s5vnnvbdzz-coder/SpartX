@@ -79,5 +79,36 @@ try:
  assert 'Squat' in raw and 'Deadlift' in raw and 'Bench Press' in raw,raw
  assert 'NO ACTIVE CYCLE' not in raw,raw
  print('PASS AscensionX-only saved logs remain visible despite demo-mode general charts',flush=True)
+ # Verify the rendered chart with actual prescribed, support and independent sets.
+ run("""
+   const cycleId='2026-11-01T09:00:00.000Z';
+   const session=(id,days,weight,reps,link)=>({id,date:new Date(Date.now()-days*86400000).toISOString(),name:id,exercises:[{name:'Bench Press',...link,sets:[{type:'Working Set',weight,reps,rpe:8,done:true}]}]});
+   const main=(week,weight,reps)=>({ascensionLink:{cycleId,lift:'Bench Press',week,plannedSets:[{weight,reps}]}});
+   const support={sxPowerbuildingSupport:{cycleId,week:2,day:'SAT',plannedSets:3}};
+   localStorage.setItem('spartx_db',JSON.stringify({sessions:[
+    session('Main 1',20,120,5,main(1,120,5)),
+    session('Support 1',15,120,6,support),
+    session('Main 2',10,130,3,main(2,130,3)),
+    session('Support 2',8,110,6,support),
+    session('Independent',5,90,8,{}),
+    session('Deload',1,70,5,main(6,70,5))
+   ]}));
+ """)
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=performance')
+ wait.until(lambda _:run("return document.querySelectorAll('#performanceChart circle[data-strength-track]').length===6"))
+ assert run("""const c=document.getElementById('performanceChart');
+  return c.querySelectorAll('path[data-strength-track="primary"]').length===1 &&
+   c.querySelectorAll('path[data-strength-track="support"]').length===1 &&
+   !c.querySelector('path[data-strength-track="deload"]') &&
+   c.querySelector('circle[data-strength-track="independent"]') &&
+   c.textContent.includes('Programmed main lift') && c.textContent.includes('Assistance / support') &&
+   c.textContent.includes('Independent workouts') && c.textContent.includes('Deload');
+ """)
+ assert run("""const c=document.getElementById('performanceChart');
+  return [...c.querySelectorAll('circle[data-strength-track="primary"] title')].some(t=>t.textContent.includes('140 kg estimated 1RM')) &&
+   [...c.querySelectorAll('circle[data-strength-track="support"] title')].some(t=>t.textContent.includes('144 kg estimated 1RM'));
+ """)
+ assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
+ print('PASS separate strength chart tracks and main-lift-only target estimate',flush=True)
 finally:
  driver.quit()

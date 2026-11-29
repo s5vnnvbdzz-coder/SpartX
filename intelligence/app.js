@@ -215,29 +215,38 @@
     document.querySelector('.main-shell').scrollIntoView({behavior:'instant',block:'start'});
     renderAll();
   }
-  function pathChart(records,large=false){
-    if(!records||records.length===0)return '<div class="chart-empty">No completed comparable sets in this range yet.</div>';
+  function pathChart(tracks,large=false){
+    const groups=[
+      {id:'primary',label:'Programmed main lift',color:'#e3e7ed',dash:''},
+      {id:'support',label:'Assistance / support',color:'#76ce98',dash:''},
+      {id:'independent',label:'Independent workouts',color:'#86b7ec',dash:'5 4'},
+      {id:'deload',label:'Deload',color:'#a3a8b1',dash:'',pointsOnly:true}
+    ].map(g=>({...g,records:tracks?.[g.id]||[]})).filter(g=>g.records.length);
+    const records=groups.flatMap(g=>g.records);
+    if(!records.length)return '<div class="chart-empty">No completed comparable sets in this range yet.</div>';
     const width=650,height=large?258:190,padLeft=44,padRight=15,padTop=23,padBottom=35;
     const values=records.map(r=>r.max),min=Math.min(...values),max=Math.max(...values);
     const margin=Math.max(3,(max-min)*.19),lo=Math.max(0,min-margin),hi=max+margin;
     const plotW=width-padLeft-padRight,plotH=height-padTop-padBottom;
-    const xx=i=>padLeft+(records.length===1?plotW/2:plotW*i/(records.length-1));
+    const dates=records.map(r=>Date.parse(r.date)),from=Math.min(...dates),to=Math.max(...dates);
+    const xx=r=>padLeft+(from===to?plotW/2:plotW*(Date.parse(r.date)-from)/(to-from));
     const yy=v=>padTop+(hi-v)/(hi-lo)*plotH;
-    const path=records.map((r,i)=>(i?'L':'M')+xx(i).toFixed(1)+' '+yy(r.max).toFixed(1)).join(' ');
-    const fill=path+' L'+xx(records.length-1).toFixed(1)+' '+(padTop+plotH)+' L'+xx(0).toFixed(1)+' '+(padTop+plotH)+' Z';
     const guides=[0,.5,1].map(t=>{
       const y=padTop+t*plotH,n=hi-t*(hi-lo);
-      return '<line x1="'+padLeft+'" x2="'+(width-padRight)+'" y1="'+y+'" y2="'+y+'" stroke="#35363b" stroke-dasharray="4 6"/><text x="'+(padLeft-8)+'" y="'+(y+3)+'" text-anchor="end" fill="#777c83" font-size="10">'+format(n,0)+'</text>';
+      return '<line x1="'+padLeft+'" x2="'+(width-padRight)+'" y1="'+y+'" y2="'+y+'" stroke="#35363b" stroke-dasharray="4 6"/><text x="'+(padLeft-8)+'" y="'+(y+3)+'" text-anchor="end" fill="#969ba2" font-size="12">'+format(n,0)+'</text>';
     }).join('');
-    const first=new Date(records[0].date),last=new Date(records.at(-1).date);
     const label=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-    const dots=records.map((r,i)=>'<circle cx="'+xx(i).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+
-      '" r="'+(i===records.length-1?'5.5':'3.2')+'" fill="var(--lime,#f4cd37)" stroke="var(--panel,#181a1d)" stroke-width="2">'+
-      '<title>'+label(new Date(r.date))+' · '+format(r.max,1)+' kg estimated 1RM</title></circle>').join('');
-    const grid='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Estimated one rep max, from '+format(min,1)+' to '+format(max,1)+' kilograms"><defs><linearGradient id="'+(large?'strengthFillLarge':'strengthFillSmall')+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--lime,#f4cd37)" stop-opacity=".23"/><stop offset="100%" stop-color="var(--lime,#f4cd37)" stop-opacity="0"/></linearGradient></defs>'+guides+
-    '<path d="'+fill+'" fill="url(#'+(large?'strengthFillLarge':'strengthFillSmall')+')"/><path d="'+path+'" fill="none" stroke="var(--lime,#f4cd37)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+dots+
-    '<text x="'+padLeft+'" y="'+(height-9)+'" fill="#898e96" font-size="10">'+label(first)+'</text><text x="'+(width-padRight)+'" y="'+(height-9)+'" fill="#898e96" font-size="10" text-anchor="end">'+label(last)+'</text></svg>';
-    return grid;
+    const series=groups.map(g=>{
+      const points=g.records.slice().sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+      const path=points.map((r,i)=>(i?'L':'M')+xx(r).toFixed(1)+' '+yy(r.max).toFixed(1)).join(' ');
+      const line=!g.pointsOnly&&points.length>1?'<path data-strength-track="'+g.id+'" d="'+path+'" fill="none" stroke="'+g.color+'" stroke-width="3" stroke-dasharray="'+g.dash+'" stroke-linecap="round" stroke-linejoin="round"/>':'';
+      const dots=points.map(r=>'<circle data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+' · '+fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM')+'</title></circle>').join('');
+      return line+dots;
+    }).join('');
+    const legend='<div class="sx-strength-track-legend">'+groups.map(g=>'<span><i style="--track-color:'+g.color+';'+(g.pointsOnly?'background:transparent;border:2px solid var(--track-color);':'')+'"></i>'+g.label+'</span>').join('')+'</div>';
+    return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Separate estimated one rep max series for programmed, assistance, independent and deload sessions">'+guides+series+
+      '<text x="'+padLeft+'" y="'+(height-9)+'" fill="#898e96" font-size="12">'+label(new Date(from))+'</text>'+
+      (from===to?'':'<text x="'+(width-padRight)+'" y="'+(height-9)+'" fill="#898e96" font-size="12" text-anchor="end">'+label(new Date(to))+'</text>')+'</svg>'+legend;
   }
   function kpi(label,value,sub,icon){
     return '<article class="kpi'+(label==='Training volume'?' kpi-volume':'')+'"><div class="kpi-top"><span>'+escapeHtml(label)+'</span><span class="kpi-icon" aria-hidden="true">'+icon+'</span></div><div class="kpi-value">'+escapeHtml(value)+'</div><div class="kpi-sub">'+sub+'</div></article>';
@@ -266,7 +275,7 @@
     const source=state.source==='demo'?'Demo data':state.source==='import'?'Imported workouts':'Saved workouts';
     const linkedRows=(cycle?.lifts||[]).map(t=>({name:t.lift==='Back Squat'?'Squat':t.lift,points:t.points.filter(p=>p.estimatedMax>0).map(p=>({v:p.estimatedMax,x:p.week})),delta:t.changePct}));
     const generalRows=()=>core.map(name=>{
-      const records=a.strength[name].records.filter(r=>r.programme?.week!==6);
+      const records=a.strength[name].trendRecords;
       const first=records[0],last=records.at(-1);
       return {name,points:records.map((r,i)=>({v:r.max,x:i+1})),delta:records.length>=2&&first.max>0?100*(last.max/first.max-1):null};
     });
@@ -333,7 +342,7 @@
     $('liftTabs').innerHTML=core.map(name=>'<button type="button" class="lift-tab '+(state.selectedLift===name?'active':'')+'" data-lift="'+escapeHtml(name)+'">'+escapeHtml(name)+'</button>').join('');
     const s=stats[state.selectedLift];
     $('performanceTitle').textContent=state.selectedLift+' estimated 1RM';
-    $('performanceChart').innerHTML=pathChart(s.records,true);
+    $('performanceChart').innerHTML=pathChart(s.tracks,true);
     $('goalTitle').textContent=state.selectedLift;
     $('currentMax').textContent=s.latest?fmtKg(s.latest.max):'—';
     const goal=state.goals[state.selectedLift]||defaultGoal[state.selectedLift];
@@ -342,11 +351,11 @@
     if(document.activeElement!==$('goalInput'))$('goalInput').value=String(goal);
     const pct=s.latest?Math.round(100*s.latest.max/goal):0;
     $('goalBar').style.width=Math.min(100,pct)+'%';
-    $('goalExplanation').textContent=s.latest?format(pct)+'% of the selected target based on your latest estimated top-set strength.':'No recent comparable work sets for this exercise.';
+    $('goalExplanation').textContent=s.latest?format(pct)+'% of target · '+(s.hasPrimary?'programmed loading sessions':'independent workouts'):'No comparable '+(s.hasPrimary?'programmed loading':'independent')+' sets in this range.';
     $('strengthTable').innerHTML=core.map(name=>{
       const row=stats[name];
       const sign=row.delta==null?'':row.delta>0?'trend-positive':row.delta<0?'trend-negative':'';
-      return '<tr><td>'+escapeHtml(name)+'</td><td>'+fmtKg(row.latest?.max)+'</td><td>'+fmtKg(row.best)+'</td><td class="'+sign+'">'+formatPct(row.delta)+'</td><td>'+row.records.length+'</td></tr>';
+      return '<tr><td>'+escapeHtml(name)+'</td><td>'+fmtKg(row.latest?.max)+'</td><td>'+fmtKg(row.best)+'</td><td class="'+sign+'">'+formatPct(row.delta)+'</td><td>'+row.trendRecords.length+'</td></tr>';
     }).join('');
   }
   function renderMuscles(){

@@ -629,3 +629,10 @@ tr:last-child td{border:0}
 .sx-cycle-trend-chart line{stroke:currentColor;stroke-width:2}.sx-cycle-trend-chart circle{fill:currentColor}
 .sx-cycle-trend details{border-top:1px solid var(--line,#30343a);padding:8px 0;font-size:12px}
 .sx-cycle-trend summary{cursor:pointer;font-weight:600}.sx-cycle-trend details p{margin:5px 0;font-size:11px}
+
+/* Session-role strength tracks; shared dates and axes, no cross-role lines. */
+.sx-strength-track-legend{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px 16px;font-size:11px;color:var(--muted);padding:8px 0 4px}
+.sx-strength-track-legend span{display:inline-flex;align-items:center;gap:6px}
+.sx-strength-track-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--track-color);flex:0 0 auto}
+#performanceChart.large-chart{display:flex;flex-direction:column;justify-content:center;min-height:0;height:auto;gap:8px}
+#performanceChart>svg{width:100%;height:auto;display:block;max-height:300px}

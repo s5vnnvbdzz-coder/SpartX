@@ -132,3 +132,36 @@ const unlinked=[{max:150,set:{weight:135,reps:4,rpe:7.5}},
 assert.equal(E.recommendation('Squat',unlinked).title,'Repeat before progressing',
  'Generic non-programme workouts retain the existing rule');
 console.log('PASS — SpartanX Intelligence engine regression tests.');
+
+ // Strength tracks must remain isolated even after bridge/import re-normalisation.
+const cycleId='2026-10-01T12:00:00.000Z';
+const benchRecord=(id,days,weight,reps,link={})=>({id,date:daysAgo(days),exercises:[
+ {name:'Bench Press',...link,sets:[{weight,reps,rpe:8,done:true,type:'Working Set'}]}]});
+const mainLink=(week,weight,reps)=>({ascensionLink:{cycleId,lift:'Bench Press',week,plannedSets:[{weight,reps}]}});
+const mixed=[
+ benchRecord('primary1',20,120,5,mainLink(1,120,5)),
+ benchRecord('support1',15,120,6,{sxPowerbuildingSupport:{cycleId,week:1,day:'SAT',plannedSets:3}}),
+ benchRecord('primary2',10,130,3,mainLink(2,130,3)),
+ benchRecord('extra',8,100,8,{sxUserAddedCycle:{cycleId,week:2,lift:'Bench Press',role:'additional'}}),
+ benchRecord('independent',5,90,8),
+ benchRecord('deload',1,70,5,mainLink(6,70,5))
+];
+const mixedBefore=JSON.stringify(mixed);
+const separated=E.analyse(E.normalizeSessions(mixed),90).strength['Bench Press'];
+assert.equal(separated.tracks.primary.length,2);
+assert.equal(separated.tracks.primary[0].max,140);
+assert.equal(separated.tracks.primary[1].max,143);
+assert.equal(separated.tracks.support.length,2);
+assert.equal(separated.tracks.support[0].max,144);
+assert.equal(separated.tracks.independent.length,1);
+assert.equal(separated.tracks.deload.length,1);
+assert.equal(separated.latest.max,143);
+assert.equal(separated.best,143);
+assert.equal(separated.delta,2.1);
+assert.equal(separated.allRecords.length,6);
+assert.equal(separated.records.at(-1).track,'deload','Prescription review still receives deload evidence');
+assert.equal(E.analyse(mixed,7).strength['Bench Press'].latest,null,'No fallback to independent or deload in a range with no main-lift evidence');
+assert.equal(E.analyse([mixed[1]],90).strength['Bench Press'].latest,null,'Support alone is not main-lift strength evidence');
+assert.equal(E.analyse([mixed[4]],90).strength['Bench Press'].latest.max,114,'Independent lifter retains standalone strength history');
+assert.equal(JSON.stringify(mixed),mixedBefore);
+console.log('PASS — programmed, assistance, independent and deload trends remain isolated.');

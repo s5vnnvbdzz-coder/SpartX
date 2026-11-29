@@ -8,13 +8,13 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="SpartanX Intelligence: athlete performance analytics, strength trends and explainable training insights. Integrated SpartanX performance module.">
   <title>SpartanX Intelligence — Athlete Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=457">
+  <link rel="stylesheet" href="./styles.css?v=458">
   <link rel="stylesheet" href="./goal-navigation.css?v=1">
   <link rel="stylesheet" href="../assets/anatomy/muscle-role.css?v=326">
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=457" defer></script>
-  <script src="./engine.js?v=443" defer></script>
+  <script src="./engine.js?v=458" defer></script>
   <script src="./bridge.js?v=427" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -28,7 +28,7 @@
   <script src="../assets/science/volume-intelligence.js?v=443" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="./app.js?v=457" defer></script>
+  <script src="./app.js?v=458" defer></script>
   <script src="./return-navigation.js?v=404" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -135,19 +135,19 @@
           <article class="panel">
             <div class="panel-head"><div><div class="eyebrow">ESTIMATED STRENGTH</div><h3 id="performanceTitle">Bench Press trend</h3></div><span class="micro-tag">KG</span></div>
             <div class="large-chart" id="performanceChart"></div>
-            <div class="panel-foot">Top working sets, 1–12 reps only. Different rep ranges and fatigue levels affect estimates.</div>
+            <div class="panel-foot">Actual working sets · 1–12 reps. Main-lift trends exclude assistance and deloads.</div>
           </article>
           <article class="panel goal-panel">
             <div class="eyebrow">YOUR STRENGTH TARGET</div>
             <h3 id="goalTitle">Bench Press</h3>
-            <div class="goal-numbers"><div><span>Estimated best</span><strong id="currentMax">—</strong></div><div><span>Target</span><strong id="goalValue">—</strong></div></div>
+            <div class="goal-numbers"><div><span>Latest estimate</span><strong id="currentMax">—</strong></div><div><span>Target</span><strong id="goalValue">—</strong></div></div>
             <div class="goal-progress"><div id="goalBar"></div></div>
             <p id="goalExplanation" class="small-copy"></p>
             <form id="goalForm" class="goal-form"><label for="goalInput">EDIT YOUR TARGET (KG)</label><div class="inline-form"><input type="text" id="goalInput" required inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="goalStatus" aria-label="Strength target in kilograms"><button type="submit">SAVE GOAL</button></div><div id="goalStatus" class="goal-status" role="status" aria-live="polite"></div></form>
             <div class="note"><span>ⓘ</span> This is a comparison with your estimated top-set 1RM, not a verified competition lift.</div>
           </article>
         </div>
-        <div class="section-top"><div><h3>Strength breakdown</h3><p>Estimated top-set strength by compound movement</p></div></div>
+        <div class="section-top"><div><h3>Strength breakdown</h3><p>Programmed loading trend, or independent workouts when no linked main-lift history exists</p></div></div>
         <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>EXERCISE</th><th>LATEST</th><th>BEST IN RANGE</th><th>TREND</th><th>SESSIONS</th></tr></thead><tbody id="strengthTable"></tbody></table></div></div>
         <details class="sx-intel-compact-details"><summary>Training volume &amp; consistency</summary><div class="sx-intel-deep-body"><div class="section-top"><div><h3 id="snapshotTitle">Exercise snapshot</h3><p id="snapshotSubtitle"></p></div></div><div class="kpi-grid" id="kpiGrid"></div><div class="section-top"><div><h3 id="consistencyTitle">Training consistency</h3><p id="consistencySubtitle"></p></div></div><div id="consistencyChart"></div></div></details>
         <details class="sx-overview-supporting-training" id="sxOverviewSupportingTraining">

@@ -70,6 +70,11 @@
     const extra=ex?.sxUserAddedCycle;
     if(extra?.role==='additional'&&Number.isFinite(Date.parse(extra.cycleId))&&Number.isInteger(Number(extra.week))&&Number(extra.week)>=1&&Number(extra.week)<=6)return {role:'additional',cycleId:String(extra.cycleId),week:Number(extra.week),sessionLift:canonical(extra.lift||''),plannedCount:null,plannedSets:null,targetRpe:null};
     const raw=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport;
+    // Re-normalisation (bridge/import -> analyse) must preserve validated support links.
+    const prior=ex?.programmeLink;
+    if(!raw&&prior?.role==='support'&&Number.isFinite(Date.parse(prior.cycleId))&&Number.isInteger(Number(prior.week))&&Number(prior.week)>=1&&Number(prior.week)<=6){
+      return {role:'support',cycleId:String(prior.cycleId),week:Number(prior.week),sessionLift:canonical(prior.sessionLift||''),plannedCount:Number.isInteger(prior.plannedCount)&&prior.plannedCount>0&&prior.plannedCount<=20?prior.plannedCount:null,plannedSets:Array.isArray(prior.plannedSets)&&prior.plannedSets.length===prior.plannedCount&&prior.plannedSets.length<=20&&prior.plannedSets.every(p=>p&&Number.isFinite(p.weight)&&p.weight>0&&p.weight<=1500&&Number.isInteger(p.reps)&&p.reps>0&&p.reps<=100)?prior.plannedSets.map(p=>({weight:p.weight,reps:p.reps})):null,targetRpe:Number(prior.targetRpe)>=6&&Number(prior.targetRpe)<=10?Number(prior.targetRpe):null};
+    }
     if(!raw||!Number.isFinite(Date.parse(raw.cycleId))||!Number.isInteger(Number(raw.week))||
       Number(raw.week)<1||Number(raw.week)>6)return null;
     const count=Number(raw.plannedSets),reps=Number(raw.prescribedReps),kg=Number(raw.prescribedKg);
@@ -177,16 +182,27 @@
       if(!set)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,set,max:estimatedMax(set),id:s.id,
-        programme:normalisedProgramme(ex)
+        programme:normalisedProgramme(ex),
+        track:ex.ascensionLink?(ex.ascensionLink.week===6?'deload':'primary'):
+          ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
     const strength={};
     for(const name of CORE){
-      const records=(moves[name]||[]).filter(x=>dayStamp(x.date)>=from);
-      const latest=records.at(-1)||null,first=records[0]||null;
-      const best=records.length?Math.max(...records.map(r=>r.max)):null;
+      const history=moves[name]||[],allRecords=history.filter(x=>dayStamp(x.date)>=from);
+      const tracks={primary:[],support:[],independent:[],deload:[]};
+      for(const r of allRecords)tracks[r.track].push(r);
+      // Never substitute assistance/independent sessions when a programmed
+      // lift has evidence outside the selected range or only a deload in range.
+      const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload');
+      const trendRecords=hasPrimary?tracks.primary:tracks.independent;
+      // Keep deload evidence for the prescription-completion recommendation,
+      // not for strength estimates, target progress or trend warnings.
+      const records=hasPrimary?allRecords.filter(r=>r.track==='primary'||r.track==='deload'):tracks.independent;
+      const latest=trendRecords.at(-1)||null,first=trendRecords[0]||null;
+      const best=trendRecords.length?Math.max(...trendRecords.map(r=>r.max)):null;
       const delta=(first&&latest&&first!==latest)?+(100*(latest.max-first.max)/first.max).toFixed(1):null;
-      strength[name]={records,latest,best,delta};
+      strength[name]={records,trendRecords,allRecords,tracks,hasPrimary,latest,best,delta};
     }
     // Exercise-specific dashboard statistics. Workouts containing multiple sets
     // of a lift count as ONE session/day; volume is always measured in kg.
@@ -308,7 +324,7 @@
   }
   function insights(a){
     const rows=[];
-    const active=CORE.filter(n=>a.strength[n].records.length>1).sort((x,y)=>(a.strength[y].delta||0)-(a.strength[x].delta||0));
+    const active=CORE.filter(n=>a.strength[n].trendRecords.length>1).sort((x,y)=>(a.strength[y].delta||0)-(a.strength[x].delta||0));
     if(active.length){
       const name=active[0],change=a.strength[name].delta;
       if(change>0)rows.push({kind:'positive',title:name+' trending up',text:'Estimated top-set strength is up '+change+'% in the selected range. This is an estimate, not a verified one-rep maximum.'});

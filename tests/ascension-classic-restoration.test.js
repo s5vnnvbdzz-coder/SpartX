@@ -51,4 +51,6 @@ const classicCache=classicSW.match(/ascensionx-shell-v(\d+)/)?.[1];
 const rootCache=spartanSW.match(/spartanx-v(\d+)/)?.[1];
 ok(classicCache&&classic.includes('sw.js?v='+classicCache+"'"),'Original six-week PWA registers matching cache revision');
 ok(rootCache&&spartan.includes('sw.js?v='+rootCache+"'"),'SpartanX PWA registers matching cache revision');
+const displayedBuild=spartan.match(/const BUILD\s*=\s*(\d+)\s*;/)?.[1];
+ok(displayedBuild===rootCache,'Displayed revision and update comparator match the service-worker cache revision');
 console.log('PASS: classic AscensionX restored, smart assistance kept, standalone 2.0 independent ('+checks+' assertions)');

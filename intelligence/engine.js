@@ -73,7 +73,7 @@
     // Re-normalisation (bridge/import -> analyse) must preserve validated support links.
     const prior=ex?.programmeLink;
     if(!raw&&prior?.role==='support'&&Number.isFinite(Date.parse(prior.cycleId))&&Number.isInteger(Number(prior.week))&&Number(prior.week)>=1&&Number(prior.week)<=6){
-      return {role:'support',cycleId:String(prior.cycleId),week:Number(prior.week),sessionLift:canonical(prior.sessionLift||''),plannedCount:Number.isInteger(prior.plannedCount)&&prior.plannedCount>0&&prior.plannedCount<=20?prior.plannedCount:null,plannedSets:null,targetRpe:Number(prior.targetRpe)>=6&&Number(prior.targetRpe)<=10?Number(prior.targetRpe):null};
+      return {role:'support',cycleId:String(prior.cycleId),week:Number(prior.week),sessionLift:canonical(prior.sessionLift||''),plannedCount:Number.isInteger(prior.plannedCount)&&prior.plannedCount>0&&prior.plannedCount<=20?prior.plannedCount:null,plannedSets:Array.isArray(prior.plannedSets)&&prior.plannedSets.length===prior.plannedCount&&prior.plannedSets.length<=20&&prior.plannedSets.every(p=>Number.isFinite(p.weight)&&p.weight>0&&p.weight<=1500&&Number.isInteger(p.reps)&&p.reps>0&&p.reps<=100)?prior.plannedSets.map(p=>({weight:p.weight,reps:p.reps})):null,targetRpe:Number(prior.targetRpe)>=6&&Number(prior.targetRpe)<=10?Number(prior.targetRpe):null};
     }
     if(!raw||!Number.isFinite(Date.parse(raw.cycleId))||!Number.isInteger(Number(raw.week))||
       Number(raw.week)<1||Number(raw.week)>6)return null;
@@ -184,7 +184,7 @@
         date:s.date,set,max:estimatedMax(set),id:s.id,
         programme:normalisedProgramme(ex),
         track:ex.ascensionLink?(ex.ascensionLink.week===6?'deload':'primary'):
-          ex.programmeLink?.role==='support'?'support':'independent'
+          ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
     const strength={};

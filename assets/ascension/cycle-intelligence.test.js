@@ -113,10 +113,13 @@ check('approved next-cycle reduction affects accessories, never main lift or tap
  assert.equal(A.plan('Bench Press',6,{},storage).length,0);
  assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
 });
-check('existing review UI uses the same workflow with opt-in controls',()=>{
+check('guided review uses a single final approval and no accessory checkboxes',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../AscensionX/index.html'),'utf8');
  assert(html.includes('function cycleIntelligenceReview()'));
- assert(html.includes('data-sx-cycle-adjust'));
+ assert(!html.includes('data-sx-cycle-adjust'));
+ assert(html.includes('sxReviewPrev')&&html.includes('sxReviewNext'));
+ assert(html.includes('sxReviewDraft?.page!==5'));
+ assert(html.includes('const approvedAssistance=intelligenceReview?.suggestions||[]'));
  assert(html.includes('approvedAssistance'));
  assert(html.includes('saveApproved?.('));
  assert(html.includes('previousCycleId:oldId'));
@@ -124,4 +127,44 @@ check('existing review UI uses the same workflow with opt-in controls',()=>{
  assert(scripts.length>=1);
  scripts.forEach(match=>new vm.Script(match[1],{filename:'AscensionX inline JS'}));
 });
+
+check('actual primary trends exclude deload, compare matched previous-cycle reps and RPE, and do not treat expected ramp as progress',()=>{
+ const {I}=boot();
+ const previous='2026-09-01T12:00:00Z',cycle={created:id,previousCycleId:previous,exercises:['Back Squat'],trainingMaxes:{'Back Squat':170}};
+ const prescription=[{topPct:72.5,topReps:6,rpe:7},{topPct:77.5,topReps:5,rpe:7},{topPct:82.5,topReps:4,rpe:7.5},{topPct:87.5,topReps:3,rpe:8},{topPct:92.5,topReps:2,rpe:8.5},{topPct:60,topReps:5,rpe:6}];
+ const make=(cycleId,week,w,reps,rpe)=>({cycleId,lift:'Back Squat',week,date:(cycleId===id?'2026-11-':'2026-09-')+String(week+1).padStart(2,'0')+'T12:00:00Z',setsComplete:true,sets:[{weight:w,reps,rpe,done:true}]});
+ const logs=[make(previous,1,120,6,7),make(previous,2,130,5,7),make(id,1,122.5,6,7),make(id,2,132.5,5,7),make(id,6,102.5,5,6)];
+ let p=I.performance(cycle,logs,prescription)[0];
+ assert.equal(p.trend,'improving');assert.equal(p.comparisons.length,2);
+ assert.equal(p.latest.weight,132.5);assert.equal(p.weeks[5].actual.weight,102.5);
+ assert.equal(p.weeks[0].expected,147);
+ assert.equal(p.weeks[2].actual,null);
+ p=I.performance({...cycle,previousCycleId:undefined},logs,prescription)[0];
+ assert.equal(p.trend,'insufficient');
+ assert.equal(I.recommendation({delta:5,standard:5,reason:'Completed'},p).delta,0);
+});
+check('strong comparable performance cannot override repeated high effort or missed work',()=>{
+ const {I}=boot(),item={delta:5,standard:5,reason:'Completed'};
+ assert.equal(I.recommendation(item,{trend:'improving',fatigue:'elevated'}).delta,0);
+ assert.equal(I.recommendation(item,{trend:'improving',fatigue:'review'}).delta,2.5);
+ assert.equal(I.recommendation(item,{trend:'improving',fatigue:'controlled effort'}).delta,5);
+ assert.equal(I.recommendation({...item,delta:0},{trend:'improving',fatigue:'controlled effort'}).delta,0);
+});
+check('automatic volume suggestions exclude fixed RDL, technical bench, and deload',()=>{
+ const {I}=boot(),days=[2,9,16].map(d=>accessory(id,'Romanian Deadlift','2026-11-'+String(d).padStart(2,'0')+'T10:00:00Z'));
+ assert.equal(I.accessorySuggestions(id,days).length,0);
+ const deload=days.map(s=>({...s,exercises:s.exercises.map(e=>({...e,name:'Leg Press',sxPowerbuildingSupport:{...e.sxPowerbuildingSupport,week:6}}))}));
+ assert.equal(I.accessorySuggestions(id,deload).length,0);
+});
+check('assistance trends and workload use only recorded linked working sets',()=>{
+ const {I}=boot(),cycle={created:id,exercises:['Back Squat']};
+ const sessions=[accessory(id,'Leg Press','2026-11-02T10:00:00Z',7),accessory(id,'Leg Press','2026-11-09T10:00:00Z',7)];
+ sessions[1].exercises[0].sets.forEach(s=>s.weight='45');
+ const a=I.assistancePerformance(id,sessions)[0];
+ assert.equal(a.status,'improved');assert.equal(a.early.weight,40);assert.equal(a.recent.weight,45);
+ const w=I.weeklyWorkload(cycle,[],sessions);
+ assert.equal(w[1].assistanceSets,6);assert.equal(w[1].assistanceVolume,2550);
+ assert.equal(w[1].knownPrimary,false);
+});
+
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

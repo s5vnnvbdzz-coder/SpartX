@@ -900,7 +900,7 @@ function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.profil
 function persist(shouldRender=true){try{localStorage.setItem(KEY,JSON.stringify(state));if(shouldRender)renderAll();return true}catch(e){toast('Could not save data. Export a backup and free browser storage.');return false}}
 function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2000)}
 function roundTo(n,step=state.profile.rounding||2.5){return Math.round(n/step)*step}
-function unit(){return state.profile.unit==='lbs'?'lbs':'kg'}
+function unit(){try{const u=JSON.parse(localStorage.getItem('spartx_preferences_v1')||'{}').weight;if(u==='kg'||u==='lb')return u==='lb'?'lbs':'kg'}catch(_){}return state.profile.unit==='lbs'?'lbs':'kg'}
 function toDisplay(n){return Number(n)*(unit()==='lbs'?2.2046226218:1)}
 function fromDisplay(n){return Number(n)/(unit()==='lbs'?2.2046226218:1)}
 function kg(n){return Number(toDisplay(n)).toLocaleString(undefined,{maximumFractionDigits:1})+' '+unit()}
@@ -1197,7 +1197,7 @@ function openCycleReview(){sxReviewDraft=sxReviewRead();renderCycleReview();$('c
 function closeCycleReview(){sxReviewSave();$('cycleReviewBackdrop').classList.remove('open')}
 function openSettings(){$('settingsBackdrop').classList.add('open');renderSettings()}
 function closeSettings(){$('settingsBackdrop').classList.remove('open')}
-function setUnit(u){if(!['kg','lbs'].includes(u))return;state.profile.unit=u;persist(false);renderSettings();renderAll()}
+function setUnit(u){if(!['kg','lbs'].includes(u))return;state.profile.unit=u;try{const p=JSON.parse(localStorage.getItem('spartx_preferences_v1')||'{}');localStorage.setItem('spartx_preferences_v1',JSON.stringify({...p,weight:u==='lbs'?'lb':'kg'}))}catch(_){}persist(false);renderSettings();renderAll()}
 function renderSettings(){$('themeChoices').innerHTML=ASC_THEMES.map(([id,name])=>'<button class="secondary '+(state.theme===id?'selected':'')+'" onclick="setAscTheme(\''+id+'\')">'+name+'</button>').join('');$('unitKg').classList.toggle('active',unit()==='kg');$('unitLbs').classList.toggle('active',unit()==='lbs');$('unitKg').classList.toggle('secondary',unit()!=='kg');$('unitLbs').classList.toggle('secondary',unit()!=='lbs')}
 function exitMetrics(){showScreen('profile')}
 function e1rm(w,r){return r>0?w*(1+r/30):0}
@@ -2288,6 +2288,8 @@ function renderCycleReview(){
   html+=detail('Intelligence proposes reductions automatically for repeated high effort. No per-exercise checkboxes. Changes apply only after final approval.');
  }else if(page===4){
   html+=card('Recorded effort: '+(report?.fatigue||'unknown'),row('Loading RPE records',(report?.known??0)+'/5')+row('High-effort flags',String(report?.high??0))+row('Comparable trend',trendLabel(report?.trend))+row('Sleep / soreness','Not recorded in this review')+detail('RPE is effort evidence, not a physiological fatigue score.'));
+  const workload=analysis?.workload||[];
+  html+=card('Cycle workload',workload.length?'<table><thead><tr><th>Week</th><th>Main sets</th><th>Assist sets</th></tr></thead><tbody>'+workload.map(w=>'<tr><td>W'+w.week+'</td><td>'+(w.knownPrimary?w.primarySets:'—')+'</td><td>'+(w.knownAssistance?w.assistanceSets:'—')+'</td></tr>').join('')+'</tbody></table>'+detail('Only completed, cycle-linked sets count. A dash indicates no recorded workload; not assumed to be zero.') :detail('Workload not available.'));
   html+=card('Recovery strategy',detail(report?.fatigue==='elevated'||report?.trend==='declining'?'Hold or review training max. Examine repeated high effort and assistance load.':report?.fatigue==='unknown'||report?.trend==='insufficient'?'Collect comparable performance and recovery evidence before increasing demands.':'Maintain recoverable workload and monitor effort.'));
  }else{
   html+=detail(ready?'Review training maxes and the complete proposed changes. Approval starts the next cycle.':'Complete all selected deload sessions to approve a new cycle.');

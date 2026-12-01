@@ -39,6 +39,35 @@
   const current=companion?.cycle?.(storage),p=companion?.preference?.(storage);
   if(!current||current.id!==details.cycleId||!p?.enabled||!p?.adaptive)
    return {handled:true,changed:false,reason:'Adaptive Programming is disabled'};
+  // Optional squat deload assistance is a separate, cycle-specific opt-in.
+  // Insert missing rows once; never replace the main lift, existing work or
+  // athlete-edited assistance. Turning the option off removes only untouched
+  // rows that were inserted by this option.
+  if(same(details.exercise,'Back Squat')&&Number(details.week)===6){
+   const planned=companion.forImport(details,[],storage);
+   const requested=Array.isArray(planned)&&planned.some(ex=>same(ex.name,'Leg Press'))&&planned.some(ex=>same(ex.name,'Lying Leg Curl'));
+   const previous=main.ascensionLink.squatDeloadAssistanceApplied===true;
+   if(requested===previous)return {handled:true,changed:false};
+   const before=work.slice();
+   let inserted=0,removed=0;
+   if(requested){
+    let at=work.indexOf(main)+1;
+    for(const ex of planned){
+     const existing=work.find(row=>same(row.name,ex.name));
+     if(existing){at=Math.max(at,work.indexOf(existing)+1);continue}
+     ex.sxStrengthSizeCompanion.squatDeloadOptional=true;
+     work.splice(at++,0,ex);inserted++;
+    }
+   }else{
+    for(const ex of before){
+     if(matchedLink(ex,details)&&ex.sxStrengthSizeCompanion?.squatDeloadOptional===true&&untouched(ex)&&!ex.replacementOf){
+      work.splice(work.indexOf(ex),1);removed++;
+     }
+    }
+   }
+   main.ascensionLink.squatDeloadAssistanceApplied=requested;
+   return {handled:true,changed:true,inserted,removed,previousOrder:before};
+  }
   if(Number(main.ascensionLink.supportSyncVersion)>=VERSION)
    return {handled:true,changed:false,reason:'Already loaded from the current support plan'};
   const prior=work.filter(ex=>matchedLink(ex,details));

@@ -175,6 +175,31 @@
   return item;
  }
  function weakChoices(lift){return WEAK[lift]||WEAK['Back Squat']}
+
+ // A small allowlist of technical substitutions. No automatic new compound
+ // when recovery or comparable strength is uncertain, and no extra sets.
+ function variationSuggestions(analysis,weak={},sessions=[]){
+  const map={'Back Squat':{hips:'Pause Squat',bottom:'Pause Squat'},'Bench Press':{chest:'Paused Bench Press',lockout:'Close-Grip Bench Press'}};
+  const result=[];
+  for(const r of analysis?.performance||[]){
+   const variation=map[r.lift]?.[weak[r.lift]];
+   if(!variation||r.fatigue!=='controlled effort'||!['improving','stable'].includes(r.trend))continue;
+   // Require two actual prior tolerated exposures to that exact variation.
+   // Reported sticking points alone do not establish exercise tolerance.
+   const exposures=(Array.isArray(sessions)?sessions:[]).filter(session=>(session.exercises||[]).some(ex=>norm(ex.name)===norm(variation)&&(ex.sets||[]).some(s=>s.done===true&&Number(s.weight)>0&&Number(s.reps)>0&&effort(s.rpe)!==null&&effort(s.rpe)<=7)));
+   if(new Set(exposures.map(s=>String(s.id??s.date))).size<2)continue;
+   const replace=r.lift==='Back Squat'?['Leg Extension']:['Incline Dumbbell Press','Machine Chest Press'];
+   result.push({lift:r.lift,variation,replace,reason:'Reported sticking point, controlled effort and at least two prior tolerated exposures. Substitute existing work; do not add volume.'});
+  }
+  return result;
+ }
+ function variationFor(cycleId,lift,storage=root.localStorage){
+  const state=parseJSON(storage,KEY,{})?.[cycleId];
+  if(state?.version!==VERSION)return null;
+  const value=state?.variations?.[lift];
+  if(lift==='Back Squat'&&value==='Pause Squat'||lift==='Bench Press'&&['Paused Bench Press','Close-Grip Bench Press'].includes(value))return value;
+  return null;
+ }
  function readWeak(cycleId,storage=root.localStorage){
   const row=parseJSON(storage,'sx_cycle_review_draft_v2',{})?.[cycleId];return row?.weak||{};
  }
@@ -222,7 +247,7 @@
   const delta=approvedFor(cycleId,storage)[key];
   return delta===-1||delta===1?delta:0;
  }
- function saveApproved(newCycleId,previousCycleId,approved=[],storage=root.localStorage){
+ function saveApproved(newCycleId,previousCycleId,approved=[],storage=root.localStorage,variations=[]){
   if(typeof newCycleId!=='string'||!Number.isFinite(Date.parse(newCycleId))||
     typeof previousCycleId!=='string')return false;
   const existing=parseJSON(storage,KEY,{});
@@ -232,13 +257,15 @@
    const key=norm(item?.name);
    if(key&&key.length<=100&&(item.delta===-1||item.delta===1))adjustments[key]=item.delta;
   }
-  state[newCycleId]={version:VERSION,previousCycleId,approvedAt:new Date().toISOString(),adjustments};
+  const selected={};
+  for(const v of Array.isArray(variations)?variations:[]){if(v.lift==='Back Squat'&&v.variation==='Pause Squat'||v.lift==='Bench Press'&&['Paused Bench Press','Close-Grip Bench Press'].includes(v.variation))selected[v.lift]=v.variation;}
+  state[newCycleId]={version:VERSION,previousCycleId,approvedAt:new Date().toISOString(),adjustments,variations:selected};
   const entries=Object.keys(state).sort();
   while(entries.length>25)delete state[entries.shift()];
   try{storage.setItem(KEY,JSON.stringify(state));return true}catch(_){return false}
  }
  root.SXAscensionCycleIntelligence=Object.freeze({
-  VERSION,KEY,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved,performance,assistancePerformance,recommendation,weakChoices,readWeak,weeklyWorkload
+  VERSION,KEY,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved,performance,assistancePerformance,recommendation,weakChoices,readWeak,weeklyWorkload,variationSuggestions,variationFor
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=root.SXAscensionCycleIntelligence;
 })(typeof window!=='undefined'?window:globalThis);

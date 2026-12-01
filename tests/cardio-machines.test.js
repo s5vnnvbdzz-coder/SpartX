@@ -25,6 +25,8 @@ assert.equal(cardio.metricName('Rowing Machine','km'),'KM');
 assert.equal(cardio.previousText({floors:138,durationSeconds:1800},'StairMaster (Floors)'),'138 floors in 30:00');
 assert.equal(cardio.previousText({steps:2000,durationSeconds:1800},'StairMaster (Steps)'),'2000 steps in 30:00');
 assert.equal(cardio.previousText({distanceKm:1.207008,durationSeconds:180},'Rowing Machine','mi'),'0.75 mi in 03:00');
+assert.equal(cardio.distance(.5,'km'),'500 m');
+assert.equal(cardio.distance(1.25,'km'),'1.25 km');
 assert.equal(cardio.parseTime('03:00'),180);
 assert.equal(cardio.parseTime('0300'),180);
 assert.equal(cardio.parseTime('3000'),1800);

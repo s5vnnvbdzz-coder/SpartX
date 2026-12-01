@@ -31,7 +31,20 @@ const localDay=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+
 const dateValue=date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+'T12:00:00'))?new Date(date+'T12:00:00'):null;
 const prettyDate=date=>dateValue(date)?.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})||date;
 const dateStamp=date=>dateValue(date)?.getTime()||0;
-const nice=(n,unit)=>n==null?'—':Number(n).toLocaleString('en-GB',{maximumFractionDigits:1})+(unit?' '+unit:'');
+const shownUnit=unit=>unit==='kg'&&preferences.weight==='lb'?'lb':unit==='cm'&&preferences.body==='in'?'in':unit;
+const shownValue=(n,unit)=>shownUnit(unit)==='lb'?Number(n)*2.2046226218:shownUnit(unit)==='in'?Number(n)/2.54:Number(n);
+const storedValue=(n,unit)=>shownUnit(unit)==='lb'?Number(n)/2.2046226218:shownUnit(unit)==='in'?Number(n)*2.54:Number(n);
+const nice=(n,unit)=>n==null?'—':shownValue(n,unit).toLocaleString('en-GB',{maximumFractionDigits:1})+(unit?' '+shownUnit(unit):'');
+const formValue=(n,unit)=>Number(shownValue(n,unit).toFixed(4));
+function refreshUnits(){
+ for(const [key,label,unit] of fields){
+  const input=$('sxMeasureField_'+key),u=shownUnit(unit);
+  input?.setAttribute('aria-label',label+' in '+u);
+  const small=input?.closest('label')?.querySelector('small');
+  if(small)small.textContent=({kg:'Kilograms',lb:'Pounds',cm:'Centimetres',in:'Inches','%':'Percentage'})[u];
+  const option=$('sxMeasureMetric')?.querySelector('option[value="'+key+'"]');if(option)option.textContent=label+' ('+u+')';
+ }
+}
 const view=document.createElement('section');
 view.id='measuresOverlay';view.className='screen sx-measures-page';view.setAttribute('aria-labelledby','measuresTitle');
 view.innerHTML=`
@@ -216,7 +229,7 @@ function renderChart(){
   const value=yMin+(yMax-yMin)*i/3,Y=y(value);
   return '<line class="grid-line" x1="'+L+'" y1="'+Y+'" x2="'+(w-R)+'" y2="'+Y+'"/>'+
    '<text class="chart-axis-label" x="'+(L-8)+'" y="'+(Y+4)+'" text-anchor="end">'+
-    Number(value).toFixed(1)+'</text>';
+    shownValue(value,descriptors[metric].unit).toFixed(1)+'</text>';
  }).join('');
  const path=points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
  const marker=points.map(p=>'<circle class="chart-point" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="5"><title>'+
@@ -235,6 +248,7 @@ const hasMeasure=(item,key)=>item?.values?.[key]!==null&&item?.values?.[key]!==u
  item?.values?.[key]!==''&&Number.isFinite(Number(item.values[key]));
 function latestMeasure(key){return records().find(item=>hasMeasure(item,key))||null}
 function render(){
+ refreshUnits();
  const all=records(),relevant=all.filter(item=>hasMeasure(item,metric));
  const latest=relevant[0]||null;
  const profileWeight=Number(db.profile?.bodyweight);
@@ -295,10 +309,11 @@ async function openEntry(id=null){
  $('sxMeasurePhotoInput').value='';
  $('sxMeasureDate').max=localDay();
  $('sxMeasureDate').value=item?.date||localDay();
- for(const [key] of fields){
+ refreshUnits();
+ for(const [key,label,unit] of fields){
   const input=$('sxMeasureField_'+key),value=item?.values[key];
-  input.value=value!=null&&Number.isFinite(Number(value))?String(value):
-   key==='bodyweight'&&!item&&Number(db.profile?.bodyweight)>0?String(Number(db.profile.bodyweight)):'';
+  input.value=value!=null&&Number.isFinite(Number(value))?String(formValue(value,unit)):
+   key==='bodyweight'&&!item&&Number(db.profile?.bodyweight)>0?String(formValue(db.profile.bodyweight,unit)):'';
  }
  $('sxMeasureEntryStatus').textContent='';
  $('sxMeasureEntryStatus').removeAttribute('role');
@@ -324,12 +339,13 @@ async function commit(event){
  for(const [key,label,unit,max] of fields){
   const input=$('sxMeasureField_'+key),raw=input.value.trim().replace(',','.');
   if(!raw)continue;
-  const value=Number(raw);
+  const value=storedValue(Number(raw),unit);
   if(!Number.isFinite(value)||value<0||value>max||(key!=='bodyFat'&&value===0)){
-   $('sxMeasureEntryStatus').textContent='Check '+label.toLowerCase()+' — enter a valid value in '+unit+'.';
+   $('sxMeasureEntryStatus').textContent='Check '+label.toLowerCase()+' — enter a valid value in '+shownUnit(unit)+'.';
    $('sxMeasureEntryStatus').setAttribute('role','alert');input.focus();return;
   }
-  values[key]=Math.round(value*10)/10;
+  const prior=editingId?records().find(x=>x.id===editingId)?.values?.[key]:null;
+  values[key]=prior!=null&&Number(raw)===formValue(prior,unit)?prior:Math.round(value*10)/10;
  }
  if(!Object.keys(values).length&&!pendingPhoto){
   $('sxMeasureEntryStatus').textContent='Enter at least one measurement or add a photo.';
@@ -355,8 +371,8 @@ async function commit(event){
   // A backdated measurement must not silently replace a current profile weight.
   if(values.bodyweight>0&&(date===localDay()||(priorWeight&&date>=priorWeight.date))){
    db.profile={...(db.profile||{}),bodyweight:values.bodyweight};
-   $('rankBodyweight').value=String(values.bodyweight);
-   $('measureBodyweight').value=String(values.bodyweight);
+   $('rankBodyweight').value=String(formValue(values.bodyweight,'kg'));
+   $('measureBodyweight').value=String(formValue(values.bodyweight,'kg'));
   }
   persist();
   renderSpartanRanks();
@@ -421,5 +437,6 @@ $('sxMeasurePhotoRemove').onclick=()=>{
 $('sxMeasureEntryForm').onsubmit=commit;
 $('sxMeasureDelete').onclick=deleteEntry;
 window.SpartanXMeasures={open:()=>$('openMeasures').click(),render,fields:fields.map(([key,label,unit])=>({key,label,unit}))};
+window.addEventListener('spartx:preferencesChanged',()=>{if(!$('sxMeasureLogPage')?.classList.contains('active'))render()});
 render();
 })();

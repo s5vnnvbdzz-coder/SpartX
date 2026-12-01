@@ -8,7 +8,10 @@
   const $=id=>document.getElementById(id);
   const escapeHtml=str=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const format=(n,max=0)=>Number.isFinite(n)?n.toLocaleString('en-GB',{maximumFractionDigits:max}):'—';
-  const fmtKg=n=>Number.isFinite(n)?format(n,1)+' kg':'—';
+  const weightUnit=()=>{try{return JSON.parse(localStorage.getItem('spartx_preferences_v1')||'{}').weight==='lb'?'lb':'kg'}catch(_){return 'kg'}};
+  const displayWeight=n=>weightUnit()==='lb'?n*2.2046226218:n;
+  const storedWeight=n=>weightUnit()==='lb'?n/2.2046226218:n;
+  const fmtKg=n=>Number.isFinite(n)?format(displayWeight(n),1)+' '+weightUnit():'—';
   const formatPct=n=>n==null?'—':(n>0?'+':'')+format(n,1)+'%';
   const core=E.CORE;
   const SECTION_KEY='sx_intelligence_active_section_v1';
@@ -91,8 +94,8 @@
       '</strong><span>'+escapeHtml(sub)+'</span></div>';
     $('liveSessionMetrics').innerHTML=
       metric('Completed sets',format(summary.sets),summary.workingSets+' working · '+summary.warmupSets+' other')+
-      metric('Total volume',format(summary.volumeKg,1)+' kg','All checked resistance sets')+
-      metric('Working volume',format(summary.workingVolumeKg,1)+' kg','Completed working sets only')+
+      metric('Total volume',fmtKg(summary.volumeKg),'All checked resistance sets')+
+      metric('Working volume',fmtKg(summary.workingVolumeKg),'Completed working sets only')+
       metric('Average RPE',summary.avgRpe==null?'—':format(summary.avgRpe,1),
        summary.avgRpe==null?'Log RPE on working sets':summary.highEffort+' sets at RPE 9+');
     const detail=$('liveWorkoutDetails');
@@ -132,7 +135,7 @@
       exercise.sets.map((set,index)=>{
         const main=window.SXLive.working(set);
         return '<div class="sx-live-set-row"><span class="sx-live-set-tag">'+(main?'SET':'OTHER')+' '+escapeHtml(String(set.index||index+1))+
-        '</span><span>'+escapeHtml(format(set.weight,1)+' kg × '+(exercise.isometric?set.durationSeconds+' s':set.reps+' reps'))+
+        '</span><span>'+escapeHtml(fmtKg(set.weight)+' × '+(exercise.isometric?set.durationSeconds+' s':set.reps+' reps'))+
         '</span><span>'+escapeHtml(String(set.type||'Working Set'))+
         '</span><span>'+(set.rpe==null?'RPE —':'RPE '+escapeHtml(format(set.rpe,1)))+'</span></div>';
       }).join('');
@@ -233,7 +236,7 @@
     const yy=v=>padTop+(hi-v)/(hi-lo)*plotH;
     const guides=[0,.5,1].map(t=>{
       const y=padTop+t*plotH,n=hi-t*(hi-lo);
-      return '<line x1="'+padLeft+'" x2="'+(width-padRight)+'" y1="'+y+'" y2="'+y+'" stroke="#35363b" stroke-dasharray="4 6"/><text x="'+(padLeft-8)+'" y="'+(y+3)+'" text-anchor="end" fill="#969ba2" font-size="12">'+format(n,0)+'</text>';
+      return '<line x1="'+padLeft+'" x2="'+(width-padRight)+'" y1="'+y+'" y2="'+y+'" stroke="#35363b" stroke-dasharray="4 6"/><text x="'+(padLeft-8)+'" y="'+(y+3)+'" text-anchor="end" fill="#969ba2" font-size="12">'+format(displayWeight(n),0)+'</text>';
     }).join('');
     const label=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
     const series=groups.map(g=>{
@@ -262,7 +265,7 @@
     $('snapshotSubtitle').textContent='All four metrics reflect '+lift+' · '+period.toLowerCase();
     $('kpiGrid').innerHTML=
       kpi('Lift sessions',format(metrics.sessions),period+' · '+escapeHtml(lift),'▣')+
-      kpi('Training volume',format(metrics.volumeKg)+' kg','Working sets × reps × kg · '+period,'▤')+
+      kpi('Training volume',format(displayWeight(metrics.volumeKg))+' '+weightUnit(),'Working sets × reps × '+weightUnit()+' · '+period,'▤')+
       kpi('Strength trend',formatPct(delta),deltaSub,'↗')+
       kpi('Training days',format(metrics.activeDays),'Unique '+escapeHtml(lift)+' training days','◷');
   }
@@ -348,7 +351,8 @@
     const goal=state.goals[state.selectedLift]||defaultGoal[state.selectedLift];
     $('goalValue').textContent=fmtKg(goal);
     // Do not overwrite an in-progress edit when analysis is refreshed.
-    if(document.activeElement!==$('goalInput'))$('goalInput').value=String(goal);
+    const goalField=$('goalInput');document.querySelector('label[for="goalInput"]').textContent='EDIT YOUR TARGET ('+weightUnit().toUpperCase()+')';goalField.setAttribute('aria-label','Strength target in '+(weightUnit()==='lb'?'pounds':'kilograms'));
+    if(document.activeElement!==goalField)goalField.value=String(Number(displayWeight(goal).toFixed(3)));
     const pct=s.latest?Math.round(100*s.latest.max/goal):0;
     $('goalBar').style.width=Math.min(100,pct)+'%';
     $('goalExplanation').textContent=s.latest?format(pct)+'% of target · '+(s.hasPrimary?'programmed loading sessions':'independent workouts'):'No comparable '+(s.hasPrimary?'programmed loading':'independent')+' sets in this range.';
@@ -481,10 +485,10 @@
     e.preventDefault();
     const typed=goalField.value.trim().replace(',', '.');
     const valid=/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(typed);
-    const n=valid?Number(typed):NaN;
+    const n=valid?storedWeight(Number(typed)):NaN;
     if(!Number.isFinite(n)||n<1||n>1500){
-      $('goalStatus').textContent='Enter a target between 1 and 1,500 kg.';
-      toast('Enter a valid target from 1 to 1,500 kg.');
+      $('goalStatus').textContent='Enter a target between '+fmtKg(1)+' and '+fmtKg(1500)+'.';
+      toast('Enter a valid target from '+fmtKg(1)+' to '+fmtKg(1500)+'.');
       return;
     }
     state.goals[state.selectedLift]=n;

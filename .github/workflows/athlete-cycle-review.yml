@@ -1,0 +1,45 @@
+name: SpartanX athlete onboarding and cycle review
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'AscensionX/**'
+      - 'assets/ascension/**'
+      - 'assets/profile/**'
+      - 'assets/cardio/**'
+      - 'tests/athlete-*'
+      - 'tests/measures.mobile.py'
+      - '.github/workflows/athlete-cycle-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit regressions
+        run: |
+          node tests/athlete-setup.test.js
+          node assets/ascension/cycle-intelligence.test.js
+          node assets/ascension/cycle-progression.test.js
+          node tests/cardio-machines.test.js
+          node --check assets/profile/measures.js
+          node tests/ascension-classic-restoration.test.js
+      - name: Install desktop and iPhone browser engines
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium webkit
+      - name: Test actual guided flows
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/sx-athlete-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/athlete-cycle-review.browser.cjs
+      - name: Existing Measures mobile regression
+        run: |
+          python3 -m pip install --quiet --break-system-packages selenium
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/sx-measures-server.log 2>&1 &
+          python3 tests/measures.mobile.py

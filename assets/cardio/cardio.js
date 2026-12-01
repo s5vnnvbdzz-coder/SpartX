@@ -47,7 +47,7 @@ const duration=seconds=>{
  return n>=3600?Math.floor(n/3600)+'h '+String(Math.floor((n%3600)/60)).padStart(2,'0')+'m':
   formatTime(n);
 };
-const distance=(km,unit='km')=>(unit==='mi'?Number(km||0)/1.609344:Number(km||0)).toLocaleString(undefined,{maximumFractionDigits:2})+' '+(unit==='mi'?'mi':'km');
+const distance=(km,unit='km')=>{const n=Number(km||0);return unit==='mi'?(n/1.609344).toLocaleString(undefined,{maximumFractionDigits:2})+' mi':n>0&&n<1?(n*1000).toLocaleString(undefined,{maximumFractionDigits:1})+' m':n.toLocaleString(undefined,{maximumFractionDigits:2})+' km'};
 const formatMeasure=(set,name,unit='km')=>{
  const key=measurement(name),n=Math.max(0,Number(set?.[key])||0);
  return key==='floors'?Math.round(n)+' floors':key==='steps'?Math.round(n)+' steps':distance(n,unit);

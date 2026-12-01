@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const window={};vm.runInNewContext(fs.readFileSync('assets/profile/athlete-setup.js','utf8'),{window});
+const A=window.SXAthleteSetup;
+assert(A.shouldWelcome({},false));
+assert(!A.shouldWelcome({},true));
+assert(!A.shouldWelcome({athlete:{setup:'complete'}},false));
+assert(!A.shouldWelcome({athlete:{setup:'skipped'}},false));
+const prior={weight:'kg',distance:'km',body:'cm',theme:'dark',language:'en',unrelated:{saved:true}};
+const original=JSON.stringify(prior);
+const p=A.merge(prior,{goal:'powerbuilding',experience:'experienced',mode:'adaptive',days:'5',equipment:'full',weight:'lb',distance:'km',body:'in'});
+assert.equal(p.athlete.goal,'powerbuilding');assert.equal(p.athlete.days,'5');assert.equal(p.athlete.setup,'complete');
+assert.equal(p.weight,'lb');assert.equal(p.distance,'km');assert.equal(p.body,'in');assert.equal(p.theme,'dark');assert.equal(p.language,'en');
+assert.equal(p.unrelated.saved,true);assert.equal(JSON.stringify(prior),original);
+const invalid=A.merge(prior,{weight:'nonsense',body:'nonsense',days:'99',mode:'unknown'});
+assert.equal(invalid.weight,'kg');assert.equal(invalid.body,'cm');assert.equal(invalid.athlete.days,'3');assert.equal(invalid.athlete.mode,'logging');
+console.log('PASS athlete setup defaults, independent units, first launch gates and preservation of unrelated preferences');

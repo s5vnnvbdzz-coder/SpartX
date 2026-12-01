@@ -677,6 +677,17 @@
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
+  // Approved next-cycle technical substitutions replace, never append.
+  // Keep the fixed main-lift and first squat assistance prescription intact.
+  if(w>=1&&w<=3&&c.id)for(const slot of slots){
+   const variation=global.SXAscensionCycleIntelligence?.variationFor?.(c.id,slot.lift,storage);
+   if(!variation)continue;
+   const choices=slot.lift==='Back Squat'?['Leg Extension']:['Incline Dumbbell Press','Machine Chest Press'];
+   const at=slot.exercises.findIndex(e=>choices.includes(e.name));
+   if(at<0||slot.exercises.some(e=>e.name===variation))continue;
+   const spec={name:variation,sets:Math.min(2,slot.exercises[at].sets),min:4,max:4,targetReps:4,rir:4,targetRpe:6,rest:180,muscles:slot.lift==='Back Squat'?'quadriceps and trunk':'chest and triceps',cost:2,sourceLift:slot.lift,week:w,technicalCycleVariation:true,suggestedKg:null,reason:'Approved targeted technical substitution. Choose a comfortable starting load at RPE 6; replace existing assistance, not additional volume.'};
+   slot.exercises.splice(at,1,spec);
+  }
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
   const V=global.SXVolumeIntelligence;
   const primary=global.SXAscensionPrescription?.PLAN?.[w-1];
@@ -684,7 +695,7 @@
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
-  const protectedSet=(e,slot)=>e.tmPercent===45||e.name==='Romanian Deadlift'||
+  const protectedSet=(e,slot)=>e.technicalCycleVariation===true||e.tmPercent===45||e.name==='Romanian Deadlift'||
     (slot.lift===null&&['Bench Press','Pause Squat'].includes(e.name));
   // Preserve technical prescriptions, fixed RDLs, recovery-limited five-day
   // support and athlete-approved next-cycle overrides. Normal baseline is 3.

@@ -903,7 +903,13 @@
  }
  // A new cycle has no stable ID yet: keep the builder's choices in memory
  // and commit them ONLY after the athlete confirms creating that cycle.
- const DEFAULT_DRAFT=()=>({enabled:false,focus:'strength',days:4});
+ const DEFAULT_DRAFT=()=>{
+  // Personalisation only seeds NEW programme options. Existing cycle settings
+  // always come from their own saved preferences.
+  let a={};try{a=JSON.parse(global.localStorage.getItem('spartx_preferences_v1')||'{}').athlete||{}}catch(_){}
+  if(a.setup!=='complete')return {enabled:false,focus:'strength',days:4};
+  return {enabled:a.mode==='adaptive',focus:a.goal==='bodybuilding'?'hypertrophy':a.goal==='powerbuilding'?'balanced':'strength',days:[3,4,5].includes(Number(a.days))?Number(a.days):4};
+ };
  let draft=DEFAULT_DRAFT();
  function selectedDraftLifts(){
   if(!global.document)return [];

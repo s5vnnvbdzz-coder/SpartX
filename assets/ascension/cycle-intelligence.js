@@ -178,11 +178,33 @@
  function readWeak(cycleId,storage=root.localStorage){
   const row=parseJSON(storage,'sx_cycle_review_draft_v2',{})?.[cycleId];return row?.weak||{};
  }
+
+ function weeklyWorkload(cycle,logs,sessions){
+  const rows=Array.from({length:6},(_,i)=>({week:i+1,primarySets:0,primaryVolume:0,assistanceSets:0,assistanceVolume:0,knownPrimary:false,knownAssistance:false}));
+  const add=(row,sets,kind)=>{
+   const valid=(Array.isArray(sets)?sets:[]).filter(s=>s?.done===true&&!/^(?:w|warm.?up|cardio|isometric hold)$/i.test(String(s.type||''))&&Number(s.weight)>=0&&s.weight!==''&&s.weight!=null&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0);
+   if(!valid.length)return;
+   row[kind+'Sets']+=valid.length;row[kind+'Volume']+=valid.reduce((sum,s)=>sum+Number(s.weight)*Number(s.reps),0);
+   row[kind==='primary'?'knownPrimary':'knownAssistance']=true;
+  };
+  const current=cycleLogs(cycle,logs);
+  for(const row of rows){
+   for(const lift of cycle?.exercises||[]){const log=latest(current,lift,row.week);if(log)add(row,log.sets,'primary')}
+  }
+  for(const session of Array.isArray(sessions)?sessions:[]){
+   for(const ex of session.exercises||[]){
+    const link=ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport;
+    if(link?.cycleId!==cycle.created||!Number.isInteger(Number(link.week))||Number(link.week)<1||Number(link.week)>6)continue;
+    add(rows[Number(link.week)-1],ex.sets,'assistance');
+   }
+  }
+  return rows;
+ }
  function evaluate(cycle,logs,spartanSessions,plan,options={}){
   const weekly=mainWeeks(cycle,logs,plan);
   const suggestions=accessorySuggestions(cycle?.created,spartanSessions);
   return {version:VERSION,cycleId:cycle?.created||null,readOnly:true,
-   weekly,suggestions,performance:performance(cycle,logs,plan,options),assistance:assistancePerformance(cycle?.created,spartanSessions),
+   weekly,suggestions,workload:weeklyWorkload(cycle,logs,spartanSessions),performance:performance(cycle,logs,plan,options),assistance:assistancePerformance(cycle?.created,spartanSessions),
    summary:weekly.possible?
     weekly.completed+'/'+weekly.possible+' loading sessions complete · '+
     weekly.highEffort+' high-effort flags':'No active main-lift sessions',
@@ -216,7 +238,7 @@
   try{storage.setItem(KEY,JSON.stringify(state));return true}catch(_){return false}
  }
  root.SXAscensionCycleIntelligence=Object.freeze({
-  VERSION,KEY,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved,performance,assistancePerformance,recommendation,weakChoices,readWeak
+  VERSION,KEY,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved,performance,assistancePerformance,recommendation,weakChoices,readWeak,weeklyWorkload
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=root.SXAscensionCycleIntelligence;
 })(typeof window!=='undefined'?window:globalThis);

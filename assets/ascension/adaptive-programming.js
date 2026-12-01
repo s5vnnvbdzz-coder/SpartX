@@ -148,7 +148,7 @@
   }catch(_){return null}
  }
  function read(id,storage=global.localStorage){
-  const initial={cycleId:id||null,enabled:false,focus:'strength',days:4};
+  const initial={cycleId:id||null,enabled:false,focus:'strength',days:4,squatDeloadAssistance:false};
   if(!id)return initial;
   try{
    const raw=storage.getItem(KEY);
@@ -156,7 +156,7 @@
    const p=JSON.parse(raw)?.[id]||{};
    return {cycleId:id,enabled:p.enabled===true,
     focus:['strength','balanced','hypertrophy'].includes(p.focus)?p.focus:'strength',
-    days:[3,4,5].includes(Number(p.days))?Number(p.days):4};
+    days:[3,4,5].includes(Number(p.days))?Number(p.days):4,squatDeloadAssistance:p.squatDeloadAssistance===true};
   }catch(_){return initial}
  }
  function enabled(id,storage=global.localStorage){
@@ -170,7 +170,8 @@
   const old=read(c.id,storage);
   all[c.id]={enabled:update.enabled===undefined?old.enabled:update.enabled===true,
    focus:['strength','balanced','hypertrophy'].includes(update.focus)?update.focus:old.focus,
-   days:[3,4,5].includes(Number(update.days))?Number(update.days):old.days};
+   days:[3,4,5].includes(Number(update.days))?Number(update.days):old.days,
+   squatDeloadAssistance:update.squatDeloadAssistance===undefined?old.squatDeloadAssistance:update.squatDeloadAssistance===true};
   const keys=Object.keys(all);while(keys.length>25)delete all[keys.shift()];
   storage.setItem(KEY,JSON.stringify(all));
   return read(c.id,storage);
@@ -676,7 +677,9 @@
  }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage){
   const w=Number(week),lifts=c?.lifts||[];
-  const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
+  const slots=lifts.map(lift=>({lift,exercises:w===6&&lift==='Back Squat'&&prefs.squatDeloadAssistance===true?
+    ['Leg Press','Lying Leg Curl'].map(name=>({name,sets:2,min:12,max:12,targetReps:12,rir:4,targetRpe:6,rest:120,sourceLift:lift,week:6,muscles:name==='Leg Press'?'quadriceps':'hamstrings',cost:1,suggestedKg:null,confidence:'low',reason:'Optional deload work: choose a comfortable load, aim for RPE 5–6, no progression or failure. Skip if recovery is compromised.'})):
+    rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
   const V=global.SXVolumeIntelligence;
   const primary=global.SXAscensionPrescription?.PLAN?.[w-1];
@@ -903,7 +906,7 @@
  }
  // A new cycle has no stable ID yet: keep the builder's choices in memory
  // and commit them ONLY after the athlete confirms creating that cycle.
- const DEFAULT_DRAFT=()=>({enabled:false,focus:'strength',days:4});
+ const DEFAULT_DRAFT=()=>({enabled:false,focus:'strength',days:4,squatDeloadAssistance:false});
  let draft=DEFAULT_DRAFT();
  function selectedDraftLifts(){
   if(!global.document)return [];
@@ -969,6 +972,7 @@
     '<button type="button" class="secondary" id="sxAscEquipmentSave">SAVE LOAD RULE</button> <button type="button" class="secondary" id="sxAscEquipmentClear">CLEAR RULE</button>',
     '<p class="sx-adaptive-status" id="sxAscEquipmentStatus" role="status" aria-live="polite"></p>',
    '</details>',
+   '<label class="sx-adaptive-intro" id="sxAscSquatDeloadOption"><input type="checkbox" id="sxAscSquatDeloadAssistance"> Week 6 squat · light leg press + lying leg curl (2 × 12 each, RPE ≤6)</label>',
    '<p class="sx-adaptive-rule">The same live prescriptions apply to the remaining weeks of your active AscensionX cycle. Main-lift top sets and back-down sets remain unchanged.</p>',
     '<details id="sxAscAdaptivePlanDetails" class="sx-adaptive-details" open>',
      '<summary>YOUR TRAINING DAYS · LIVE PROGRAMME <span aria-hidden="true">⌄</span></summary>',
@@ -995,6 +999,8 @@
    const requiredDays=Math.max(3,Math.min(5,selected.length));
    const daysPicker=document.getElementById('sxAscAdaptiveDays');
    enabledBox.checked=pref.enabled;
+   document.getElementById('sxAscSquatDeloadOption').hidden=!current?.lifts?.includes('Back Squat');
+   document.getElementById('sxAscSquatDeloadAssistance').checked=pref.squatDeloadAssistance===true;
    document.getElementById('sxAscAdaptiveToggleLabel').textContent=pref.enabled?'ON':'OFF';
    document.getElementById('sxAscAdaptiveFocus').value=pref.focus;
    [...daysPicker.options].forEach(option=>{option.disabled=Number(option.value)<selected.length});
@@ -1058,7 +1064,8 @@
    const id=event.target.id,current=activeCycle();
    const update=id==='sxAscAdaptiveEnabled'?{enabled:event.target.checked}:
      id==='sxAscAdaptiveFocus'?{focus:event.target.value}:
-     id==='sxAscAdaptiveDays'?{days:Number(event.target.value)}:null;
+     id==='sxAscAdaptiveDays'?{days:Number(event.target.value)}:
+     id==='sxAscSquatDeloadAssistance'?{squatDeloadAssistance:event.target.checked}:null;
    if(!update)return;
    if(id==='sxAscAdaptiveDays'&&Number(event.target.value)<selectedDraftLifts().length){render();return}
    if(current){

@@ -167,4 +167,27 @@ check('assistance trends and workload use only recorded linked working sets',()=
  assert.equal(w[1].knownPrimary,false);
 });
 
+
+check('targeted substitutions require actual prior tolerance and are confined to the approved next cycle',()=>{
+ const {I,storage,window,ctx}=boot({'ascensionx_strength_v1':JSON.stringify({cycle:{created:next,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1]))},logs:[]})});
+ const analysis={performance:[{lift:'Back Squat',fatigue:'controlled effort',trend:'improving'}]};
+ const sessions=[2,9].map(d=>accessory(id,'Pause Squat','2026-11-0'+d+'T10:00:00Z',6));
+ assert.equal(I.variationSuggestions(analysis,{'Back Squat':'hips'},[]).length,0);
+ assert.equal(I.variationSuggestions({...analysis,performance:[{lift:'Back Squat',fatigue:'elevated',trend:'improving'}]},{'Back Squat':'hips'},sessions).length,0);
+ const variations=I.variationSuggestions(analysis,{'Back Squat':'hips'},sessions);
+ assert.equal(variations.length,1);
+ vm.runInContext(adaptiveSource,ctx,{filename:'adaptive-programming.js'});
+ const A=window.SXAscensionAdaptive;A.save({enabled:true,focus:'strength',days:4},storage);
+ const before=A.plan('Back Squat',1,{},storage);
+ assert.ok(before.some(x=>x.name==='Leg Extension'));
+ assert(I.saveApproved(next,id,[],storage,variations));
+ const after=A.plan('Back Squat',1,{},storage);
+ assert.equal(after.length,before.length);
+ assert.equal(after[0].name,before[0].name);
+ assert.ok(!after.some(x=>x.name==='Leg Extension'));
+ const p=after.find(x=>x.name==='Pause Squat');assert.ok(p&&p.sets===2&&p.min===4&&p.targetRpe===6);
+ assert.equal(I.variationFor(id,'Back Squat',storage),null);
+ assert.ok(!A.plan('Back Squat',4,{},storage).some(x=>x.name==='Pause Squat'));
+});
+
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

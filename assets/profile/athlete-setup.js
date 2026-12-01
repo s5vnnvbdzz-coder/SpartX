@@ -54,7 +54,7 @@
  d.body.append(dialog);
  const stages=[['Welcome to SpartanX','Your training. Your goals. Your progression.',[]],['Training goal','What would you like to achieve?',['goal']],['Training experience','Help Intelligence understand your training background.',['experience']],['Training system','Choose how you want to use SpartanX.',['mode']],['Training environment','Tailor your training to your availability.',['days','equipment']],['Measurement units','Choose your preferred units independently.',['weight','distance','body']]];
  const headings={days:'Training frequency',equipment:'Available equipment',weight:'Weight',distance:'Distance',body:'Body measurements'};
- let stage=0,draft=normalize(preferences),oldFocus=null;
+ let stage=0,draft=normalize(preferences),oldFocus=null,oldOverflow='';
  function render(scroll=true){
   const [title,desc,keys]=stages[stage];el('sxAthleteTitle').textContent=title;el('sxAthleteDesc').textContent=desc;el('sxAthleteStep').textContent='STEP '+(stage+1)+' OF 6';el('sxAthleteCount').textContent=(stage+1)+'/6';
   el('sxAthleteProgress').replaceChildren(...stages.map((_,i)=>{const p=d.createElement('i');p.className=i===stage?'current':i<stage?'past':'';return p}));
@@ -73,9 +73,9 @@
   }
   el('sxAthletePrev').disabled=stage===0;el('sxAthleteNext').textContent=stage===5?'Finish setup':stage===0?'Get started':'Next';el('sxAthleteError').hidden=true;if(scroll)el('sxAthleteScroll').scrollTop=0;
  }
- function open(start=0){if(dialog.open)return;oldFocus=d.activeElement;draft=normalize(preferences);stage=start;render();dialog.showModal()}
+ function open(start=0){if(dialog.open)return;oldFocus=d.activeElement;draft=normalize(preferences);stage=start;render();oldOverflow=d.documentElement.style.overflow;dialog.showModal();d.documentElement.style.overflow='hidden'}
  function close(){if(dialog.open)dialog.close()}
- dialog.addEventListener('close',()=>{oldFocus?.focus?.()});
+ dialog.addEventListener('close',()=>{d.documentElement.style.overflow=oldOverflow;oldFocus?.focus?.()});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
  el('sxAthleteClose').onclick=close;el('sxAthletePrev').onclick=()=>{if(stage>0){stage--;render()}};
  el('sxAthleteNext').onclick=()=>{
@@ -91,6 +91,7 @@
   welcome.innerHTML='<div class="eyebrow">WELCOME TO SPARTANX</div><h2>Make SpartanX yours</h2><p class="tiny muted">Choose your training goal, experience, equipment and units. You can change them whenever you like.</p><div class="row"><button type="button" id="sxAthleteStart" style="flex:1">Get started</button><button type="button" class="secondary" id="sxAthleteSkip">Skip for now</button></div>';
   el('homeRankProgression')?.before(welcome);
   el('sxAthleteStart').onclick=()=>open();
+  if(root.matchMedia?.('(display-mode: standalone)').matches||root.navigator?.standalone===true)root.addEventListener('load',()=>open(),{once:true});
   el('sxAthleteSkip').onclick=()=>{try{const next={...preferences,athlete:{...preferences.athlete,setup:'skipped'}};localStorage.setItem(KEY,JSON.stringify(next));preferences=next;welcome.remove()}catch(_){}};
  }
  const menu=el('sxSettingsUnits')?.parentElement;

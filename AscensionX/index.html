@@ -2212,7 +2212,17 @@ function cycleIntelligenceReview(){
   const data=JSON.parse(localStorage.getItem('spartx_db')||'{}');
   if(Array.isArray(data?.sessions))sessions=data.sessions;
  }catch(_){}
- return window.SXAscensionCycleIntelligence?.evaluate?.(state.cycle,state.logs,sessions,PLAN,{trainingMaxes:Object.fromEntries(selectedLifts().map(l=>[l,tm(l)])),rounding:state.profile.rounding})||null;
+ const I=window.SXAscensionCycleIntelligence;
+ const analysis=I?.evaluate?.(state.cycle,state.logs,sessions,PLAN,{trainingMaxes:Object.fromEntries(selectedLifts().map(l=>[l,tm(l)])),rounding:state.profile.rounding})||null;
+ if(analysis){
+  const active=window.SXAscensionAdaptive?.enabled?.(state.cycle.created);
+  if(!active)analysis.suggestions=[];
+  analysis.variations=active?I.variationSuggestions(analysis,sxReviewDraft?.weak||{},sessions).filter(v=>{
+   // Only show a substitution that has an actual replaceable support slot.
+   return (window.SXAscensionAdaptive?.plan?.(v.lift,1)||[]).some(e=>v.replace.includes(e.name));
+  }):[];
+ }
+ return analysis;
 }
 
 const SX_REVIEW_KEY='sx_cycle_review_draft_v2';
@@ -2239,8 +2249,8 @@ function sxReviewRecommended(item,analysis){
  return window.SXAscensionCycleIntelligence?.recommendation?.(item,report)||item;
 }
 function renderCycleReview(){
- const base=cycleProgressionReview(),api=window.SXAscensionProgression,analysis=cycleIntelligenceReview(),ready=base.ready;
  if(!sxReviewDraft||sxReviewDraft.id!==state.cycle.created)sxReviewDraft=sxReviewRead();
+ const base=cycleProgressionReview(),api=window.SXAscensionProgression,analysis=cycleIntelligenceReview(),ready=base.ready;
  const draft=sxReviewDraft,page=draft.page,lift=draft.lift;
  const reports=analysis?.performance||[],report=reports.find(x=>x.lift===lift),review=base.lifts.map(item=>sxReviewRecommended(item,analysis));
  const safe=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -2277,7 +2287,9 @@ function renderCycleReview(){
   const selected=options.some(o=>o[0]===draft.weak[lift])?draft.weak[lift]:'unknown',choice=options.find(o=>o[0]===selected);
   html+=card('Reported sticking point','<label for="sxReviewWeak" class="sx-review-small">Choose the observed limitation</label><select id="sxReviewWeak">'+options.map(o=>'<option value="'+safe(o[0])+'"'+(o[0]===selected?' selected':'')+'>'+safe(o[1])+'</option>').join('')+'</select>');
   html+=card('Technique & assistance recommendation',detail(choice?.[2]||'No assessment available.')+detail(report?.fatigue==='elevated'||report?.trend==='declining'?'Prioritise recovery and technique before changing exercise selection.':'Consider replacing existing assistance only after confirming technique and tolerance.'));
-  html+=detail('Athlete-reported observations are not diagnoses. Recommendations are advisory; the existing programmed main lifts stay unchanged.');
+  const proposedVariation=analysis?.variations?.find(v=>v.lift===lift);
+  html+=card('Next-cycle intervention',detail(proposedVariation?proposedVariation.variation+' · 2 × 4 at RPE 6, replacing existing assistance in Weeks 1–3. '+proposedVariation.reason:'No automatic exercise substitution supported by the available evidence. Technique advice remains available.'));
+  html+=detail('Athlete-reported observations are not diagnoses. Existing programmed main lifts stay unchanged.');
  }else if(page===3){
   const assistance=(analysis?.assistance||[]).filter(x=>x.lift===lift||x.lift==='Upper Assistance');
   if(!assistance.length)html+=detail('No cycle-linked assistance sets with valid load, repetitions and RPE. No automatic change inferred.');
@@ -2300,11 +2312,12 @@ function renderCycleReview(){
    html+=card(item.lift,row('Current TM',kg(current))+row('Proposed TM',kg(roundTo(current+chosen)))+detail(item.reason)+'<label class="sx-review-small" for="ascNextTm'+review.indexOf(item)+'">NEXT TRAINING MAX</label><select id="ascNextTm'+review.indexOf(item)+'" data-asc-next-tm="'+safe(item.lift)+'"'+(ready?'':' disabled')+'>'+opt+'</select>');
   }
   html+=card('Automatic assistance adjustments',proposed.length?proposed.map(p=>row(p.name,'−1 set')+detail(p.reason)).join(''):detail('No evidence-based volume reductions proposed.'));
+  html+=card('Targeted substitutions',(analysis?.variations||[]).length?analysis.variations.map(v=>row(v.lift,v.variation)+detail('2 × 4 at RPE 6 · Weeks 1–3 · replaces '+v.replace.join(' / ')+' where present.')).join(''):detail('No automatic variation changes supported by the available evidence.'));
   html+=card('Next-cycle preview',review.map(item=>{
    const current=tm(item.lift),options=api.choices(item.lift,current,state.profile.rounding),fallback=item.delta===null?(options.find(o=>o.delta<0)?.delta??0):item.delta,delta=options.some(o=>o.delta===draft.tm[item.lift])?draft.tm[item.lift]:fallback,newTm=roundTo(current+delta);
    return '<details><summary>'+safe(item.lift)+' · '+safe(kg(newTm))+' TM</summary><table><thead><tr><th>Week</th><th>Main</th><th>Back-down</th></tr></thead><tbody>'+PLAN.map(p=>'<tr><td>W'+p.week+'</td><td>'+safe((p.deload?'3 × ':'')+kg(roundTo(newTm*p.topPct/100))+' × '+p.topReps)+'</td><td>'+safe(p.backSets?p.backSets+' × '+kg(roundTo(newTm*p.backPct/100))+' × '+p.backReps:'—')+'</td></tr>').join('')+'</tbody></table></details>';
   }).join('')+detail('Nominal loading preview. Recovery bridge and adaptive support may adjust future prescriptions when applicable.'));
-  html+=detail('Training history is preserved. Technique recommendations are advisory; no automatic variation changes in this release.');
+  html+=detail('Training history is preserved. Targeted variations, when supported, replace assistance only; all primary prescriptions stay intact.');
  }
  $('cycleReview').innerHTML=html;$('cycleReview').scrollTop=0;
  $('sxReviewProgress').innerHTML=SX_REVIEW_STAGES.map((_,i)=>'<i class="'+(i===page?'current':i<page?'past':'')+'"></i>').join('');
@@ -2319,6 +2332,7 @@ function approveAscensionNextCycle(){
  if(!api||!review.ready||review.cycleId!==state.cycle.created||sxReviewDraft?.page!==5){toast('Complete and review the current six-week cycle first');renderCycleReview();return}
  const intelligenceReview=cycleIntelligenceReview();
  const approvedAssistance=intelligenceReview?.suggestions||[]; // final approval covers the complete proposed cycle
+ const approvedVariations=intelligenceReview?.variations||[];
   const oldCycle=state.cycle,oldDraft=state.draft,oldId=oldCycle.created;
  const previousAdaptive=window.SXAscensionAdaptive?.read?.(oldId);
  const nextTms={},summary=[];
@@ -2344,8 +2358,8 @@ function approveAscensionNextCycle(){
  if(!persist(false)){state.cycle=oldCycle;state.draft=oldDraft;return}
  // Save approved accessory dose changes against the NEW cycle ID only.
  // A storage failure never rewrites the previous programme or logged work.
- if(approvedAssistance.length&&!window.SXAscensionCycleIntelligence?.saveApproved?.(
-   newId,oldId,approvedAssistance,localStorage)){
+ if((approvedAssistance.length||approvedVariations.length)&&!window.SXAscensionCycleIntelligence?.saveApproved?.(
+   newId,oldId,approvedAssistance,localStorage,approvedVariations)){
   toast('Cycle started; accessory changes could not be stored.');
  }
   // Keep Adaptive Programming active across approved cycles without changing history.

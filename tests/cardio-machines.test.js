@@ -43,8 +43,17 @@ const row=cardio.render({name:'StairMaster (Floors)',notes:'',sets:[cardio.blank
 for(const part of ['PREVIOUS','FLOORS','TIME','Add Set','setCardioValue','normalizeCardioTime','data-live-exercise-link'])assert.ok(row.includes(part),part+' missing in render');
 assert.ok(index.includes("SpartanXCardio.valid(set,name)"));
 assert.ok(index.includes("SpartanXCardio.canonical(e.name)"));
-assert.ok(index.includes("cycleTitle+' Week '+d.week"));
-assert.ok(asc.includes('cycleId:state.cycle.created,cycleTitle,exercise:lift'));
+// Current canonical workout name and shared import builder replaced the old
+// inline cycle-title interpolation. Verify actual behavior, not retired text.
+const titleSource=index.match(/function ascensionWorkoutTitle\(detail\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(titleSource,'Canonical linked title helper exists');
+assert.equal(vm.runInNewContext(titleSource+";ascensionWorkoutTitle({exercise:'Back Squat',week:6})",{}),'Back Squat - Week 6');
+assert.ok(asc.includes('SXAscensionPrescription.build(state,lift,localStorage)'),'AscensionX uses the shared prescription builder');
+const shared={window:{localStorage:{getItem(){return null}}}};
+vm.runInNewContext(fs.readFileSync('assets/ascension/workout-prescription.js','utf8'),shared);
+const cycleId='2026-11-01T12:00:00Z';
+const packet=shared.window.SXAscensionPrescription.build({cycle:{created:cycleId,exercises:['Back Squat'],weeks:{'Back Squat':6},trainingMaxes:{'Back Squat':170}},profile:{max:{'Back Squat':185},rounding:2.5},logs:[]},'Back Squat');
+assert.equal(packet.cycleId,cycleId);assert.equal(packet.exercise,'Back Squat');assert.equal(packet.sets[0].weight,102.5);assert.equal(packet.sets[0].reps,5);
 assert.ok(!index.includes('Confirm the details before saving to your training history.'));
 assert.ok(stats.includes("id:'steps',name:'Steps Climbed'"));
 console.log('PASS: Cardio floors, steps, rowing history, compact inputs, iPhone time format, AscensionX name and review layout');

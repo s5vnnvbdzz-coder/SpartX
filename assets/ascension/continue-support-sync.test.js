@@ -143,3 +143,34 @@ check('production Continue Training calls the live reconciliation before old nam
  assert.ok(classic.includes("topPct:72.5")&&classic.includes("topPct:92.5")&&classic.includes("topPct:60"));
 });
 console.log('AscensionX Continue Training support synchronisation: '+checks+' regression checks passed');
+
+check('optional squat deload is isolated to the selected cycle and preserves active work',()=>{
+ const t=boot();
+ t.api.save({enabled:true,days:4,focus:'strength'},t.storage);
+ const d={...details(),week:6,tm:170};
+ const m=main(d);
+ m.sets=[{weight:'102.5',reps:'5',rpe:'6',type:'Working Set',done:true},
+ ...Array.from({length:2},()=>({weight:'102.5',reps:'5',rpe:'',type:'Working Set',done:false}))];
+ m.ascensionLink.plannedSets=Array.from({length:3},()=>({weight:102.5,reps:5}));
+ const mainBefore=JSON.stringify(m.sets),manual={name:'Calf Raise',sets:[]},work=[m,manual];
+ assert.equal(t.companion.forImport(d,[],t.storage).length,0);
+ t.api.save({squatDeloadAssistance:true},t.storage);
+ const plan=t.companion.forImport(d,[],t.storage);
+ assert.deepEqual(Array.from(plan,x=>x.name),['Leg Press','Lying Leg Curl']);
+ assert.ok(plan.every(x=>x.sets.length===2&&x.sxStrengthSizeCompanion.targetRpe===6&&x.sets.every(s=>s.reps==='12'&&s.weight===''&&!s.done)));
+ assert.equal(t.api.plan('Bench Press',6,{},t.storage).length,0);
+ assert.equal(t.api.plan('Deadlift',6,{},t.storage).length,0);
+ assert.equal(t.api.read('2026-12-01T12:00:00Z',t.storage).squatDeloadAssistance,false);
+ assert.equal(t.sync.reconcile(work,d,t.companion,t.storage).inserted,2);
+ assert.deepEqual(work.map(x=>x.name),['Back Squat','Leg Press','Lying Leg Curl','Calf Raise']);
+ assert.equal(t.sync.reconcile(work,d,t.companion,t.storage).changed,false);
+ const entered=work[1];entered.sets[0].weight='80';
+ t.api.save({squatDeloadAssistance:false},t.storage);
+ assert.equal(t.sync.reconcile(work,d,t.companion,t.storage).removed,1);
+ assert.equal(work[1],entered);
+ assert.equal(work[1].sets[0].weight,'80');
+ assert.equal(work.at(-1),manual);
+ assert.equal(JSON.stringify(m.sets),mainBefore);
+ assert.equal(t.storage.getItem('ascensionx_strength_v1'),originalCycle);
+ assert.equal(t.storage.getItem('spartx_db'),originalSessions);
+});

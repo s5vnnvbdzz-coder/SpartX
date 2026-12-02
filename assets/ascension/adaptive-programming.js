@@ -328,7 +328,7 @@
   const min=Number(meta.repsMin??ex?.min??ex?.targetReps??first.reps)||0;
   const max=Number(meta.repsMax??ex?.max??min)||min;
   const value=imported?first.weight:ex?.suggestedKg;
-  const load=Number(value)>0?String(formatWeight(Number(value))).replace(/\s*(kg|lbs)$/i,' $1'):'choose load';
+  const load=Number(value)>0?String(formatWeight(Number(value))).replace(/\s*(kg|lbs)$/i,' $1'):ex?.deloadSupport&&ex?.tmPercent?ex.tmPercent+'% TM':'choose load';
   const range=min===max?String(min):min+' - '+max;
   return String(ex?.name||'Exercise')+' · '+count+' × '+load+' - '+range+
    (showRpe?' · RPE '+(meta.targetRpe??ex?.targetRpe??(10-Number(ex?.rir||3))):'');
@@ -337,7 +337,7 @@
  // Squat strength is the priority: a knee-dominant compound immediately after
  // the barbell squat, followed by rectus-femoris, posterior-chain and core work.
  // If hanging aggravates a shoulder, substitute Cable Crunch without touching the main lift.
- // During Weeks 4–5 sets/intensity taper; Week 6 has no accessories.
+ // During Weeks 4–5 sets/intensity taper; Week 6 technical assistance is selected separately.
  function squatAdaptivePlan(week,storage=global.localStorage){
   if(week>=6)return [];
   const quad=preferredQuadAccessory(storage);
@@ -386,7 +386,7 @@
   // exercise. Their sets, reps and target RPE must not drift with heuristics.
   if(item.name==='Romanian Deadlift')return null;
   // Keep useful low-fatigue accessories during heavy weeks. Week 6 is the
-  // deliberate no-assistance recovery week; Week 5 isn't a blanket one-set week.
+  // ordinary-accessory recovery week; Week 5 isn't a blanket one-set week.
   const factor=[0,1,1,1,.75,.75,0][week]||0;
   const isSupportDay=main==='Support';
   const added=focus==='hypertrophy'&&!isSupportDay&&main!=='Deadlift'?1:0;
@@ -428,12 +428,34 @@
     (approvedDelta?' Approved next-cycle set adjustment: '+(approvedDelta>0?'+':'')+approvedDelta+'.':'')};
  }
  // Single selection function shared by draft preview and live cycle plans.
+ const DELOAD_VARIANTS={
+ 'Bench Press':[['Paused Bench Press',4,50,'Pause on the chest and press smoothly.'],['Close-Grip Bench Press',5,50,'Use a comfortable narrower grip.']],
+ 'Deadlift':[['Paused Deadlift',3,45,'Pause just off the floor, maintaining the brace.'],['Romanian Deadlift',5,40,'Controlled hinge in a comfortable range.'],['Tempo Deadlift',3,40,'Control the pull and lowering.']],
+ 'Back Squat':[['Pause Squat',3,50,'Pause at depth; drive hips and chest together.'],['Tempo Squat',3,45,'Control the descent and maintain the brace.']],
+ 'Overhead Press':[['Paused Overhead Press',4,45,'Pause at the start; no leg drive.']]
+ };
+ function deloadSupport(lift,week,focus,cycleId,storage,requestedName=null){
+  const variants=DELOAD_VARIANTS[lift]||[];
+  const choice=requestedName?variants.find(v=>norm(v[0])===norm(requestedName)):
+    variants[focus==='hypertrophy'&&['Bench Press','Deadlift'].includes(lift)?1:0];
+  if(!choice)return [];
+  const [name,reps,pct,cue]=choice,c=activeCycle(storage);
+  const fatigue=c&&c.id===cycleId?recentMainFatigue(c,storage):{};
+  const cautious=!!fatigue[['Bench Press','Overhead Press'].includes(lift)?'upper':'lower'];
+  const tmPercent=cautious?Math.min(pct,40):pct;
+  return [{name,sets:cautious?1:2,min:reps,max:reps,targetReps:reps,rir:4,targetRpe:6,
+   rest:150,cost:2,tmPercent,deloadSupport:true,sourceLift:lift,week,
+   reason:'Deload technique support · '+tmPercent+'% of parent lift training max · RPE 6 ceiling. '+cue+
+   (cautious?' Recent high-effort flag: reduced to one easy set.':'')+
+   ' Reduce or skip if recovery is poor or the movement causes pain. No load progression.'}];
+ }
  function rawLiftPlan(lift,week,focus,cycleId,storage=global.localStorage){
   const w=Number(week);
   if(!LIFTS.includes(lift)||!Number.isInteger(w)||w<1||w>6)return [];
+  if(w===6)return deloadSupport(lift,w,focus,cycleId,storage);
   const chosen=FOCUS_LIFTS[focus]||FOCUS_LIFTS.strength;
   // A requested, fixed RDL block takes first position after the main Deadlift,
-  // in every working week. Week 6 retains AscensionX's no-accessory recovery
+  // in every working week. Week 6 uses a separate technical recovery
   // rule. The training max for the actual session is supplied on import.
   const fixedRdl=lift==='Deadlift'&&w<6?{
    ...itemFor('Romanian Deadlift'),sets:3,min:8,max:8,rir:3,targetRpe:7,
@@ -632,7 +654,14 @@
   const link=exercise?.sxStrengthSizeCompanion||exercise?.sxPowerbuildingSupport;
   const cycle=activeCycle(storage),week=Number(link?.week);
   if(exercise?.ascensionLink||!link||link.adaptive===false||cycle?.id!==link.cycleId||
-     !enabled(cycle.id,storage)||!Number.isInteger(week)||week<1||week>5)return null;
+     !enabled(cycle.id,storage)||!Number.isInteger(week)||week<1||week>6)return null;
+  if(week===6){
+   if(!link.deloadSupport)return null;
+   const item=deloadSupport(link.lift,week,read(cycle.id,storage).focus,cycle.id,storage,name)[0];
+   if(!item)return null;
+   const tm=Number(link.trainingMaxKg);
+   return {...item,suggestedKg:tm>0?Math.round(tm*item.tmPercent/100/2.5)*2.5:null};
+  }
   const key=norm(name);
   if(!key||/static|isometric|hold|plank|carry/.test(key))return null;
   const prefs=read(cycle.id,storage),V=global.SXVolumeIntelligence;

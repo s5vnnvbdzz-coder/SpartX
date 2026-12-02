@@ -990,12 +990,12 @@ function sxBuildAdaptiveCycleRoster(){
   if(!slot.exercises?.length){
    const noWork=document.createElement('div');
    noWork.className='sx-cycle-adaptive-roster-ex';
-   noWork.textContent='Recovery week · No additional accessories';
+   noWork.textContent=slot.week===6?'Recovery week · No additional accessories':'No additional accessories prescribed';
    day.appendChild(noWork);
   }else for(const ex of slot.exercises){
    const row=document.createElement('div');
    row.className='sx-cycle-adaptive-roster-ex';
-   row.textContent=api.formatPrescription?.(ex,{showRpe:false})||ex.name+' '+ex.sets+' sets';
+   row.textContent=api.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})||ex.name+' '+ex.sets+' sets';
    day.appendChild(row);
   }
   days.appendChild(day);
@@ -2066,6 +2066,18 @@ function renderWorkout(){
    <div class="tiny"><strong>Warm-up:</strong> ${ascWarmupPlan(lift,week).map(x=>`${kg(x.weight)} × ${x.reps}`).join(' · ')}${info.loadGuard?' (capped below adjusted main load)':''}.</div>
    <div class="tiny">Warm-ups are not working sets. Adjust to readiness.</div></details>`;
  }
+ // The standalone logger remains primary-lift only. Show the same
+ // deload technique prescription and use SpartanX Continue to log it.
+ if(p.deload&&window.SXAscensionAdaptive?.enabled(state.cycle.created)){
+  const items=window.SXAscensionAdaptive.plan(lift,week);
+  if(items.length){
+   const block=document.createElement('div');block.className='tiny';block.style.marginTop='12px';
+   const heading=document.createElement('strong');heading.textContent='DELOAD TECHNIQUE SUPPORT';block.appendChild(heading);
+   for(const ex of items){const line=document.createElement('div');line.textContent=sxCompactSupportText(ex);block.appendChild(line);}
+   const note=document.createElement('div');note.textContent='Log assistance in SpartanX via Continue. Keep effort at or below RPE 6.';block.appendChild(note);
+   $('workoutPrescription').appendChild(block);
+  }
+ }
  $('workoutLogger').innerHTML=existing?renderSaved(existing):renderLogger(lift,week,info);
 }
 const RPE_GAUGE="<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.2 17a9 9 0 1 1 15.6 0\"/><path d=\"M12 14.5 16.5 8\"/><circle cx=\"12\" cy=\"14.5\" r=\"1.5\"/></svg>";
@@ -2168,7 +2180,7 @@ function renderCycleLoads(){
    weekTag.textContent='W'+week;
    const detail=document.createElement('span');
    detail.textContent=exercises.length?exercises.map(ex=>
-    adaptive.formatPrescription?.(ex,{showRpe:false})||ex.name+' '+ex.sets+' sets'
+    adaptive.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})||ex.name+' '+ex.sets+' sets'
    ).join(' · '):'No accessories · recovery week';
    row.append(weekTag,detail);
    section.appendChild(row);
@@ -2335,7 +2347,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=145').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=146').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2349,8 +2361,8 @@ init();
 <script src="../assets/science/evidence-engine.js?v=443"></script>
 <script src="../assets/science/volume-intelligence.js?v=443"></script>
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
-<script src="../assets/ascension/adaptive-programming.js?v=457"></script>
-<script src="../assets/bodybuilding/ascension-companion.js?v=423"></script>
+<script src="../assets/ascension/adaptive-programming.js?v=460"></script>
+<script src="../assets/bodybuilding/ascension-companion.js?v=460"></script>
 
 <script id="sx-ascension-first-party-route">
 /* First-party AscensionX programme page — no iframe or duplicate cycle. */

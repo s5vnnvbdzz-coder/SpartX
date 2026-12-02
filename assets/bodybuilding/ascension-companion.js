@@ -141,7 +141,7 @@
         // The recorded RPE stays blank; RPE 7 is a target, not a logged result.
         const deload=item.deloadSupport===true;
         const prescribedKg=(fixedRdl||deload)&&Number.isFinite(tm)&&tm>0?
-          Math.round(tm*(fixedRdl?45:item.tmPercent)/100/2.5)*2.5:Number(item.suggestedKg)||0;
+          (global.SXAscensionAdaptive?.supportLoad?.(item,tm)??Math.round(tm*(fixedRdl?45:item.tmPercent)/100/2.5)*2.5):Number(item.suggestedKg)||0;
         const reps=Number(item.targetReps||item.min);
         const rpe=Number(item.targetRpe)||(10-item.rir);
         const prescription=deload?

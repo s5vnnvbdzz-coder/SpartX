@@ -322,13 +322,27 @@
   const fraction=week<=3?.65:week===4?.60:.55;
   return Math.max(2.5,Math.round(tm*fraction/2.5)*2.5);
  }
+ // Resolve the same parent training max used by the compound importer.
+ function supportTrainingMax(lift,storage=global.localStorage){
+  try{
+   const state=JSON.parse(storage.getItem(CYCLE_KEY)||'null'),p=state?.profile,c=state?.cycle;
+   if(!p||!c?.created||!LIFTS.includes(lift))return null;
+   const approved=Number(c.trainingMaxes?.[lift]),step=Number(p.rounding)||2.5;
+   const raw=approved>0?approved:(Number(p.max?.[lift])||0)*(Number(p.tmPct)||95)/100;
+   return raw>0?Math.round(raw/step)*step:null;
+  }catch(_){return null;}
+ }
+ function supportLoad(ex,tm){
+  const pct=Number(ex?.tmPercent),base=Number(tm);
+  return pct>0&&base>0?Math.round(base*pct/100/2.5)*2.5:null;
+ }
  function formatPrescription(ex,{showRpe=true,formatWeight=value=>Number(value)+' kg'}={}){
   const imported=Array.isArray(ex?.sets),first=imported?ex.sets[0]||{}:{},meta=ex?.sxStrengthSizeCompanion||{};
   const count=imported?ex.sets.length:Math.max(0,Number(ex?.sets)||0);
   const min=Number(meta.repsMin??ex?.min??ex?.targetReps??first.reps)||0;
   const max=Number(meta.repsMax??ex?.max??min)||min;
-  const value=imported?first.weight:ex?.suggestedKg;
-  const load=Number(value)>0?String(formatWeight(Number(value))).replace(/\s*(kg|lbs)$/i,' $1'):ex?.deloadSupport&&ex?.tmPercent?ex.tmPercent+'% TM':'choose load';
+  const value=imported?first.weight:ex?.tmPercent?supportLoad(ex,supportTrainingMax(ex.sourceLift)):ex?.suggestedKg;
+  const load=Number(value)>0?String(formatWeight(Number(value))).replace(/\s*(kg|lbs)$/i,' $1'):ex?.tmPercent?ex.tmPercent+'% TM':'choose load';
   const range=min===max?String(min):min+' - '+max;
   return String(ex?.name||'Exercise')+' · '+count+' × '+load+' - '+range+
    (showRpe?' · RPE '+(meta.targetRpe??ex?.targetRpe??(10-Number(ex?.rir||3))):'');
@@ -1137,7 +1151,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,substitutePrescription,weeklyVolumePlan,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,substitutePrescription,weeklyVolumePlan,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(window);

@@ -39,7 +39,8 @@
   const current=companion?.cycle?.(storage),p=companion?.preference?.(storage);
   if(!current||current.id!==details.cycleId||!p?.enabled||!p?.adaptive)
    return {handled:true,changed:false,reason:'Adaptive Programming is disabled'};
-  if(Number(main.ascensionLink.supportSyncVersion)>=VERSION)
+  const version=Number(details.week)===6?460:VERSION;
+  if(Number(main.ascensionLink.supportSyncVersion)>=version)
    return {handled:true,changed:false,reason:'Already loaded from the current support plan'};
   const prior=work.filter(ex=>matchedLink(ex,details));
   // Never partly rewrite a mixed, manually-edited assistance group.
@@ -66,7 +67,7 @@
   if(changed)work.splice(0,work.length,...kept);
   // Mark the original main lift as synced. This marker is never a strength
   // progression counter, and does not change prescribed top/back-down sets.
-  main.ascensionLink.supportSyncVersion=VERSION;
+  main.ascensionLink.supportSyncVersion=version;
   return {handled:true,changed,inserted:fresh.length,removed:prior.length,
    previousOrder:before,reason:changed?'Updated untouched support from the live six-week plan':'Live support is already present'};
  }

@@ -1,6 +1,6 @@
 /* SpartanX PWA — lightweight install so iOS is not blocked by any optional
    image/theme/tool asset. All successfully fetched files are cached on use. */
-const CACHE='spartanx-v459';
+const CACHE='spartanx-v460';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE)
@@ -20,11 +20,11 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
  const navigate=request.mode==='navigate';
- // Integrated Intelligence/AscensionX views are prefetched while Tools is
+ // Integrated Intelligence views are prefetched while Tools is
  // visible. Render a cached module document immediately while updating its
  // cache in the background; the regular SpartanX home page stays network-first.
  const integratedModule=navigate&&url.searchParams.get('sxIntegrated')==='1'&&
-  /\/(?:intelligence|AscensionX)\/(?:index\.html)?$/i.test(url.pathname);
+  /\/intelligence\/(?:index\.html)?$/i.test(url.pathname);
  if(integratedModule){
   const fresh=fetch(new Request(request,{cache:'no-store'})).then(response=>{
    if(response?.ok){

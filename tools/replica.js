@@ -111,6 +111,11 @@ sxToolInfoStyles.textContent=
  '.page-title-row .page-actions{display:none!important}'+
  'main>.eyebrow{margin:0;line-height:1.25}.page-title-row{margin:4px 0 13px}.page-title-row h1{margin:0;font-size:var(--sx-main-title-size,27px);line-height:1.2}.intro{margin-top:0}';
 shadow.appendChild(sxToolInfoStyles);
+/* APEX shared layout for the encapsulated Tools surface. */
+const apexStyle=document.createElement('style');
+apexStyle.textContent=`main{padding-inline:0!important}.card{border-radius:12px!important;padding:13px!important}.card h2{font-size:17px;letter-spacing:-.35px}.page-title-row h1{letter-spacing:-.8px}#ascensionXToolCard{background:linear-gradient(125deg,color-mix(in srgb,var(--lime) 12%,var(--panel)),var(--panel))!important;border-color:color-mix(in srgb,var(--lime) 28%,var(--line))!important}.ascension-launch{min-height:44px!important;border-radius:8px!important}`;
+shadow.appendChild(apexStyle);
+
 
 // Low-priority document prefetch reduces the first navigation delay on
 // compatible browsers. Do not load either analytics engine into SpartanX

@@ -59,7 +59,13 @@ assert.deepEqual(Array.from(api.plan('Back Squat',2).map(e=>e.name)),
 assert.ok(api.plan('Bench Press',2).every(e=>e.sets>=3),'Bench support retains recoverable volume');
 assert.ok(deadlift.reduce((n,e)=>n+e.sets,0)<=9,'Deadlift accessories stay within nine sets');
 assert.ok(deadlift.every(e=>e.rir>=3));
-assert.equal(api.plan('Deadlift',6).length,0,'Week 6 allows full recovery');
+// Week 6 now permits one explicitly approved, low-fatigue technique variation,
+ // not normal accessory volume or another heavy exposure.
+ for(const lift of ['Deadlift','Bench Press','Back Squat']){
+  const recovery=api.plan(lift,6);
+  assert.equal(recovery.length,1,lift+' deload technique variation');
+  assert.ok(recovery.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+ }
 const schedule=api.schedule();
 assert.equal(schedule.valid,true);
 assert.equal(schedule.slots.length,4);
@@ -194,8 +200,8 @@ assert.equal(existingLive.localStorage.getItem('ascensionx_strength_v1'),oldClas
 assert.equal(existingLive.localStorage.getItem('spartx_db'),oldHistoryJson,
  'Replanning support never edits completed workout records');
 const liveCycleHtml=fs.readFileSync(path.join(__dirname,'../../AscensionX/index.html'),'utf8');
-assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex,{showRpe:false})')&&
- liveCycleHtml.includes('adaptive.formatPrescription?.(ex,{showRpe:false})')&&
+assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})')&&
+ liveCycleHtml.includes('adaptive.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})')&&
  liveCycleHtml.includes('SXAscensionAdaptive?.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})'),
  'View Cycle, six-week roadmap, and Continue show the same live support prescription');
 
@@ -622,8 +628,10 @@ for(const focus of ['strength','balanced','hypertrophy']){
   const deadliftPlan=item.api.plan('Deadlift',week);
   const supportPlan=item.api.schedule().slots[3].exercises;
   if(week===6){
-   assert.equal(squatPlan.length,0);
-   assert.equal(deadliftPlan.length,0);
+   for(const recovery of [squatPlan,deadliftPlan]){
+    assert.equal(recovery.length,1);
+    assert.ok(recovery.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+   }
    assert.equal(supportPlan.length,0);
   }else{
    assert.deepEqual(Array.from(squatPlan.map(e=>e.name)),

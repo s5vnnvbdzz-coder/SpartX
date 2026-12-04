@@ -136,3 +136,43 @@ body[data-sx-theme] #editProfileOverlay.sx-profile-secondary .detail-panel>.sx-e
 @media(prefers-reduced-motion:reduce){
  .sx-chart-scrub-active{filter:none!important}
 }
+
+/* APEX: permanent layout system, not an appearance selection. Other saved
+   colourways retain their palette; the default Dark palette is Obsidian/Glacier. */
+body[data-sx-theme="dark"]{
+ --bg:#0c0d10!important;--panel:#14161b!important;--panel2:#1b2029!important;--line:#2a303b!important;--txt:#f3f4f6!important;--muted:#a0a9b8!important;--lime:#b1c8f7!important;
+ --sx-card-gradient:linear-gradient(145deg,#171a20,#13151a 75%);--sx-card-border:#2a303b;--sx-card-shadow:none;
+ background:var(--bg)!important;color:var(--txt);
+}
+body[data-sx-theme]{--sx-apex-radius:12px;--sx-main-title-gap:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body[data-sx-theme] :is(h1,h2,h3){letter-spacing:-.035em}
+body[data-sx-theme] :is(.card,.exercise-card,.detail-panel,.programme-card,.panel){border-radius:var(--sx-apex-radius)!important}
+body[data-sx-theme] :is(.eyebrow,.sx-programme-kicker){letter-spacing:1.3px;font-weight:750}
+body[data-sx-theme] :is(.stat strong,.rest-clock,.session-clock-card strong){font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+body[data-sx-theme] #sxBrandHeader .brand{font-size:20px;letter-spacing:2px;font-style:italic;font-weight:850}
+body[data-sx-theme] #sxBrandHeader .sub{font-size:8px;letter-spacing:1.1px}
+body[data-sx-theme="dark"]>header,body[data-sx-theme="dark"] #trackerNav{background:#101217!important;border-color:#272b34!important}
+body[data-sx-theme] #trackerNav button.active{position:relative;color:var(--lime)!important;background:transparent!important}
+body[data-sx-theme] #trackerNav button.active::after{content:"";position:absolute;top:0;left:calc(50% - 14px);width:28px;height:2px;background:var(--lime);border-radius:2px;pointer-events:none}
+body[data-sx-theme] #trackerNav button span{font-size:10px!important;letter-spacing:.35px!important}
+body[data-sx-theme] #trackerNav button:focus-visible,body[data-sx-theme] #sxApexHero button:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+body[data-sx-theme] #home .sx-home-titlebar h1{font-size:clamp(23px,6.5vw,29px);letter-spacing:-1px}
+body[data-sx-theme] #home .sx-apex-hero{position:relative;overflow:hidden;background:linear-gradient(125deg,color-mix(in srgb,var(--lime) 12%,var(--panel)),var(--panel) 75%)!important;border-color:color-mix(in srgb,var(--lime) 28%,var(--line))!important;padding:16px!important;margin:14px 0 18px!important;box-shadow:none}
+.sx-apex-hero:before{content:"";position:absolute;top:-32px;right:12px;width:110px;height:180px;transform:skewX(-25deg);border:1px solid color-mix(in srgb,var(--lime) 10%,transparent);box-shadow:16px 0 0 color-mix(in srgb,var(--lime) 4%,transparent),32px 0 0 color-mix(in srgb,var(--lime) 3%,transparent);pointer-events:none}
+.sx-apex-hero>*{position:relative}.sx-apex-hero h2{font-size:21px;margin:9px 0 5px}.sx-apex-hero p{margin:0 0 12px;line-height:1.45}
+.sx-apex-track{height:5px;background:var(--line);border-radius:5px;overflow:hidden;margin:7px 0 13px}.sx-apex-track span{display:block;height:100%;width:0;background:var(--lime);border-radius:5px}
+body[data-sx-theme] #sxApexContinue{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;border-radius:8px;background:var(--lime)!important;color:#101521!important;font-size:13px;letter-spacing:0;font-weight:800;border:0}
+.sx-apex-strength{margin:20px 0 14px}.sx-apex-strength h2,.sx-apex-trend h2{margin:0;font-size:16px}.sx-apex-strength a{font-size:11px;color:var(--lime);text-decoration:none}
+.sx-apex-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0 6px}.sx-apex-metrics .stat{border:1px solid var(--line);padding:11px 8px;border-radius:10px;min-width:0}.sx-apex-metrics strong{font-size:clamp(16px,4.8vw,23px);white-space:nowrap}.sx-apex-strength>p,.sx-apex-trend>p{font-size:10px;margin:7px 0 0}.sx-apex-trend{padding:12px!important}.sx-apex-trend select{font-size:12px;min-height:36px;padding:5px 8px;width:auto}.sx-apex-trend-label{margin:0}.sx-apex-trend svg{display:block;width:100%;height:88px}.sx-apex-trend .sx-apex-axis{font-size:10px;color:var(--muted)}.sx-apex-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-sx-theme] #workout .sx-programme-card{border-radius:12px!important;box-shadow:none!important}
+body[data-sx-theme] #workout .sx-programme-title{font-size:19px;font-weight:760;letter-spacing:-.35px}
+body[data-sx-theme] #workout .sx-programme-progress{height:5px}
+body[data-sx-theme] #workout .sx-programme-card button.sx-programme-continue{min-height:44px;border-radius:8px!important}
+body[data-sx-theme] #activeWorkout .exercise-card{padding:12px 10px;margin:10px 0 14px}
+body[data-sx-theme] #activeWorkout .exercise-title{font-size:16px;font-weight:750;color:var(--txt)}
+body[data-sx-theme] #activeWorkout .set-entry:not(.is-complete){border-bottom:1px solid var(--line);border-radius:0}
+body[data-sx-theme] #activeWorkout .set-entry.is-complete{background:color-mix(in srgb,#33845c 24%,var(--panel))!important;border-radius:7px}
+body[data-sx-theme] #profile .profile-identity{border-radius:12px!important}
+body[data-sx-theme] #profile .sx-profile-dashboard-grid button{border-radius:10px!important}
+@media(max-width:780px){body[data-sx-theme] >main{padding-inline:10px!important}body[data-sx-theme] #trackerNav button{min-height:44px!important}body[data-sx-theme] #home .sx-home-titlebar{gap:6px}}
+@media(prefers-reduced-motion:reduce){.sx-apex-track span{transition:none!important}}

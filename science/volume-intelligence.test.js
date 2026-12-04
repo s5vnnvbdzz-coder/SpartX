@@ -151,7 +151,8 @@ check('live AscensionX adapter consults central Intelligence while preserving cy
  assert(week2.some(ex=>ex.reason.includes('Spartan Intelligence:')));
  assert.equal(store.ascensionx_strength_v1,before);
  const week6=w.SXAscensionAdaptive.plan('Back Squat',6,{},storage);
- assert.equal(week6.length,0);
+ assert.equal(week6.length,1);
+ assert.ok(week6.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
 });
 check('new bespoke programmes invoke central set policy, while existing programme data stays unchanged',()=>{
  const storage=memory({});

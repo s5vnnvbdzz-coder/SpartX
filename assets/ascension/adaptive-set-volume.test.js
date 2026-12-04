@@ -55,7 +55,10 @@ const week2=plans(baseline,2);
 assert.equal(week2.length,4);assert.ok(week2.every(d=>d.exercises.length>0));
 assert.ok(week2.flatMap(d=>d.exercises).every(e=>e.sets===3));
 assert.equal(P.PLAN[1].backSets,4);
-assert.ok(plans(baseline,6).every(d=>!d.exercises.length));
+for(const slot of plans(baseline,6)){
+ assert.equal(slot.exercises.length,slot.lift?1:0);
+ assert.ok(slot.exercises.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+}
 const w5=plans(baseline,5);assert.equal(w5.find(d=>d.lift==='Bench Press').exercises[1].name,'Machine Chest Press');
 assert.equal(w5.find(d=>d.lift==='Deadlift').exercises[0].tmPercent,45);
 assert.equal(w5.find(d=>d.lift==='Deadlift').exercises[0].sets,3);

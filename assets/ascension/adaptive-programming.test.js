@@ -200,8 +200,8 @@ assert.equal(existingLive.localStorage.getItem('ascensionx_strength_v1'),oldClas
 assert.equal(existingLive.localStorage.getItem('spartx_db'),oldHistoryJson,
  'Replanning support never edits completed workout records');
 const liveCycleHtml=fs.readFileSync(path.join(__dirname,'../../AscensionX/index.html'),'utf8');
-assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex,{showRpe:false})')&&
- liveCycleHtml.includes('adaptive.formatPrescription?.(ex,{showRpe:false})')&&
+assert.ok(liveCycleHtml.includes('api.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})')&&
+ liveCycleHtml.includes('adaptive.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})')&&
  liveCycleHtml.includes('SXAscensionAdaptive?.formatPrescription?.(ex,{showRpe:false,formatWeight:kg})'),
  'View Cycle, six-week roadmap, and Continue show the same live support prescription');
 

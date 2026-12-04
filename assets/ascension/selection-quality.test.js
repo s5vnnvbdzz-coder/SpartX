@@ -63,9 +63,11 @@ assert.equal(guarded.title,'Upper Assistance - Week 2');
 assert.ok(!guarded.exercises.some(x=>x.name==='Pause Squat'));
 assert.equal(guarded.exercises[0].name,'Bench Press');
 const recovery=boot(6);
-assert.equal(recovery.api.plan('Back Squat',6).length,0);
-assert.equal(recovery.api.plan('Bench Press',6).length,0);
-assert.equal(recovery.api.plan('Deadlift',6).length,0);
+for(const lift of ['Back Squat','Bench Press','Deadlift']){
+ const items=recovery.api.plan(lift,6);
+ assert.equal(items.length,1);
+ assert.ok(items.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+}
 assert.equal(recovery.api.schedule().slots[3].exercises.length,0);
 for(const file of ['../../index.html','../../AscensionX/index.html'])
  assert.match(fs.readFileSync(path.join(__dirname,file),'utf8'), /<script\b[^>]*\bsrc="[^"\n]*\/selection-quality\.js(?:\?v=\d+)?"[^>]*>/);

@@ -37,7 +37,8 @@ check(rec([...history,session('2026-11-18',trip(80,12,7),name,{sxStrengthSizeCom
 check(rec([...history,session('2026-11-22',trip(120,12,7),name,{sxStrengthSizeCompanion:{cycleId:id,week:5}})]).suggestedKg===100,'Exclude current-week linked logs');
 check(rec([session('2026-11-21',trip(150,12,7),name,{equipmentId:'B'}),session('2026-11-20',trip(100,13,7),name,{equipmentId:'A'})],5,null,{...exercise,equipmentId:'A'}).suggestedKg===100,'Distinct equipment identity');
 check(api.plan('Deadlift',5,{},storage)[0].tmPercent===45,'Fixed RDL retained');
-check(api.plan('Bench Press',6,{},storage).length===0,'Deload remains unchanged');
+const recovery=api.plan('Bench Press',6,{},storage);
+check(recovery.length===1&&recovery.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50),'Deload retains only light technique support');
 const cycleBefore=storage.getItem('ascensionx_strength_v1'),historyBefore=storage.getItem('spartx_db');
 const details={source:'AscensionX',cycleId:id,exercise:'Bench Press',week:5,tm:150};
 const imported=companion.forImport(details,[],storage);

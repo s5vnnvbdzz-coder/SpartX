@@ -124,11 +124,15 @@ check('editing existing cycle lift choices preserves individual weeks in preview
  assert.equal(plan.slots[3].week,1);
  assert.equal(plan.slots[4].kind,'support');
 });
-check('recovery in Week 6 still removes all optional accessory work',()=>{
+check('Week 6 removes normal accessories and standalone assistance, retaining capped technique work',()=>{
  const {A,storage}=boot(['Back Squat','Bench Press','Deadlift'],6);
  A.save({enabled:true,focus:'hypertrophy',days:5},storage);
  const result=A.schedule(null,storage);
- assert(result.slots.every(x=>x.exercises.length===0));
+ assert.equal(result.slots.filter(x=>x.kind==='support').length,2);
+ for(const slot of result.slots){
+  assert.equal(slot.exercises.length,slot.kind==='support'?0:1);
+  assert.ok(slot.exercises.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+ }
 });
 check('preview only creates the requested number of support sessions',()=>{
  const {A,storage}=boot();

@@ -178,7 +178,9 @@ async function run(type,device){
   await page2.locator('#sxAscensionOptions').click();
   await page2.locator('#sxAscensionManage').click();
   await page2.waitForFunction(()=>document.getElementById('cycleEditorBackdrop')?.classList.contains('open'));
+  assert.equal(await page2.locator('#sxCycleLiftCount').innerText(),'3 SELECTED');
   await page2.locator('#cycleExerciseOptions input[value="Overhead Press"]').check();
+  assert.equal(await page2.locator('#sxCycleLiftCount').innerText(),'4 SELECTED');
   await page2.locator('#saveCycleSelectionBtn').click();
   await page2.waitForFunction(()=>document.getElementById('cycleConfirmBackdrop')?.classList.contains('open'));
   await page2.locator('#cycleConfirmAction').click();
@@ -254,6 +256,36 @@ async function run(type,device){
   fail(!week5Errors.length,'No new JavaScript exceptions when restoring Week 5 squat');
   console.log('PASS restored existing Week 5 squat, adaptive order, shoulder-friendly core and preserved main sets '+device);
   await context3.close();
+  const context4=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await context4.addInitScript(values=>{
+   if(localStorage.getItem('ascensionx_strength_v1'))return;
+   const x=JSON.parse(values.cycle);
+   x.cycle.currentWeek=6;
+   for(const lift of x.cycle.exercises)x.cycle.weeks[lift]=6;
+   x.logs=x.cycle.exercises.flatMap(lift=>Array.from({length:6},(_,i)=>({
+    cycleId:values.id,lift,week:i+1,date:'2026-11-30T12:00:00.000Z',
+    setsComplete:true,success:true,topWeight:100,topReps:5,volume:1500,
+    sets:[{weight:100,reps:5,rpe:7}],avgRpe:7
+   })));
+   localStorage.setItem('ascensionx_strength_v1',JSON.stringify(x));
+   localStorage.setItem('spartx_db',values.history);
+  },cycleFixture());
+  const page4=await context4.newPage();
+  await page4.goto(BASE,{waitUntil:'load'});
+  await page4.evaluate(()=>switchScreen('workout',{instant:true}));
+  await page4.waitForFunction(()=>document.getElementById('sxAscensionContinue')?.textContent.includes('REVIEW COMPLETED CYCLE'));
+  assert.equal(await page4.locator('#sxAscensionPercent').innerText(),'100%');
+  assert.equal(await page4.locator('#sxAscensionEmpty').isHidden(),true);
+  const before=await page4.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
+  await page4.locator('#sxAscensionContinue').click();
+  await page4.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
+  assert.equal(await page4.locator('#ascApproveNextCycle').isVisible(),true);
+  assert.equal(await page4.locator('#cycleEditorBackdrop').evaluate(el=>el.classList.contains('open')),false);
+  const after=await page4.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
+  assert.equal(after.cycle.created,before.cycle.created);
+  assert.deepEqual(after.logs,before.logs);
+  await context4.close();
+  console.log('PASS completed cycle remains visible and opens review without changing logged history '+device);
  }finally{await browser.close();}
 }
 (async()=>{await run(chromium,'Pixel 7');await run(webkit,'iPhone 13');console.log('PASS AscensionX end-to-end mobile browser audit');})()

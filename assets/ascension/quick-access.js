@@ -224,8 +224,8 @@ function readCycle(){
    ...logs.filter(x=>x.lift===lift&&x.setsComplete===true).map(x=>Math.min(6,Math.max(0,Number(x.week)||0))));
   return {lift,week,completed,done:doneWeek6};
  });
- // Completed cycles are not active quick-access programmes.
- if(items.every(x=>x.done))return null;
+ // Preserve the completed cycle until the athlete approves its successor.
+ const complete=items.every(x=>x.done);
  const primaryNext=items.filter(x=>!x.done).sort((a,b)=>a.week-b.week||
   lifts.indexOf(a.lift)-lifts.indexOf(b.lift))[0];
  // Once all three main lifts complete a week, choose the pending fourth
@@ -235,7 +235,7 @@ function readCycle(){
   {kind:'support',lift:'__ADAPTIVE_SUPPORT__',week:support.week,
    day:support.day,title:support.title}:primaryNext;
  const percent=Math.min(100,Math.max(0,Math.round(items.reduce((sum,x)=>sum+x.completed,0)/(items.length*6)*100)));
- return {created:cycle.created,title:String(cycle.title||cycle.name||'AscensionX').trim().slice(0,80)||'AscensionX',items,upNext,percent};
+ return {created:cycle.created,title:String(cycle.title||cycle.name||'AscensionX').trim().slice(0,80)||'AscensionX',items,upNext,percent,complete};
 }
 function refresh(){
  const cycle=readCycle();
@@ -244,24 +244,27 @@ function refresh(){
   const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=false;
   return;
  }
- const {upNext,percent}=cycle;
+ const {upNext,percent,complete}=cycle;
  card.hidden=false;card.dataset.cycleId=cycle.created;
  const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=true;
  byId('sxAscensionTitle').textContent=cycle.title;
- byId('sxAscensionSummary').textContent='AscensionX · Powerlifting · Week '+upNext.week+' of 6';
- byId('sxAscensionNext').textContent=upNext.kind==='support'?'NEXT: '+upNext.title:'NEXT: '+upNext.lift+' · Week '+upNext.week;
+ byId('sxAscensionSummary').textContent=complete?'AscensionX · Cycle complete · Deload complete':'AscensionX · Powerlifting · Week '+upNext.week+' of 6';
+ byId('sxAscensionNext').textContent=complete?cycle.items.length+' of '+cycle.items.length+' deloads completed':upNext.kind==='support'?'NEXT: '+upNext.title:'NEXT: '+upNext.lift+' · Week '+upNext.week;
  byId('sxAscensionPercent').textContent=percent+'%';
  byId('sxAscensionProgressFill').style.width=percent+'%';
  byId('sxAscensionProgress').setAttribute('aria-valuenow',String(percent));
- byId('sxAscensionContinue').dataset.lift=upNext.lift;
+ byId('sxAscensionContinue').dataset.lift=complete?'':upNext.lift;
+ byId('sxAscensionContinue').textContent=complete?'REVIEW COMPLETED CYCLE ›':'CONTINUE ›';
+ byId('sxAscensionManage').hidden=complete;
+ byId('sxAscensionManage').style.display=complete?'none':'';
 }
 function launch(mode,context='auto'){
  const state=readCycle();
  // Continue uses a native popup above the real Workout page.
- if(mode==='continue'&&state&&sxAscModalOpen(state.upNext?.lift))return true;
+ if(mode==='continue'&&state&&!state.complete&&sxAscModalOpen(state.upNext?.lift))return true;
  if(typeof window.spartanxOpenEmbeddedAscensionX==='function'){
   // The linked cycle is read fresh from AscensionX state, not copied into a new planner.
-  const destination=mode==='continue'&&state?'continue':mode==='manage'&&state?'manage':mode==='view'&&state?'view':'home';
+  const destination=state?.complete&&mode!=='view'?'review':mode==='continue'&&state?'continue':mode==='manage'&&state?'manage':mode==='view'&&state?'view':'home';
   return window.spartanxOpenEmbeddedAscensionX(destination,destination==='continue'?state.upNext.lift:null,context)===true;
  }
  // The connection normally exists; gracefully retain access via Training Tools.

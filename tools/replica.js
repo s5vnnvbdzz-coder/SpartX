@@ -147,7 +147,7 @@ else window.addEventListener('load',prefetchTrainingModules,{once:true});
 // compatibility name; now it navigates to the SAME first-party programme page.
 window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  if(shadow.querySelector('main')?.classList.contains('reorder-mode'))return false;
- const allowed=new Set(['home','continue','setup','view','manage']);
+ const allowed=new Set(['home','continue','setup','view','manage','review']);
  const option=allowed.has(mode)?mode:'home';
  // Quick access, Active Session and other callers share the native
  // SpartanX Continue confirmation instead of navigating to the old

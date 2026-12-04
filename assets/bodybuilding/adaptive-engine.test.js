@@ -111,8 +111,10 @@ test('Adaptive Programming alone enables cycle-scoped accessories',()=>{
  assert(!items.some(x=>/Back Squat|Romanian Deadlift|Paused Bench Press/i.test(x.name)));
  assert(items.every(x=>!x.ascensionLink&&x.sets.every(s=>s.done===false)));
 });
-test('never adds companion volume in the sixth week',()=>{
- assert.equal(A.plan('Deadlift',6,{powerbuilding:true}).length,0);
+test('sixth week imports only capped deload technique support, not normal companion volume',()=>{
+ const items=A.plan('Deadlift',6,{powerbuilding:true});
+ assert.equal(items.length,1);
+ assert.ok(items.every(e=>e.deloadSupport===true&&e.targetRpe===6&&e.sets<=2&&e.tmPercent<=50));
 });
 test('saved programme remains independent of the companion',()=>{
  const p=M.fresh({days:4,weeks:8});
@@ -167,6 +169,8 @@ test('fourth day is an adaptive support day when OHP is not selected',()=>{
 test('accessory effort tapers ahead of AscensionX recovery week',()=>{
  const effort=(week)=>A.plan('Back Squat',week)[0]?.targetRpe;
  assert.ok(effort(5)<effort(3));
- assert.equal(A.plan('Back Squat',6).length,0);
+ const recovery=A.plan('Back Squat',6);
+ assert.equal(recovery.length,1);
+ assert.ok(recovery.every(e=>e.deloadSupport===true&&e.targetRpe===6&&e.sets<=2&&e.tmPercent<=50));
 });
 console.log('Passed '+checks+' training integration tests.');

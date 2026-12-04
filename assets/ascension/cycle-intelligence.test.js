@@ -110,7 +110,9 @@ check('approved next-cycle reduction affects accessories, never main lift or tap
  const after=A.plan('Bench Press',1,{},storage).find(x=>x.name==='Iso-Lateral Row');
  assert.equal(after.sets,before.sets-1);
  assert.equal(A.plan('Bench Press',4,{},storage).find(x=>x.name==='Iso-Lateral Row').sets,fourth.sets);
- assert.equal(A.plan('Bench Press',6,{},storage).length,0);
+ const recovery=A.plan('Bench Press',6,{},storage);
+ assert.equal(recovery.length,1);
+ assert.ok(recovery.every(e=>e.deloadSupport===true&&e.name!=='Iso-Lateral Row'&&e.targetRpe===6&&e.sets<=2&&e.tmPercent<=50));
  assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
 });
 check('existing review UI uses the same workflow with opt-in controls',()=>{

@@ -59,7 +59,13 @@ assert.deepEqual(Array.from(api.plan('Back Squat',2).map(e=>e.name)),
 assert.ok(api.plan('Bench Press',2).every(e=>e.sets>=3),'Bench support retains recoverable volume');
 assert.ok(deadlift.reduce((n,e)=>n+e.sets,0)<=9,'Deadlift accessories stay within nine sets');
 assert.ok(deadlift.every(e=>e.rir>=3));
-assert.equal(api.plan('Deadlift',6).length,0,'Week 6 allows full recovery');
+// Week 6 now permits one explicitly approved, low-fatigue technique variation,
+ // not normal accessory volume or another heavy exposure.
+ for(const lift of ['Deadlift','Bench Press','Back Squat','Overhead Press']){
+  const recovery=api.plan(lift,6);
+  assert.equal(recovery.length,1,lift+' deload technique variation');
+  assert.ok(recovery.every(e=>e.deloadSupport===true&&e.sets>=1&&e.sets<=2&&e.targetRpe===6&&e.tmPercent<=50));
+ }
 const schedule=api.schedule();
 assert.equal(schedule.valid,true);
 assert.equal(schedule.slots.length,4);

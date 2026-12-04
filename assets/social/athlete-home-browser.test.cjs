@@ -11,7 +11,10 @@ async function run(){
     document.getElementById('sxSocialToggle'),null,{timeout:20000});
   assert.equal(await page.locator('#home #sxSocialHome').count(),0,'Remove former Home search card');
   const header=page.locator('#home .sx-home-titlebar');
-  assert.equal(await header.locator('h1').innerText(),'Home');
+  assert.equal(await header.locator('h1').innerText(),'Built to progress.'); // Approved APEX Home heading; retain search/navigation assertions.
+  assert.equal(await page.locator('#sxApexHero').count(),1,'One programme hero');
+  assert.equal(await page.locator('#sxApexStrengthHeading').innerText(),'Strength profile');
+  assert.equal(await page.locator('#sxApexSquat').innerText(),'—','No fabricated strength records');
   const action=header.locator('#sxSocialToggle');
   assert.equal(await action.locator('svg').count(),1,'Search icon integrated with text');
   assert.equal((await action.innerText()).trim(),'Find Athletes');

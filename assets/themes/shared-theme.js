@@ -6,7 +6,7 @@
  'use strict';
  const PREF='spartx_preferences_v1',SHARED='spartanx_shared_active_theme_v1';
  const palette={
-  dark:['#0b0d0f','#171a1e','#22272d','#30363e','#f3f4f6','#9ba3ad','#c8f169'],
+  dark:['#0c0d10','#14161b','#1b2029','#2a303b','#f3f4f6','#a0a9b8','#b1c8f7'],
   light:['#f2f4f6','#ffffff','#e9edf0','#d5dbe0','#171b20','#68727c','#718f27'],
   'spartan-red':['#0a090a','#171315','#251b1e','#45272d','#f5f1f2','#b6a8ab','#ef3340'],
   'spartan-gold':['#0a090a','#171613','#25231e','#494232','#f5f1e9','#b8b09e','#b89b5e'],

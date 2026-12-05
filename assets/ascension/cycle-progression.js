@@ -15,7 +15,7 @@
   if(!full)return null;
   const weeks=[1,2,3,4,5].map(w=>latest(logs,lift,w));
   const completed=weeks.filter(x=>x?.setsComplete===true).length;
-  const done6=latest(logs,lift,6)?.setsComplete===true;
+  const done6=(Array.isArray(logs)?logs:[]).some(x=>x?.lift===lift&&Number(x.week)===6&&x.setsComplete===true);
   const missed=5-completed;
   const effort=weeks.map((log,i)=>({
    target:Number(plan?.[i]?.rpe)||8,

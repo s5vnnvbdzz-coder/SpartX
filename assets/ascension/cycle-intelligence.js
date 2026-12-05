@@ -139,6 +139,27 @@
    sets:2,reps:3,tmPercent:lift==='Deadlift'?40:50,targetRpe:6,
    replacement:lift==='Back Squat'?'Leg Extension or Bulgarian Split Squat':lift==='Bench Press'?'Chest press assistance':lift==='Deadlift'?'Seated Leg Curl':'Lateral Raise'};
  }
+ // An already-created successor may be assessed without creating another
+ // cycle, changing its training max or modifying any saved workout.
+ function unstartedCycle(state,storage=root.localStorage){
+  const c=state?.cycle,start=Date.parse(c?.created||'');
+  if(!Number.isFinite(start)||!Array.isArray(c.exercises)||!c.exercises.length||state.draft)return false;
+  if(Number(c.currentWeek||1)!==1||c.exercises.some(l=>Number(c.weeks?.[l]||1)!==1))return false;
+  if(cycleLogs(c,state.logs).length)return false;
+  try{
+   const draft=JSON.parse(storage.getItem('spartx_draft_v1')||'null');
+   if(draft?.sessionActive||draft?.editingSessionId!=null)return false;
+   const history=JSON.parse(storage.getItem('spartx_db')||'{}');
+   if((history.sessions||[]).some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPowerbuildingSupport,e.sxStrengthSizeCompanion].some(link=>link?.cycleId===c.created))))return false;
+  }catch(_){return false}
+  return true;
+ }
+ function needsSuccessorReview(state,storage=root.localStorage){
+  const c=state?.cycle;
+  return !c?.optimisation&&unstartedCycle(state,storage)&&
+   (!!c.previousCycleId||(state.logs||[]).some(log=>Number(log?.week)===6&&log?.setsComplete===true&&
+    (log.cycleId?log.cycleId!==c.created:Date.parse(log.date||'')<Date.parse(c.created))));
+ }
  function approvedTechnique(cycleId,lift,storage=root.localStorage){
   let cycle;try{cycle=JSON.parse(storage.getItem('ascensionx_strength_v1')||'null')?.cycle}catch(_){return null}
   if(cycle?.created!==cycleId||!cycle.optimisation)return null;
@@ -200,7 +221,7 @@
   try{storage.setItem(KEY,JSON.stringify(state));return true}catch(_){return false}
  }
  root.SXAscensionCycleIntelligence=Object.freeze({
-  VERSION,KEY,TECHNIQUE,normaliseAssessment,techniqueChoice,approvedTechnique,strengthDevelopment,assistancePerformance,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
+  VERSION,KEY,TECHNIQUE,normaliseAssessment,techniqueChoice,unstartedCycle,needsSuccessorReview,approvedTechnique,strengthDevelopment,assistancePerformance,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=root.SXAscensionCycleIntelligence;
 })(typeof window!=='undefined'?window:globalThis);

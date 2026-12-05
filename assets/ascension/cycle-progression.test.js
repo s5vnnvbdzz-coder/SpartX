@@ -38,6 +38,8 @@ missed.find(x=>x.lift==='Bench Press'&&x.week===2).setsComplete=false;
 result=api.review(cycle,missed,plan);
 assert.equal(result.lifts.find(x=>x.lift==='Bench Press').delta,0,
  'Missed bench session stops the increase');
+const duplicate=standard.concat([{lift:'Back Squat',cycleId:id,week:6,date:'2026-10-30T10:00:00Z',setsComplete:false}]);
+assert(api.review(cycle,duplicate,plan).ready,'An incomplete duplicate does not erase a previously verified deload');
 const unfinished=standard.filter(x=>!(x.lift==='Back Squat'&&x.week===6));
 assert.equal(api.review(cycle,unfinished,plan).ready,false,
  'No next-cycle approval until ALL selected lifts complete Week 6');

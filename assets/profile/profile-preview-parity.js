@@ -75,7 +75,7 @@ if(dashTitle&&!root.querySelector('.sx-profile-dashboard-kicker'))dashTitle.inse
 let history=$('sxProfileHistory');
 if(!history){
  history=document.createElement('section');history.id='sxProfileHistory';history.innerHTML='<div class="sx-profile-history-heading"><h2>Workout history</h2><span class="sx-profile-history-count" id="sxProfileHistoryCount"></span></div><div class="sx-profile-history-list" id="sxProfileHistoryList"></div>';
- const grid=root.querySelector('.sx-profile-dashboard-grid');grid.insertAdjacentElement('afterend',history);
+ const anchor=$('sxApexAchievements')||root.querySelector('.sx-profile-dashboard-grid');anchor.insertAdjacentElement('afterend',history);
  history.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
   const id=target.dataset.profileView;

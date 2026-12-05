@@ -1,4 +1,4 @@
-/* APEX home dashboard: read existing records and programme UI; no storage writes. */
+/* APEX Profile strength dashboard: read existing records; no storage writes. */
 (function(){
  'use strict';
  const kinds={squat:['back squat','barbell squat','barbell back squat','squat'],bench:['bench press','barbell bench press','bench'],deadlift:['deadlift','conventional deadlift','barbell deadlift']};

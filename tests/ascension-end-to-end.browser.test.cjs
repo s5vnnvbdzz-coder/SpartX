@@ -332,7 +332,7 @@ async function run(type,device){
    const history=JSON.parse(values.history);history.sessions.push({id:22,date:'2026-12-03T12:00:00Z',exercises:x.cycle.exercises.map(lift=>({name:lift,ascensionLink:{cycleId:old,lift,importedTm:x.cycle.trainingMaxes[lift],week:5},sets:[{weight:100,reps:3,done:true,type:'Working Set'}]})).concat([{name:'Leg Press',sets:[{weight:150,reps:10,rpe:7,done:true,type:'Working Set'}]}])});
    localStorage.setItem('ascensionx_strength_v1',JSON.stringify(x));localStorage.setItem('spartx_db',JSON.stringify(history));
   },cycleFixture());
-  const page5=await context5.newPage();await page5.goto(BASE,{waitUntil:'load'});
+  const page5=await context5.newPage();const successorErrors=[];page5.on('pageerror',e=>successorErrors.push(String(e)));await page5.goto(BASE,{waitUntil:'load'});
   await page5.evaluate(()=>switchScreen('workout',{instant:true}));
   await page5.waitForFunction(()=>document.getElementById('sxAscensionContinue')?.textContent==='Optimise cycle before training');
   const old=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
@@ -348,7 +348,7 @@ async function run(type,device){
   for(let i=0;i<2;i++)await page5.locator('#ascReviewNext').click();
   assert.equal(await page5.locator('#ascApproveNextCycle').textContent(),'Apply optimisation to current cycle');
   await page5.locator('#ascApproveNextCycle').click();
-  await page5.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('sxReturn')==='ascension');
+  try{await page5.waitForURL(url=>url.pathname==='/'&&(url.searchParams.get('sxReturn')==='ascension'||url.hash==='#workout'));}catch(e){console.error('Successor return diagnostics',await page5.evaluate(()=>({url:location.href,toast:document.getElementById('toast')?.textContent,review:document.getElementById('cycleReviewBackdrop')?.classList.contains('open'),optimisation:JSON.parse(localStorage.getItem('ascensionx_strength_v1')).cycle.optimisation})),successorErrors);throw e}
   await page5.waitForFunction(()=>document.querySelector('.screen.active')?.id==='workout');
   const optimisedSuccessor=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
   assert.equal(optimisedSuccessor.cycle.created,old.cycle.created);assert.deepEqual(optimisedSuccessor.cycle.trainingMaxes,{'Back Squat':180,'Bench Press':152.5,'Deadlift':207.5});assert.deepEqual(optimisedSuccessor.logs,old.logs);

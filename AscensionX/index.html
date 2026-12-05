@@ -2215,7 +2215,7 @@ function renderCycleLoads(){
  }
 }
 function renderProgress(){
- const sets=state.logs.flatMap(l=>l.sets),volume=sets.reduce((a,s)=>a+s.weight*s.reps,0),bestW=Math.max(0,...sets.map(s=>s.weight)),bestE=Math.max(0,...state.logs.map(l=>e1rm(l.topWeight,l.topReps)));
+ const sets=state.logs.flatMap(l=>Array.isArray(l.sets)?l.sets:[]).filter(s=>s&&Number.isFinite(Number(s.weight))&&Number.isFinite(Number(s.reps))),volume=sets.reduce((a,s)=>a+s.weight*s.reps,0),bestW=Math.max(0,...sets.map(s=>s.weight)),bestE=Math.max(0,...state.logs.map(l=>e1rm(l.topWeight,l.topReps)));
  $('totalVolume').textContent=Math.round(toDisplay(volume)).toLocaleString()+' '+unit();$('totalSets').textContent=sets.length;$('bestWeight').textContent=bestW?kg(bestW):'—';$('bestEstimate').textContent=bestE?kg(bestE):'—';
  const vals=state.logs.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
  const activeLifts=new Set(selectedLifts());
@@ -2226,7 +2226,7 @@ function renderProgress(){
   return `<div class="bar" style="height:${Math.max(5,estimate/trendMax*100)}%" title="${name}: ${kg(estimate)} estimated 1RM"><small>${name}</small></div>`;
  }).join('');
  $('trendCaption').textContent=trendLogs.length?'Recent top-set E1RM estimates for exercises in your active cycle. Compare like-for-like lifts and rep ranges.':vals.length?'No logged top sets for exercises in your current cycle yet.':'Log your first workout to build your trend.';
- $('historyList').innerHTML=vals.length?vals.slice().reverse().map(l=>`<div class="listitem"><div><strong>${l.lift} · Week ${l.week}</strong><div class="tiny">${new Date(l.date).toLocaleDateString()} · ${l.sets.length} sets · ${Math.round(toDisplay(l.volume)).toLocaleString()} ${unit()} volume</div></div><span class="pill ${l.success?'good':'warn'}">${l.success?'TARGET HIT':'REVIEW'}</span></div>`).join(''):'No sessions recorded yet.';
+ $('historyList').innerHTML=vals.length?vals.slice().reverse().map(l=>`<div class="listitem"><div><strong>${l.lift} · Week ${l.week}</strong><div class="tiny">${new Date(l.date).toLocaleDateString()} · ${Array.isArray(l.sets)?l.sets.length+' sets':'Set details unavailable'} · ${Number.isFinite(Number(l.volume))?Math.round(toDisplay(l.volume)).toLocaleString():'—'} ${unit()} volume</div></div><span class="pill ${l.success?'good':'warn'}">${l.success?'TARGET HIT':'REVIEW'}</span></div>`).join(''):'No sessions recorded yet.';
 
 }
 function cycleProgressionReview(){
@@ -2401,11 +2401,13 @@ function approveAscensionNextCycle(){
  }
   // Keep Adaptive Programming active across approved cycles without changing history.
  try{window.SXAscensionAdaptive?.save?.({enabled:true,focus:previousAdaptive?.focus||'strength',days:Math.max(review.lifts.length,previousAdaptive?.days||4)})}catch(_){toast('Cycle saved; adaptive settings could not be stored.')}
+ // The approved cycle is already persisted. Native navigation must not depend
+ // on rendering hidden standalone screens (legacy logs may lack set details).
+ if(returnFromWorkoutCycle(true))return;
  closeCycleReview(false);
  $('workWeek').value=1;
  renderAll();
  toast('Cycle approved · '+summary.join(' · '));
- if(returnFromWorkoutCycle(true))return;
  try{window.parent.postMessage({type:'spartx:ascensionCycleUpdated'},location.origin)}catch(_){}
 }
 function renderAll(){applyAscTheme();renderAscRank();renderDashboard();renderProfile();renderCycle();renderProgress();renderMetrics();renderWorkout()}

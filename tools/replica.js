@@ -114,6 +114,16 @@ shadow.appendChild(sxToolInfoStyles);
 /* APEX shared layout for the encapsulated Tools surface. */
 const apexStyle=document.createElement('style');
 apexStyle.textContent=`main{padding-inline:0!important}.card{border-radius:12px!important;padding:13px!important}.card h2{font-size:17px;letter-spacing:-.35px}.page-title-row h1{letter-spacing:-.8px}#ascensionXToolCard{background:linear-gradient(125deg,color-mix(in srgb,var(--lime) 12%,var(--panel)),var(--panel))!important;border-color:color-mix(in srgb,var(--lime) 28%,var(--line))!important}.ascension-launch{min-height:44px!important;border-radius:8px!important}`;
+apexStyle.textContent+=`
+main:not(.reorder-mode)>.sx-apex-utility-card{padding:0 11px!important;background:var(--panel)!important;border-color:var(--line)!important;box-shadow:none!important}
+.sx-apex-utility-card .sx-apex-tool-row{min-height:64px;margin:0!important;gap:11px;cursor:pointer;padding:10px 0}
+.sx-apex-utility-card .tool-icon{display:grid!important;place-items:center!important;width:34px!important;height:34px!important;flex:0 0 34px!important;border-radius:9px!important;background:color-mix(in srgb,var(--lime) 12%,var(--panel))!important;color:var(--lime)!important;font-size:19px}
+.sx-apex-tool-copy{flex:1;min-width:0}.sx-apex-tool-copy h2{font-size:13px!important;line-height:1.3;letter-spacing:0!important;margin:0!important}.sx-apex-tool-copy small{display:block;font-size:11px;color:var(--muted);margin-top:4px;font-weight:400;line-height:1.35}
+.sx-apex-utility-card .card-collapse{border:0!important;background:transparent!important;color:var(--lime)!important;box-shadow:none!important;width:44px!important;height:44px!important;flex-basis:44px!important}
+.sx-apex-utility-card:not(.is-collapsed) .card-content{border-top:1px solid var(--line);padding:12px 0}
+main:not(.reorder-mode)>.sx-apex-utility-card.is-collapsed:has(+.sx-apex-utility-card.is-collapsed:not([hidden])){border-bottom:0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;margin-bottom:0!important}
+main:not(.reorder-mode)>.sx-apex-utility-card.is-collapsed:not([hidden])+.sx-apex-utility-card.is-collapsed{border-top-left-radius:0!important;border-top-right-radius:0!important;margin-top:0!important}
+`;
 shadow.appendChild(apexStyle);
 
 
@@ -190,6 +200,19 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
   button.setAttribute('aria-label','Minimise '+(head.querySelector('h2')?.textContent||'tool'));
   button.title='Minimise card';
   button.textContent='−';
+  // Reuse existing controls and saved collapsed state.
+  const utility={ormTitle:['1RM estimates','↗'],'531Title':['Training max and working weights','◎'],plateTitle:['Barbell loading','▤'],cyclePlannerTitle:['Build and review cycles','▦']};
+  const spec=utility[card.getAttribute('aria-labelledby')];
+  if(spec){
+   card.classList.add('sx-apex-utility-card');
+   let icon=head.querySelector('.tool-icon');
+   if(!icon){icon=document.createElement('span');icon.className='tool-icon';head.prepend(icon)}
+   icon.textContent=spec[1];icon.setAttribute('aria-hidden','true');
+   const title=head.querySelector('h2'),copy=document.createElement('div');copy.className='sx-apex-tool-copy';title.replaceWith(copy);copy.append(title);
+   const detail=document.createElement('small');detail.textContent=spec[0];copy.append(detail);
+   head.classList.add('sx-apex-tool-row');
+   head.addEventListener('click',e=>{if(!e.target.closest('button,a,input,select,label'))button.click()});
+  }
   head.appendChild(button);
   const contentWrap=document.createElement('div');
   contentWrap.id=key+'-content';
@@ -198,7 +221,7 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
   card.appendChild(contentWrap);
   const setCollapsed=collapsed=>{
    card.classList.toggle('is-collapsed',collapsed);
-   button.textContent=collapsed?'+':'−';
+   button.textContent=card.classList.contains('sx-apex-utility-card')?(collapsed?'›':'⌄'):(collapsed?'+':'−');
    button.title=collapsed?'Expand card':'Minimise card';
    const name=head.querySelector('h2')?.textContent||'tool';
    button.setAttribute('aria-label',(collapsed?'Expand ':'Minimise ')+name);

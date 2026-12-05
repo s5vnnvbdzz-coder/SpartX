@@ -280,6 +280,8 @@ async function run(type,device){
   await page4.locator('#sxAscensionContinue').click();
   await page4.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
   assert.equal(await page4.locator('#ascApproveNextCycle').isVisible(),false);
+  assert.equal(await page4.locator('#cycleReviewBackdrop').evaluate(el=>getComputedStyle(el).position),'static');
+  assert.equal(await page4.locator('#ascNextTm0').inputValue(),'180');
    await page4.locator('#ascReviewNext').click();
    await page4.locator('[data-asc-weak-lift="Back Squat"][value="hips-first"]').check();
    await page4.locator('[data-asc-weak-lift="Bench Press"][value="off-chest"]').check();
@@ -298,7 +300,8 @@ async function run(type,device){
   // Approval is the only commit point. Verify the resulting real programme
   // and importer, not just the labels in the review.
   await page4.locator('#ascApproveNextCycle').click();
-  await page4.waitForFunction(oldId=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')).cycle.created!==oldId,before.cycle.created);
+  await page4.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('sxReturn')==='ascension');
+  await page4.waitForFunction(()=>window.SXAscensionCompanion&&document.querySelector('.screen.active')?.id==='workout');
   const renewed=await page4.evaluate(()=>{
    const saved=JSON.parse(localStorage.getItem('ascensionx_strength_v1'));
    const api=window.SXAscensionAdaptive,companion=window.SXAscensionCompanion;
@@ -324,8 +327,10 @@ async function run(type,device){
    if(localStorage.getItem('ascensionx_strength_v1'))return;
    const x=JSON.parse(values.cycle),old=x.cycle.created;
    x.cycle={...x.cycle,created:'2026-12-04T12:00:00Z',previousCycleId:old,currentWeek:1,weeks:Object.fromEntries(x.cycle.exercises.map(l=>[l,1]))};
-   x.logs=x.cycle.exercises.map(lift=>({cycleId:old,lift,week:6,setsComplete:true,date:'2026-12-03T12:00:00Z'}));
-   localStorage.setItem('ascensionx_strength_v1',JSON.stringify(x));localStorage.setItem('spartx_db',values.history);
+   x.logs=x.cycle.exercises.flatMap(lift=>Array.from({length:6},(_,i)=>({cycleId:old,lift,week:i+1,setsComplete:true,avgRpe:7,date:'2026-12-03T12:00:00Z'})));
+   x.cycle.optimisation={stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['none'],'Deadlift':['none']},recovery:'normal'};
+   const history=JSON.parse(values.history);history.sessions.push({id:22,date:'2026-12-03T12:00:00Z',exercises:x.cycle.exercises.map(lift=>({name:lift,ascensionLink:{cycleId:old,lift,importedTm:x.cycle.trainingMaxes[lift],week:5},sets:[{weight:100,reps:3,done:true,type:'Working Set'}]})).concat([{name:'Leg Press',sets:[{weight:150,reps:10,rpe:7,done:true,type:'Working Set'}]}])});
+   localStorage.setItem('ascensionx_strength_v1',JSON.stringify(x));localStorage.setItem('spartx_db',JSON.stringify(history));
   },cycleFixture());
   const page5=await context5.newPage();await page5.goto(BASE,{waitUntil:'load'});
   await page5.evaluate(()=>switchScreen('workout',{instant:true}));
@@ -333,15 +338,20 @@ async function run(type,device){
   const old=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
   await page5.locator('#sxAscensionContinue').click();
   await page5.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
+  assert.equal(await page5.locator('#ascNextTm0').inputValue(),'180');
   await page5.locator('#ascReviewNext').click();
   await page5.locator('[data-asc-weak-lift="Back Squat"][value="hips-first"]').check();
   await page5.locator('[data-asc-weak-lift="Bench Press"][value="none"]').check();
   await page5.locator('[data-asc-weak-lift="Deadlift"][value="none"]').check();
-  for(let i=0;i<3;i++)await page5.locator('#ascReviewNext').click();
+  await page5.locator('#ascReviewNext').click();
+  assert.match(await page5.locator('[data-asc-review-stage="2"]').innerText(),/Leg Press/);
+  for(let i=0;i<2;i++)await page5.locator('#ascReviewNext').click();
   assert.equal(await page5.locator('#ascApproveNextCycle').textContent(),'Apply optimisation to current cycle');
   await page5.locator('#ascApproveNextCycle').click();
+  await page5.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('sxReturn')==='ascension');
+  await page5.waitForFunction(()=>document.querySelector('.screen.active')?.id==='workout');
   const optimisedSuccessor=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
-  assert.equal(optimisedSuccessor.cycle.created,old.cycle.created);assert.deepEqual(optimisedSuccessor.cycle.trainingMaxes,old.cycle.trainingMaxes);assert.deepEqual(optimisedSuccessor.logs,old.logs);
+  assert.equal(optimisedSuccessor.cycle.created,old.cycle.created);assert.deepEqual(optimisedSuccessor.cycle.trainingMaxes,{'Back Squat':180,'Bench Press':152.5,'Deadlift':207.5});assert.deepEqual(optimisedSuccessor.logs,old.logs);
   assert.deepEqual(optimisedSuccessor.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
   await context5.close();
   console.log('PASS unassessed successor routes to optimisation and retains cycle identity, TMs and logs '+device);

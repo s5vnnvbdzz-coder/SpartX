@@ -673,6 +673,22 @@ html[data-sx-integrated-cycle-route="manage"] body > nav{display:none!important}
 </script>
 <link rel="stylesheet" href="../assets/ui/modal-viewport.css?v=413">
 <link rel="stylesheet" href="../assets/ui/compact-layout.css?v=441">
+<style id="sx-asc-review-page-style">
+body.sx-review-page-active{margin:0!important;padding:0!important;min-height:100dvh!important;height:auto!important;overflow:visible!important;background:var(--bg)!important}
+html:has(body.sx-review-page-active){overflow-y:auto!important;background:var(--bg)!important}
+body.sx-review-page-active > :is(header,main,nav){display:none!important}
+#cycleReviewBackdrop[hidden]{display:none!important}
+#cycleReviewBackdrop.open{display:block!important;position:static!important;width:100%!important;max-width:none!important;min-height:100dvh;inset:auto!important;background:var(--bg)!important;padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+#cycleReviewBackdrop .sx-cycle-review-content{width:min(100%,680px);margin:0 auto;padding:0;border:0;background:none;box-shadow:none;max-height:none;overflow:visible}
+#cycleReviewBackdrop .modal-head{position:static;margin:0 0 16px;padding:0;display:flex;align-items:center;gap:12px}
+#cycleReviewBackdrop .card{padding:14px;margin:0 0 12px}
+#cycleReviewBackdrop #cycleReview{font-size:13px;line-height:1.55}
+#cycleReviewBackdrop #cycleReview h3{font-size:18px;margin:14px 0 10px}
+#cycleReviewBackdrop #cycleReview .tiny{font-size:12px;line-height:1.45}
+#cycleReviewBackdrop #ascReviewNavigation{gap:12px}
+#cycleReviewBackdrop button{min-height:44px}
+#cycleReviewBackdrop [hidden]{display:none!important}
+</style>
 </head>
 <body>
 <header>
@@ -711,7 +727,7 @@ html[data-sx-integrated-cycle-route="manage"] body > nav{display:none!important}
   </section>
 </div>
 <div id="deleteCycleBackdrop" class="cycle-confirm-backdrop" role="presentation" aria-hidden="true"><section class="cycle-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteCycleTitle"><div class="eyebrow">ASCENSIONX · PROGRAMME MANAGEMENT</div><h2 id="deleteCycleTitle" style="margin:9px 0">Delete this programme?</h2><p class="tiny" style="line-height:1.6">Your active six-week programme, selected lifts, week progress and unfinished workout draft will be removed. <strong>Your completed workouts, training history, strength records and profile will be kept.</strong></p><div class="cycle-confirm-actions"><button type="button" class="secondary" onclick="closeDeleteCycle()">KEEP PROGRAMME</button><button type="button" class="danger" id="confirmDeleteCycleButton" onclick="confirmDeleteCycle()">DELETE PROGRAMME</button></div></section></div>
-<div id="cycleReviewBackdrop" class="settings-backdrop" onclick="if(event.target===this)closeCycleReview()"><section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="cycleReviewTitle"><div class="modal-head row between"><div><div class="eyebrow">SIX-WEEK PROGRAMME</div><h2 id="cycleReviewTitle" style="margin:4px 0 0">Cycle optimisation</h2></div><button class="iconbtn" onclick="closeCycleReview()" aria-label="Close review">×</button></div><div class="card"><div id="cycleReview" class="tiny"></div></div><div id="ascReviewNavigation" class="row between" style="margin:12px 0" hidden><button type="button" class="secondary" id="ascReviewBack" onclick="ascReviewStep(-1)">Back</button><span class="tiny" id="ascReviewStepLabel"></span><button type="button" id="ascReviewNext" onclick="ascReviewStep(1)">Next</button></div><button type="button" id="ascApproveNextCycle" class="full" onclick="approveAscensionNextCycle()" hidden>APPROVE &amp; START NEXT 6-WEEK CYCLE</button><button class="secondary full" onclick="closeCycleReview()">NOT NOW</button></section></div>
+<div id="cycleReviewBackdrop" class="sx-cycle-review-page" hidden><section class="sx-cycle-review-content" aria-labelledby="cycleReviewTitle"><div class="modal-head row between"><div><div class="eyebrow">SIX-WEEK PROGRAMME</div><h2 id="cycleReviewTitle" style="margin:4px 0 0">Cycle optimisation</h2></div><button class="iconbtn" onclick="closeCycleReview()" aria-label="Back to Workout">←</button></div><div class="card"><div id="cycleReview" class="tiny"></div></div><div id="ascReviewNavigation" class="row between" style="margin:12px 0" hidden><button type="button" class="secondary" id="ascReviewBack" onclick="ascReviewStep(-1)">Back</button><span class="tiny" id="ascReviewStepLabel"></span><button type="button" id="ascReviewNext" onclick="ascReviewStep(1)">Next</button></div><button type="button" id="ascApproveNextCycle" class="full" onclick="approveAscensionNextCycle()" hidden>APPROVE &amp; START NEXT 6-WEEK CYCLE</button><button class="secondary full" onclick="closeCycleReview()">Return without saving</button></section></div>
 <div id="settingsBackdrop" class="settings-backdrop" onclick="if(event.target===this)closeSettings()">
  <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-head row between"><div><div class="eyebrow">ASCENSIONX</div><h2 id="settingsTitle" style="margin:4px 0 0">Settings</h2></div><button class="iconbtn" onclick="closeSettings()" aria-label="Close settings">×</button></div>
@@ -872,7 +888,7 @@ html[data-sx-integrated-cycle-route="manage"] body > nav{display:none!important}
 <script src="../assets/ascension/load-guard.js?v=338"></script>
 <script src="../assets/ascension/workout-prescription.js?v=425"></script>
 <script src="../assets/ascension/cycle-progression.js?v=468"></script>
-<script src="../assets/ascension/cycle-intelligence.js?v=468"></script>
+<script src="../assets/ascension/cycle-intelligence.js?v=469"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='ascensionx_strength_v1';
@@ -1015,7 +1031,7 @@ window.renderSXCycleManageLiveSnapshot=sxRenderManageAdaptiveRoster;
 function workoutCycleReturnSource(){
  if(!window.__sxAscNative)return null;
  const q=new URLSearchParams(location.search);
- return ['view','manage','setup'].includes(q.get('mode'))&&
+ return ['view','manage','setup','review'].includes(q.get('mode'))&&
   ['workout','activeWorkout'].includes(q.get('from'))?q.get('from'):null;
 }
 function returnFromWorkoutCycle(forceReplace=false){
@@ -1182,8 +1198,8 @@ document.addEventListener('keydown',event=>{
  event.preventDefault();closeCycleEditor();
 });
 
-function openCycleReview(){syncCompletedLiftProgress();renderCycleReview();$('cycleReviewBackdrop').classList.add('open')}
-function closeCycleReview(){$('cycleReviewBackdrop').classList.remove('open')}
+function openCycleReview(){syncCompletedLiftProgress();renderCycleReview();closeSettings();document.body.classList.add('sx-review-page-active');$('cycleReviewBackdrop').hidden=false;$('cycleReviewBackdrop').classList.add('open');window.scrollTo(0,0)}
+function closeCycleReview(returnToWorkout=true){$('cycleReviewBackdrop').classList.remove('open');$('cycleReviewBackdrop').hidden=true;document.body.classList.remove('sx-review-page-active');if(returnToWorkout)returnFromWorkoutCycle(true)}
 function openSettings(){$('settingsBackdrop').classList.add('open');renderSettings()}
 function closeSettings(){$('settingsBackdrop').classList.remove('open')}
 function setUnit(u){if(!['kg','lbs'].includes(u))return;state.profile.unit=u;persist(false);renderSettings();renderAll()}
@@ -2216,29 +2232,36 @@ function renderProgress(){
 function cycleProgressionReview(){
  return window.SXAscensionProgression?.review?.(state.cycle,state.logs,PLAN)||{ready:false,lifts:[],finished:0,total:0};
 }
-function cycleIntelligenceReview(){
+function ascReviewSessions(){
  let sessions=[];
  try{
   const data=JSON.parse(localStorage.getItem('spartx_db')||'{}');
   if(Array.isArray(data?.sessions))sessions=data.sessions;
  }catch(_){}
- return window.SXAscensionCycleIntelligence?.evaluate?.(state.cycle,state.logs,sessions,PLAN)||null;
+ return sessions;
 }
-let ascReviewIndex=0,ascReviewMode='blocked';
+function cycleIntelligenceReview(){
+ const I=window.SXAscensionCycleIntelligence,prior=ascReviewMode==='current'?I?.predecessor(state):null;
+ return I?.evaluate?.(prior?.cycle||state.cycle,prior?.logs||state.logs,ascReviewSessions(),PLAN)||null;
+}
+let ascReviewIndex=0,ascReviewMode='blocked',ascReviewTmChoices={};
 function renderCycleReview(){
  const review=cycleProgressionReview(),api=window.SXAscensionProgression;
  const ready=review.ready,I=window.SXAscensionCycleIntelligence;
  const unstarted=!ready&&I?.unstartedCycle?.(state,localStorage)===true;
  const available=ready||unstarted;
  ascReviewMode=ready?'next':unstarted?'current':'blocked';
+ const prior=unstarted?I?.predecessor(state):null;
+ const evidenceReview=prior?api.review(prior.cycle,prior.logs,PLAN):review;
  const analysis=cycleIntelligenceReview();
+ ascReviewTmChoices={};
  $('ascApproveNextCycle').hidden=true;
  $('ascApproveNextCycle').textContent=unstarted?'Apply optimisation to current cycle':'Approve & start next 6-week cycle';
  $('ascReviewNavigation').hidden=!available;
  ascReviewIndex=0;
  const safe=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[ch]));
  const headline=ready?'Week 6 complete. Review your performance and optimise your next cycle.':unstarted?
-  'Your current cycle has not started. Configure its assistance without changing its training maxes or creating another cycle.':
+  (prior?'Reviewing your previous cycle. Approve the proposed training maxes and assistance for the current unstarted cycle.':'No verified previous-cycle link. Review the current training maxes and configure assistance without creating another cycle.'):
   'Next-cycle renewal unlocks after every selected lift completes Week 6 ('+review.finished+'/'+review.total+'). '+(state.cycle.created?'Current training and drafts are preserved.':'Set up a cycle first.');
  const weekly=analysis?.weekly;
  const weekRows=weekly?.weeks.map(w=>
@@ -2250,28 +2273,29 @@ function renderCycleReview(){
   '<div style="margin-top:9px">'+weekRows+'</div>'+
   '<p class="tiny" style="margin:8px 0 0">High RPE flags call for review, not automatic programme changes.</p></details>':'';
  const cards=review.lifts.map((item,index)=>{
-  const current=tm(item.lift),options=api.choices(item.lift,current,state.profile.rounding);
-  const chosen=unstarted?0:item.delta===null?(options.find(o=>o.delta<0)?.delta??0):item.delta;
-  const optionHtml=options.map(x=>'<option value="'+x.delta+'"'+(x.delta===chosen?' selected':'')+'>'+
-   safe(x.label)+' · '+kg(roundTo(current+x.delta))+'</option>').join('');
+  const current=tm(item.lift),evidence=evidenceReview.lifts.find(x=>x.lift===item.lift)||item;
+  const baseline=ready?current:I?.previousTrainingMax(state,prior,item.lift,ascReviewSessions())??null;
+  const decision=I.tmDecision({current,baseline,item:evidence,choices:api.choices(item.lift,baseline??current,state.profile.rounding),step:Number(state.profile.rounding)||2.5,previousApproval:unstarted&&state.cycle.optimisation?.reviewVersion===2?state.cycle.optimisation?.approvedTrainingMaxes?.[item.lift]:null});
+  ascReviewTmChoices[item.lift]=decision;
+  const optionHtml=decision.options.map(x=>'<option value="'+x.value+'"'+(x.value===decision.selected?' selected':'')+'>'+
+   safe(x.label)+' · '+kg(x.value)+'</option>').join('');
   return '<section class="listitem" style="display:block;margin:10px 0;padding:13px">'+
    '<div class="row between" style="align-items:center"><strong>'+safe(item.lift)+'</strong><span class="pill '+(item.done6?'good':'warn')+'">'+
-   (unstarted?'NOT STARTED':item.done6?'W6 DONE':'W6 PENDING')+'</span></div>'+
-   '<div class="tiny" style="margin:7px 0">TM '+kg(current)+
-   ' · Loading weeks '+item.completed+'/5 · RPE logs '+item.knownRpe+'/5</div>'+
-   '<p class="tiny" style="margin:5px 0 9px">'+safe(unstarted?'Existing training max retained.':item.reason)+'</p>'+
-   '<label class="tiny" for="ascNextTm'+index+'">'+(unstarted?'CURRENT TRAINING MAX':'NEXT TRAINING MAX')+'</label>'+
-   '<select id="ascNextTm'+index+'" data-asc-next-tm="'+safe(item.lift)+'"'+(ready?'':' disabled')+'>'+optionHtml+'</select>'+
+   (evidence.done6?'W6 DONE':unstarted?'NOT STARTED':'W6 PENDING')+'</span></div>'+
+   '<div class="tiny" style="margin:7px 0">Previous TM '+(baseline===null?'not verified':kg(baseline))+' · Current TM '+kg(current)+' · Loading weeks '+evidence.completed+'/5 · RPE logs '+evidence.knownRpe+'/5</div>'+
+   '<p class="tiny" style="margin:5px 0 9px">'+safe(evidence.reason)+(baseline===null?' Previous TM not verified: current value retained by default; choose any adjustment explicitly to avoid double progression.': ' Recommended TM '+kg(decision.recommended)+'.')+'</p>'+
+   '<label class="tiny" for="ascNextTm'+index+'">'+'PROPOSED TRAINING MAX'+'</label>'+
+   '<select id="ascNextTm'+index+'" data-asc-next-tm="'+safe(item.lift)+'"'+(available?'':' disabled')+'>'+optionHtml+'</select>'+
    '</section>';
  }).join('');
  let assistance='';
  if(available&&analysis){
-  const proposals=ready?(analysis.suggestions||[]):[];
+  const proposals=(ready||prior)?(analysis.suggestions||[]):[];
   const observed=analysis.assistance||[];
-  assistance='<h3 style="margin:16px 0 8px">Assistance performance</h3>'+ (observed.length?observed.map(x=>'<div class="listitem" style="margin:6px 0"><strong>'+safe(x.name)+'</strong><span class="tiny">'+x.sessions+' sessions · '+x.sets+' sets · '+(x.avgRpe===null?'RPE not recorded':'Mean RPE '+x.avgRpe.toFixed(1))+'</span></div>').join(''):'<p class="tiny">No linked assistance logs available for this cycle.</p>')+'<h3>Next-cycle assistance</h3>';
+  assistance='<h3 style="margin:16px 0 8px">Assistance performance</h3>'+ (observed.length?observed.map(x=>'<div class="listitem" style="margin:6px 0"><strong>'+safe(x.name)+'</strong><span class="tiny">'+x.sessions+' sessions · '+x.sets+' sets · '+(x.avgRpe===null?'RPE not recorded':'Mean RPE '+x.avgRpe.toFixed(1))+'</span><p class="tiny">'+kg(x.first.weight)+' × '+x.first.bestReps+' → '+kg(x.last.weight)+' × '+x.last.bestReps+' · '+(x.first.avgRpe===null||x.last.avgRpe===null?'RPE trend unavailable':'RPE '+x.first.avgRpe.toFixed(1)+' → '+x.last.avgRpe.toFixed(1))+(x.contextual?' · includes same-session untagged assistance':'')+'</p></div>').join(''):'<p class="tiny">No qualifying assistance records for the reviewed cycle. Unrelated sessions are excluded.</p>')+'<h3>Next-cycle assistance</h3>';
   assistance+=proposals.length?proposals.map((p,i)=>
     '<label style="display:flex;align-items:flex-start;gap:10px;margin:8px 0;padding:10px;border:1px solid #30343e;border-radius:10px">'+
-    '<input type="checkbox" data-sx-cycle-adjust="'+i+'" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">'+
+    '<input type="checkbox" data-sx-cycle-adjust="'+i+'"'+(unstarted&&I.adjustment(state.cycle.created,p.name,localStorage)===p.delta?' checked':'')+' style="width:18px;height:18px;margin-top:2px;flex-shrink:0">'+
     '<span><strong>'+safe(p.name)+' · -1 set</strong><span style="display:block;font-size:12px;color:var(--muted);margin-top:3px">'+
     safe(p.reason)+'</span></span></label>').join(''):
     '<p class="tiny">No accessory set changes recommended from the available logs.</p>';
@@ -2287,7 +2311,7 @@ function renderCycleReview(){
  }).join('');
  const recovery='<p class="tiny">'+safe(analysis?.summary||'No loading-week data available')+'</p><p class="tiny">'+safe(analysis?.note||'')+'</p>'+weeklyPanel+'<label for="ascReviewRecovery">How is your recovery?</label><select id="ascReviewRecovery"><option value="normal">Normal</option><option value="good">Good</option><option value="limited">Limited — keep technique work in deload only</option></select>';
  $('cycleReview').innerHTML='<strong>'+headline+'</strong>'+
-  stage(0,unstarted?'01 · Current cycle':'01 · Cycle performance',strength+cards)+
+  stage(0,'01 · Cycle performance',strength+cards)+
   stage(1,'02 · Sticking points','<p class="tiny">Select up to three observations per lift, or choose no sticking point / not sure. The first applicable technique priority in the list is used for a single replacement.</p>'+sticking)+
   stage(2,'03 · Assistance evaluation',assistance)+
   stage(3,'04 · Fatigue & recovery',recovery)+
@@ -2298,6 +2322,7 @@ function renderCycleReview(){
   if(['none','unsure'].includes(input.value))siblings.forEach(x=>{if(x!==input)x.checked=false});
   else{siblings.filter(x=>['none','unsure'].includes(x.value)).forEach(x=>x.checked=false);if(siblings.filter(x=>x.checked).length>3){input.checked=false;toast('Choose up to three observations per lift')}}
  }));
+ $('ascReviewRecovery').value=state.cycle.optimisation?.recovery||'normal';
  ascReviewShow(0);
 }
 function ascReviewAssessment(){
@@ -2318,7 +2343,7 @@ function ascReviewShow(index){
   const add=(text,tag='p')=>{const n=document.createElement(tag);n.textContent=text;n.className='tiny';host.append(n)};
   for(const item of cycleProgressionReview().lifts){
    const picker=[...document.querySelectorAll('[data-asc-next-tm]')].find(x=>x.dataset.ascNextTm===item.lift);
-   add(item.lift+(ascReviewMode==='current'?' · Current TM ':' · Next TM ')+kg(roundTo(tm(item.lift)+Number(picker?.value||0))),'h4');
+   add(item.lift+' · '+kg(tm(item.lift))+' → '+kg(Number(picker?.value||tm(item.lift))),'h4');
    const p=I.techniqueChoice(item.lift,assessment,recovery);
    if(!p){add('Balanced assistance · no technique replacement selected.');continue}
    add(p.labels.join(' · ')+'. '+p.cue);
@@ -2333,7 +2358,7 @@ function ascReviewShow(index){
 function ascReviewStep(delta){
  if(delta>0&&ascReviewIndex===1&&Object.values(ascReviewAssessment()).some(x=>!x.length)){toast('Select an observation, no sticking point or not sure for every lift');return}
  ascReviewShow(Math.max(0,Math.min(4,ascReviewIndex+delta)));
- const panel=$('cycleReviewBackdrop').querySelector('.settings-modal');if(panel)panel.scrollTop=0;
+ window.scrollTo(0,0);
 
 }
 function approveAscensionNextCycle(){
@@ -2349,47 +2374,38 @@ function approveAscensionNextCycle(){
   document.querySelector('[data-sx-cycle-adjust="'+i+'"]')?.checked===true);
   const oldCycle=state.cycle,oldDraft=state.draft,oldId=oldCycle.created;
  const previousAdaptive=window.SXAscensionAdaptive?.read?.(oldId);
- if(inPlace){
-  state.cycle={...oldCycle,optimisation:{stickingPoints,recovery,previousCycleId:oldCycle.previousCycleId||null}};
-  if(!persist(false)){state.cycle=oldCycle;return}
-  try{window.SXAscensionAdaptive?.save?.({enabled:true,focus:previousAdaptive?.focus||'strength',days:Math.max(review.lifts.length,previousAdaptive?.days||4)})}catch(_){toast('Assessment saved; adaptive settings could not be stored.')}
-  closeCycleReview();renderAll();toast('Current cycle optimised · training maxes and history unchanged');
-  try{window.parent.postMessage({type:'spartx:ascensionCycleUpdated'},location.origin)}catch(_){}
-  return;
- }
- const nextTms={},summary=[];
+ const prior=inPlace?window.SXAscensionCycleIntelligence.predecessor(state):null;
+ const nextTms={},baselineTrainingMaxes={},summary=[];
  for(const item of review.lifts){
-  const picker=[...document.querySelectorAll('[data-asc-next-tm]')].find(x=>x.dataset.ascNextTm===item.lift);
-  const delta=Number(picker?.value),current=tm(item.lift);
-  if(!picker||!api.choices(item.lift,current,state.profile.rounding).some(x=>x.delta===delta)){
-   toast('Check your proposed training max changes');return
-  }
-  const next=roundTo(current+delta);
-  if(!(next>0)){toast('Invalid next-cycle training max');return}
+  const picker=[...document.querySelectorAll('[data-asc-next-tm]')].find(x=>x.dataset.ascNextTm===item.lift),decision=ascReviewTmChoices[item.lift];
+  const next=Number(picker?.value);
+  if(!decision||!decision.options.some(x=>x.value===next)||!(next>0)){toast('Check your proposed training max changes');return}
   nextTms[item.lift]=next;
-  summary.push(item.lift+' '+(delta>=0?'+':'')+delta+' kg');
+  if(decision.baseline!==null)baselineTrainingMaxes[item.lift]=decision.baseline;
+  summary.push(item.lift+' '+kg(next));
  }
- const newId=new Date(Math.max(Date.now(),(Date.parse(oldId)||0)+1)).toISOString();
- state.cycle={...oldCycle,created:newId,currentWeek:1,
+ const newId=inPlace?oldId:new Date(Math.max(Date.now(),(Date.parse(oldId)||0)+1)).toISOString();
+ const previousId=inPlace?(prior?.cycle.created||oldCycle.previousCycleId||null):oldId;
+ const optimisation={stickingPoints,recovery,previousCycleId:previousId,reviewVersion:2,baselineTrainingMaxes,approvedTrainingMaxes:nextTms};
+ state.cycle=inPlace?{...oldCycle,trainingMaxes:nextTms,optimisation}:{...oldCycle,created:newId,currentWeek:1,
   cycleNumber:Math.max(1,Number(oldCycle.cycleNumber)||1)+1,
-  previousCycleId:oldId,
-  exercises:review.lifts.map(x=>x.lift),
-  weeks:Object.fromEntries(review.lifts.map(x=>[x.lift,1])),
-  trainingMaxes:nextTms,optimisation:{stickingPoints,recovery,previousCycleId:oldId}};
+  previousCycleId:oldId,exercises:review.lifts.map(x=>x.lift),
+  weeks:Object.fromEntries(review.lifts.map(x=>[x.lift,1])),trainingMaxes:nextTms,optimisation};
  state.draft=null;
  if(!persist(false)){state.cycle=oldCycle;state.draft=oldDraft;return}
  // Save approved accessory dose changes against the NEW cycle ID only.
  // A storage failure never rewrites the previous programme or logged work.
- if(approvedAssistance.length&&!window.SXAscensionCycleIntelligence?.saveApproved?.(
-   newId,oldId,approvedAssistance,localStorage)){
+ if(previousId&&!window.SXAscensionCycleIntelligence?.saveApproved?.(
+   newId,previousId,approvedAssistance,localStorage)){
   toast('Cycle started; accessory changes could not be stored.');
  }
   // Keep Adaptive Programming active across approved cycles without changing history.
  try{window.SXAscensionAdaptive?.save?.({enabled:true,focus:previousAdaptive?.focus||'strength',days:Math.max(review.lifts.length,previousAdaptive?.days||4)})}catch(_){toast('Cycle saved; adaptive settings could not be stored.')}
- closeCycleReview();
+ closeCycleReview(false);
  $('workWeek').value=1;
  renderAll();
- toast('New cycle approved · '+summary.join(' · '));
+ toast('Cycle approved · '+summary.join(' · '));
+ if(returnFromWorkoutCycle(true))return;
  try{window.parent.postMessage({type:'spartx:ascensionCycleUpdated'},location.origin)}catch(_){}
 }
 function renderAll(){applyAscTheme();renderAscRank();renderDashboard();renderProfile();renderCycle();renderProgress();renderMetrics();renderWorkout()}
@@ -2433,7 +2449,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=152').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=153').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.

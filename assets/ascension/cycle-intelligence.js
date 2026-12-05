@@ -140,7 +140,7 @@
    replacement:lift==='Back Squat'?'Leg Extension or Bulgarian Split Squat':lift==='Bench Press'?'Chest press assistance':lift==='Deadlift'?'Seated Leg Curl':'Lateral Raise'};
  }
  function approvedTechnique(cycleId,lift,storage=root.localStorage){
-  const data=parseJSON(storage,'ascensionx_strength_v1',{}),cycle=data?.cycle;
+  let cycle;try{cycle=JSON.parse(storage.getItem('ascensionx_strength_v1')||'null')?.cycle}catch(_){return null}
   if(cycle?.created!==cycleId||!cycle.optimisation)return null;
   return techniqueChoice(lift,cycle.optimisation.stickingPoints,cycle.optimisation.recovery);
  }

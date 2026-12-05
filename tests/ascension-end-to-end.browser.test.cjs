@@ -295,8 +295,30 @@ async function run(type,device){
   const after=await page4.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
   assert.equal(after.cycle.created,before.cycle.created);
   assert.deepEqual(after.logs,before.logs);
+  // Approval is the only commit point. Verify the resulting real programme
+  // and importer, not just the labels in the review.
+  await page4.locator('#ascApproveNextCycle').click();
+  await page4.waitForFunction(oldId=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')).cycle.created!==oldId,before.cycle.created);
+  const renewed=await page4.evaluate(()=>{
+   const saved=JSON.parse(localStorage.getItem('ascensionx_strength_v1'));
+   const api=window.SXAscensionAdaptive,companion=window.SXAscensionCompanion;
+   const squat=api.plan('Back Squat',1),bench=api.plan('Bench Press',1),deadlift=api.plan('Deadlift',1);
+   const imported=companion.forImport({source:'AscensionX',cycleId:saved.cycle.created,exercise:'Back Squat',week:1,tm:saved.cycle.trainingMaxes['Back Squat']});
+   return {saved,squat,bench,deadlift,imported};
+  });
+  assert.equal(renewed.saved.cycle.previousCycleId,before.cycle.created);
+  assert.equal(renewed.saved.cycle.currentWeek,1);
+  assert.deepEqual(renewed.saved.logs,before.logs);
+  assert.deepEqual(renewed.saved.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
+  assert(renewed.squat.some(e=>e.name==='Tempo Squat'&&e.weakPointTechnique));
+  assert(renewed.bench.some(e=>e.name==='Paused Bench Press'&&e.weakPointTechnique));
+  assert(!renewed.deadlift.some(e=>e.weakPointTechnique),'No sticking point retains baseline');
+  const technique=renewed.imported.find(e=>e.name==='Tempo Squat');
+  assert(technique&&technique.sxStrengthSizeCompanion.weakPointTechnique);
+  assert.equal(technique.sets.length,2);
+  assert(technique.sets.every(s=>Number(s.weight)===Math.round(renewed.saved.cycle.trainingMaxes['Back Squat']*.5/2.5)*2.5&&s.reps==='3'&&s.rpe===''&&s.done===false));
   await context4.close();
-  console.log('PASS completed cycle remains visible and opens review without changing logged history '+device);
+  console.log('PASS completed-cycle review and approved optimised programme preserve history and import technique prescriptions '+device);
  }finally{await browser.close();}
 }
 (async()=>{await run(chromium,'Pixel 7');await run(webkit,'iPhone 13');console.log('PASS AscensionX end-to-end mobile browser audit');})()

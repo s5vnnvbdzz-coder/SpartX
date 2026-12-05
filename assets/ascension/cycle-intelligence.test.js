@@ -142,5 +142,12 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['none']},'normal'),null);
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['off-floor']},'limited').working,false);
  assert.equal(I.approvedTechnique(id,'Deadlift',storage),null);
+ const companionSource=fs.readFileSync(path.join(__dirname,'../bodybuilding/ascension-companion.js'),'utf8');
+ vm.runInContext(companionSource,ctx,{filename:'ascension-companion.js'});
+ const imported=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId:next,exercise:'Back Squat',week:1,tm:180},[],storage);
+ const tech=imported.find(e=>e.name==='Tempo Squat');
+ assert(tech&&tech.sxStrengthSizeCompanion.weakPointTechnique);
+ assert.equal(tech.sets.length,2);
+ assert(tech.sets.every(s=>s.weight==='90'&&s.reps==='3'&&s.rpe===''&&s.done===false));
 });
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

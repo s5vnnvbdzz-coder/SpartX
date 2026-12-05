@@ -93,11 +93,80 @@
   }
   return proposals.slice(0,6);
  }
+ // Athlete-reported limitations are observations, not inferred diagnoses.
+ // One conservative technique replacement per lift; no extra working sets.
+ const TECHNIQUE={
+  'Back Squat':[
+   ['out-of-hole','Out of the hole','Pause Squat','Pause at consistent depth; drive hips and chest together.'],
+   ['hips-first','Hips rise before chest','Tempo Squat','Controlled descent and coordinated ascent; maintain quad tension.'],
+   ['midrange','Stalls above parallel','Pause Squat','Maintain position through the ascent.'],
+   ['bracing','Bracing or torso position','Tempo Squat','Reset brace before each rep.'],
+   ['depth','Inconsistent depth or knee tracking','Pause Squat','Use consistent depth and controlled knee tracking.']],
+  'Bench Press':[
+   ['off-chest','Off the chest','Paused Bench Press','Maintain tension through a controlled pause.'],
+   ['midrange','Mid-range stall','Paused Bench Press','Practise a consistent touch point and press path.'],
+   ['lockout','Lockout','Close-Grip Bench Press','Use a comfortable narrower grip and controlled elbow extension.'],
+   ['bar-path','Bar path or touch point','Paused Bench Press','Practise a repeatable touch point.'],
+   ['stability','Upper-back tightness or leg drive','Paused Bench Press','Maintain a stable setup and continuous leg drive.']],
+  'Deadlift':[
+   ['off-floor','Breaking from the floor','Paused Deadlift','Pause just off the floor while maintaining tension.'],
+   ['below-knee','Below the knee','Paused Deadlift','Pause below the knee with the bar close.'],
+   ['above-knee','Above the knee or lockout','Tempo Deadlift','Maintain position and finish with controlled hip extension.'],
+   ['grip','Grip gives way',null,'Practise secure grip on existing sets; no extra pulling volume.'],
+   ['position','Bracing, hips rising or bar drift','Paused Deadlift','Take slack out and maintain the brace and bar position.']],
+  'Overhead Press':[
+   ['start','Breaking from shoulders','Paused Overhead Press','Pause at the start and press without leg drive.'],
+   ['midrange','Mid-range or bar path','Paused Overhead Press','Keep a consistent press path and brace.'],
+   ['lockout','Lockout or stability','Paused Overhead Press','Finish under control without leaning back.']]
+ };
+ function normaliseAssessment(raw,lifts){
+  const out={};
+  for(const lift of lifts||[]){
+   if(!TECHNIQUE[lift])continue;
+   const selected=Array.isArray(raw?.[lift])?raw[lift]:[];
+   const ids=[...new Set(selected.filter(id=>id==='none'||id==='unsure'||TECHNIQUE[lift].some(x=>x[0]===id)))];
+   out[lift]=ids.includes('none')?['none']:ids.includes('unsure')?['unsure']:ids.slice(0,3);
+  }
+  return out;
+ }
+ function techniqueChoice(lift,assessment,recovery='normal'){
+  const ids=normaliseAssessment(assessment,[lift])[lift]||[];
+  const matches=TECHNIQUE[lift]?.filter(x=>ids.includes(x[0]))||[];
+  if(!matches.length)return null;
+  const choice=matches.find(x=>x[2])||matches[0];
+  const name=choice[2],working=!!name&&recovery!=='limited';
+  return {name,labels:matches.map(x=>x[1]),cue:choice[3],working,
+   sets:2,reps:3,tmPercent:lift==='Deadlift'?40:50,targetRpe:6,
+   replacement:lift==='Back Squat'?'Leg Extension or Bulgarian Split Squat':lift==='Bench Press'?'Chest press assistance':lift==='Deadlift'?'Seated Leg Curl':'Lateral Raise'};
+ }
+ function approvedTechnique(cycleId,lift,storage=root.localStorage){
+  let cycle;try{cycle=JSON.parse(storage.getItem('ascensionx_strength_v1')||'null')?.cycle}catch(_){return null}
+  if(cycle?.created!==cycleId||!cycle.optimisation)return null;
+  return techniqueChoice(lift,cycle.optimisation.stickingPoints,cycle.optimisation.recovery);
+ }
+ function strengthDevelopment(cycle,logs){
+  const matched=cycleLogs(cycle,logs);
+  return (cycle?.exercises||[]).map(lift=>{
+   const rows=Array.from({length:5},(_,i)=>{
+    const log=latest(matched,lift,i+1),w=Number(log?.topWeight),r=Number(log?.topReps);
+    return log?.setsComplete===true&&w>0&&Number.isFinite(w)&&Number.isInteger(r)&&r>=1&&r<=10?
+     {week:i+1,weight:w,reps:r,estimate:w*(r===1?1:1+r/30)}:null;
+   }).filter(Boolean);
+   return {lift,first:rows[0]||null,last:rows.at(-1)||null,observations:rows.length};
+  });
+ }
+ function assistancePerformance(cycleId,sessions){
+  return [...accessoryLogs(cycleId,sessions).values()].map(x=>{
+   const rows=[...new Map(x.records.map(r=>[r.id,r])).values()].sort((a,b)=>a.date.localeCompare(b.date));
+   const known=rows.filter(r=>r.avgRpe!==null);
+   return {name:x.name,sessions:rows.length,sets:rows.reduce((n,r)=>n+r.sets,0),avgRpe:known.length?known.reduce((n,r)=>n+r.avgRpe,0)/known.length:null};
+  });
+ }
  function evaluate(cycle,logs,spartanSessions,plan){
   const weekly=mainWeeks(cycle,logs,plan);
   const suggestions=accessorySuggestions(cycle?.created,spartanSessions);
   return {version:VERSION,cycleId:cycle?.created||null,readOnly:true,
-   weekly,suggestions,
+   weekly,suggestions,strength:strengthDevelopment(cycle,logs),assistance:assistancePerformance(cycle?.created,spartanSessions),
    summary:weekly.possible?
     weekly.completed+'/'+weekly.possible+' loading sessions complete · '+
     weekly.highEffort+' high-effort flags':'No active main-lift sessions',
@@ -131,7 +200,7 @@
   try{storage.setItem(KEY,JSON.stringify(state));return true}catch(_){return false}
  }
  root.SXAscensionCycleIntelligence=Object.freeze({
-  VERSION,KEY,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
+  VERSION,KEY,TECHNIQUE,normaliseAssessment,techniqueChoice,approvedTechnique,strengthDevelopment,assistancePerformance,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=root.SXAscensionCycleIntelligence;
 })(typeof window!=='undefined'?window:globalThis);

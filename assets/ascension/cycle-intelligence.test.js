@@ -126,4 +126,28 @@ check('existing review UI uses the same workflow with opt-in controls',()=>{
  assert(scripts.length>=1);
  scripts.forEach(match=>new vm.Script(match[1],{filename:'AscensionX inline JS'}));
 });
+check('approved sticking points replace assistance only, not fixed RDL or deload limits',()=>{
+ const fresh=JSON.stringify({cycle:{created:next,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1])),optimisation:{stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['lockout'],'Deadlift':['off-floor']},recovery:'normal'}},logs:fixture});
+ const {I,storage,window,ctx}=boot({'ascensionx_strength_v1':fresh});
+ vm.runInContext(adaptiveSource,ctx,{filename:'adaptive-programming.js'});
+ const A=window.SXAscensionAdaptive;A.save({enabled:true,focus:'strength',days:4},storage);
+ for(const [lift,name] of [['Back Squat','Tempo Squat'],['Bench Press','Close-Grip Bench Press'],['Deadlift','Paused Deadlift']]){
+  const ex=A.plan(lift,1,{},storage).find(e=>e.name===name);
+  assert(ex&&ex.weakPointTechnique&&ex.sets<=2&&ex.targetRpe===6);
+  assert(!A.plan(lift,4,{},storage).some(e=>e.weakPointTechnique));
+  assert(A.plan(lift,6,{},storage).every(e=>e.deloadSupport&&e.sets<=2&&e.targetRpe===6));
+ }
+ const dl=A.plan('Deadlift',1,{},storage);assert.equal(dl[0].name,'Romanian Deadlift');assert.equal(dl[0].sets,3);assert.equal(dl[0].tmPercent,45);assert.equal(dl.length,3);
+ assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
+ assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['none']},'normal'),null);
+ assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['off-floor']},'limited').working,false);
+ assert.equal(I.approvedTechnique(id,'Deadlift',storage),null);
+ const companionSource=fs.readFileSync(path.join(__dirname,'../bodybuilding/ascension-companion.js'),'utf8');
+ vm.runInContext(companionSource,ctx,{filename:'ascension-companion.js'});
+ const imported=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId:next,exercise:'Back Squat',week:1,tm:180},[],storage);
+ const tech=imported.find(e=>e.name==='Tempo Squat');
+ assert(tech&&tech.sxStrengthSizeCompanion.weakPointTechnique);
+ assert.equal(tech.sets.length,2);
+ assert(tech.sets.every(s=>s.weight==='90'&&s.reps==='3'&&s.rpe===''&&s.done===false));
+});
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

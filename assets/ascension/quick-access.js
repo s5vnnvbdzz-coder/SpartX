@@ -254,7 +254,7 @@ function refresh(){
  byId('sxAscensionProgressFill').style.width=percent+'%';
  byId('sxAscensionProgress').setAttribute('aria-valuenow',String(percent));
  byId('sxAscensionContinue').dataset.lift=complete?'':upNext.lift;
- byId('sxAscensionContinue').textContent=complete?'Review completed cycle':'Continue training';
+ byId('sxAscensionContinue').textContent=complete?'Review & optimise next cycle':'Continue training';
  byId('sxAscensionManage').hidden=complete;
  byId('sxAscensionManage').style.display=complete?'none':'';
 }

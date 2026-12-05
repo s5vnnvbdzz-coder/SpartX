@@ -54,9 +54,13 @@
    const timestamp=Date.parse(session?.date||session?.savedAt||'');
    const date=Number.isFinite(timestamp)?new Date(timestamp).toISOString().slice(0,10):null;
    if(!date)continue;
-   for(const ex of (Array.isArray(session?.exercises)?session.exercises:[])){
+   const exercises=Array.isArray(session?.exercises)?session.exercises:[];
+   const linkedSession=exercises.some(e=>e.ascensionLink?.cycleId===cycleId);
+   for(const ex of exercises){
     const link=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport;
-    if(link?.cycleId!==cycleId||!ex?.name)continue;
+    const direct=link?.cycleId===cycleId;
+    const contextual=!link&&!ex.ascensionLink&&linkedSession&&!['Back Squat','Bench Press','Deadlift','Overhead Press'].includes(ex.name);
+    if((!direct&&!contextual)||!ex?.name)continue;
     const sets=(Array.isArray(ex.sets)?ex.sets:[]).filter(s=>
      s?.done===true&&!/^(w|warm.?up|cardio)$/i.test(String(s.type||''))&&
      Number(s.reps)>0&&Number.isFinite(Number(s.weight))&&Number(s.weight)>=0);
@@ -68,7 +72,8 @@
     if(!key)continue;
     const prior=grouped.get(key)||{name:shortName(ex.name),records:[]};
     const id=String(session?.id??date)+'|'+date;
-    prior.records.push({id,date,sets:sets.length,avgRpe:avg,
+    const best=sets.reduce((a,b)=>!a||Number(b.weight)>Number(a.weight)||(Number(b.weight)===Number(a.weight)&&Number(b.reps)>Number(a.reps))?b:a,null);
+    prior.records.push({id,date,sets:sets.length,avgRpe:avg,contextual,weight:Number(best.weight),bestReps:Number(best.reps),
      reps:sets.reduce((a,x)=>a+Number(x.reps),0)/sets.length});
     grouped.set(key,prior);
    }
@@ -80,7 +85,7 @@
   for(const [key,data] of grouped){
    const unique=[...new Map(data.records.map(x=>[x.id,x])).values()]
     .sort((a,b)=>a.date.localeCompare(b.date)).slice(-5);
-   const valid=unique.filter(x=>x.avgRpe!==null);
+   const valid=unique.filter(x=>x.avgRpe!==null&&!x.contextual);
    if(valid.length<3)continue;
    const last=valid.slice(-3);
    // Only consistent, comparable signals trigger a dose proposal:
@@ -154,9 +159,52 @@
   }catch(_){return false}
   return true;
  }
+ // A successor is reviewed against its predecessor, never against empty Week 1.
+ function predecessor(state){
+  const c=state?.cycle,stop=Date.parse(c?.created||'');
+  if(!Number.isFinite(stop))return null;
+  const logs=(state.logs||[]).filter(l=>l?.cycleId!==c.created&&Date.parse(l?.date||'')<stop);
+  let id=c.previousCycleId||c.optimisation?.previousCycleId;
+  if(!id){
+   const candidates=[...new Set(logs.filter(l=>l.cycleId&&Number(l.week)===6&&l.setsComplete===true).map(l=>l.cycleId))].filter(x=>Number.isFinite(Date.parse(x))&&Date.parse(x)<stop).sort().reverse();
+   id=candidates.find(x=>c.exercises.every(lift=>logs.some(l=>l.cycleId===x&&l.lift===lift&&Number(l.week)===6&&l.setsComplete===true)));
+  }
+  if(!id||!Number.isFinite(Date.parse(id))||Date.parse(id)>=stop)return null;
+  // Untagged logs must fall inside the preceding cycle interval.
+  const matching=logs.filter(l=>l.cycleId?l.cycleId===id:Date.parse(l.date||'')>=Date.parse(id));
+  return {cycle:{created:id,exercises:c.exercises.slice()},logs:matching};
+ }
+ function previousTrainingMax(state,prior,lift,sessions){
+  if(!prior)return null;
+  const stored=Number(state.cycle.optimisation?.baselineTrainingMaxes?.[lift]);
+  if(state.cycle.optimisation?.previousCycleId===prior.cycle.created&&stored>0&&Number.isFinite(stored))return stored;
+  const evidence=[];
+  for(const s of sessions||[])for(const ex of s.exercises||[]){
+   const link=ex.ascensionLink;
+   if(link?.cycleId!==prior.cycle.created||link.lift!==lift||ex.name!==lift)continue;
+   const value=Number(link.importedTm);
+   if(value>0&&Number.isFinite(value))evidence.push({value,date:Date.parse(s.date||'')||0,week:Number(link.week)||0});
+  }
+  for(const log of prior.logs||[]){
+   const value=Number(log.trainingMax??log.importedTm);
+   if(log.lift===lift&&value>0&&Number.isFinite(value))evidence.push({value,date:Date.parse(log.date||'')||0,week:Number(log.week)||0});
+  }
+  evidence.sort((a,b)=>b.week-a.week||b.date-a.date);
+  return evidence[0]?.value??null;
+ }
+ function tmDecision({current,baseline,item,choices,step,previousApproval}){
+  const round=n=>Math.round(n/step)*step;
+  const base=baseline??current;
+  const options=choices.map(x=>({value:round(base+x.delta),label:x.label,delta:x.delta})).filter(x=>x.value>0);
+  if(!options.some(x=>x.value===current))options.push({value:current,label:'Retain current TM',delta:current-base});
+  const recommended=options.find(x=>x.delta===(item.delta===null?choices.find(x=>x.delta<0)?.delta:item.delta))?.value??current;
+  // Absolute values prevent a second increase when the same review is reopened.
+  const selected=options.some(x=>x.value===previousApproval)?previousApproval:baseline===null?current:recommended;
+  return {base,baseline,options,selected,recommended};
+ }
  function needsSuccessorReview(state,storage=root.localStorage){
   const c=state?.cycle;
-  return !c?.optimisation&&unstartedCycle(state,storage)&&
+  return (!c?.optimisation||c.optimisation.reviewVersion!==2)&&unstartedCycle(state,storage)&&
    (!!c.previousCycleId||(state.logs||[]).some(log=>Number(log?.week)===6&&log?.setsComplete===true&&
     (log.cycleId?log.cycleId!==c.created:Date.parse(log.date||'')<Date.parse(c.created))));
  }
@@ -180,7 +228,7 @@
   return [...accessoryLogs(cycleId,sessions).values()].map(x=>{
    const rows=[...new Map(x.records.map(r=>[r.id,r])).values()].sort((a,b)=>a.date.localeCompare(b.date));
    const known=rows.filter(r=>r.avgRpe!==null);
-   return {name:x.name,sessions:rows.length,sets:rows.reduce((n,r)=>n+r.sets,0),avgRpe:known.length?known.reduce((n,r)=>n+r.avgRpe,0)/known.length:null};
+   return {name:x.name,sessions:rows.length,sets:rows.reduce((n,r)=>n+r.sets,0),avgRpe:known.length?known.reduce((n,r)=>n+r.avgRpe,0)/known.length:null,first:rows[0],last:rows.at(-1),contextual:rows.some(r=>r.contextual)};
   });
  }
  function evaluate(cycle,logs,spartanSessions,plan){
@@ -221,7 +269,7 @@
   try{storage.setItem(KEY,JSON.stringify(state));return true}catch(_){return false}
  }
  root.SXAscensionCycleIntelligence=Object.freeze({
-  VERSION,KEY,TECHNIQUE,normaliseAssessment,techniqueChoice,unstartedCycle,needsSuccessorReview,approvedTechnique,strengthDevelopment,assistancePerformance,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
+  VERSION,KEY,TECHNIQUE,normaliseAssessment,techniqueChoice,predecessor,previousTrainingMax,tmDecision,unstartedCycle,needsSuccessorReview,approvedTechnique,strengthDevelopment,assistancePerformance,mainWeeks,accessoryLogs,accessorySuggestions,evaluate,approvedFor,adjustment,saveApproved
  });
  if(typeof module!=='undefined'&&module.exports)module.exports=root.SXAscensionCycleIntelligence;
 })(typeof window!=='undefined'?window:globalThis);

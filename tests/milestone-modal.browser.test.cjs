@@ -18,8 +18,10 @@ const {chromium}=require('playwright');
    stats();
   });
   await page.locator('#trackerNav [data-screen="profile"]').click();
-  const details=page.locator('#profile .sx-profile-details');
+  const details=page.locator('#profile #badgeCollection');
+  assert.equal(await details.evaluate(el=>el.open),false,'Badges initially collapsed');
   await details.locator(':scope > summary').click();
+  assert.equal(await details.evaluate(el=>el.open),true,'Open standalone Badges section');
   const opener=page.locator('#sxOpenMilestoneProgression');
   await opener.waitFor({state:'visible'});
   for(const width of [320,375,390,430,768]){

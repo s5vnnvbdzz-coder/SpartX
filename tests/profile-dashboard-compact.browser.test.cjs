@@ -31,6 +31,17 @@ const {chromium}=require('playwright');
   await page.locator('#trackerNav [data-screen="profile"]').click();
   await page.waitForFunction(()=>document.querySelector('#profile').classList.contains('active'));
   assert.equal(await page.locator('#profile .sx-profile-dashboard-grid .sx-apex-row-copy').count(),0,'No grouped list wrappers in Dashboard');
+  assert.equal(await page.locator('#profile #sxApexTrendPlot').count(),1);
+  assert.equal(await page.locator('#profile').evaluate(root=>['.sx-profile-dashboard-grid','#sxApexProfileStrength','#sxApexAchievements','#sxProfileHistory'].map(sel=>Array.from(root.children).indexOf(root.querySelector(sel))).every((n,i,arr)=>n>=0&&(i===0||n>arr[i-1]))),true,'Dashboard, strength, achievements, then history');
+  assert.equal(await page.locator('#workout #sx531Empty .sx-programme-title').textContent(),'5/3/1 SBD');
+  assert.equal(await page.locator('#workout #sxAscensionEmpty.sx-apex-programme, #workout #sx531Empty.sx-apex-programme').count(),2);
+  assert.equal(await page.locator('#home #sxApexTrendPlot').count(),0);
+  assert.equal(await page.locator('#profile #liftRanks').count(),1);
+  assert.equal(await page.locator('#profile #profileBadgeGrid').count(),1);
+  assert.equal(await page.locator('#sxApexCompoundRanks').evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#badgeCollection').evaluate(el=>el.open),false);
+  await page.locator('#sxApexCompoundRanks > summary').click();assert.equal(await page.locator('#sxApexCompoundRanks').evaluate(el=>el.open),true);
+  await page.locator('#sxApexCompoundRanks > summary').click();
   const originalIds=['openTrainingStats','openExerciseStats','openMeasures','openWorkoutCalendar'];
   for(const width of [320,375,390,430,768]){
    await page.setViewportSize({width,height:844});

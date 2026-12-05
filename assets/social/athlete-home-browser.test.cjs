@@ -12,9 +12,12 @@ async function run(){
   assert.equal(await page.locator('#home #sxSocialHome').count(),0,'Remove former Home search card');
   const header=page.locator('#home .sx-home-titlebar');
   assert.equal(await header.locator('h1').innerText(),'Built to progress.'); // Approved APEX Home heading; retain search/navigation assertions.
-  assert.equal(await page.locator('#sxApexHero').count(),1,'One programme hero');
-  assert.equal(await page.locator('#sxApexStrengthHeading').innerText(),'Strength profile');
-  assert.equal(await page.locator('#sxApexSquat').innerText(),'—','No fabricated strength records');
+  assert.equal(await page.locator('#sxApexHero').count(),0,'No duplicate Home programme card');
+  assert.equal(await page.locator('#home .sx-apex-strength, #home .sx-apex-trend').count(),0,'Strength is on Profile only');
+  assert.equal(await page.locator('#profile #sxApexStrengthHeading').count(),1);
+  assert.equal(await page.locator('#profile #sxApexTrendPlot').count(),1);
+  assert.equal(await page.locator('#profile #sxApexStrengthHeading').textContent(),'Strength profile');
+  assert.equal(await page.locator('#profile #sxApexSquat').textContent(),'—','No fabricated strength records');
   const action=header.locator('#sxSocialToggle');
   assert.equal(await action.locator('svg').count(),1,'Search icon integrated with text');
   assert.equal((await action.innerText()).trim(),'Find Athletes');

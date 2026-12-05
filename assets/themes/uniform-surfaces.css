@@ -200,3 +200,38 @@ body[data-sx-theme="light"] .sx-apex-trend{--sx-squat:#365b9c;--sx-bench:#176e55
 .sx-apex-trend-line{stroke:var(--sx-series)}.sx-apex-trend-dot{fill:var(--sx-series);stroke:var(--panel);stroke-width:1}.sx-apex-trend-dot:focus{stroke:var(--txt);stroke-width:2;outline:none}
 .sx-apex-gridline{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
 .sx-apex-axis-label{fill:var(--muted);font-size:9px}
+
+/* APEX: programme hero layout belongs on Workout only. Retain accessible
+   programme options popover (no clipping) and original action IDs. */
+body[data-sx-theme] #workout .sx-programme-card.sx-apex-programme{position:relative;isolation:isolate;overflow:visible!important;padding:16px!important;border-radius:12px!important;background:linear-gradient(115deg,transparent 0 81%,color-mix(in srgb,var(--lime) 5%,transparent) 81% 84%,transparent 84%),linear-gradient(125deg,color-mix(in srgb,var(--lime) 12%,var(--panel)),var(--panel) 75%)!important;border-color:color-mix(in srgb,var(--lime) 28%,var(--line))!important;box-shadow:none!important}
+body[data-sx-theme] #workout .sx-apex-programme:before{display:none!important}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-kicker{font-size:10px;letter-spacing:1.3px;font-weight:750}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-title{font-size:21px;line-height:1.25;margin:8px 0 5px}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-meta{font-size:11px;line-height:1.45;margin:0 0 12px}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-next{display:inline;font:inherit;color:inherit}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-progressline{font-size:11px;font-weight:400;margin:0 0 7px}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-progressline span{text-transform:none}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-progress{height:5px;background:var(--line);margin:0 0 13px}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-progress>span{background:var(--lime);box-shadow:none}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-footer{display:block}
+body[data-sx-theme] #workout .sx-apex-programme button.sx-programme-continue{width:100%!important;max-width:none!important;min-width:0!important;min-height:44px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;text-align:left!important;white-space:normal!important;font-size:13px!important;font-weight:800!important;letter-spacing:0!important;border-radius:8px!important;padding:11px 12px!important}
+body[data-sx-theme] #workout .sx-apex-programme:not(.sx-programme-empty) button.sx-programme-continue:not(:disabled)::after{content:"→";margin-left:8px}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-menu-wrap{z-index:2}
+body[data-sx-theme] #workout .sx-apex-programme .sx-programme-menu-button{min-width:40px;min-height:40px}
+#profile #sxApexProfileStrength{margin:18px 0 22px}
+#profile #sxApexProfileStrength .sx-apex-strength{margin:0 0 12px}
+#profile #sxApexProfileStrength .sx-apex-trend{margin:0}
+#profile #sxApexAchievements{margin:20px 0}
+#profile #sxApexAchievementsTitle{font-size:18px;margin:0 0 10px}
+body[data-sx-theme] #profile .sx-apex-profile-detail{padding:0 12px!important;margin:8px 0!important;background:var(--panel)!important;border-color:var(--line)!important;box-shadow:none!important}
+#profile .sx-apex-profile-detail>summary{display:flex!important;align-items:center!important;gap:10px;min-height:52px;justify-content:space-between;list-style:none;cursor:pointer;padding:12px 0!important;color:var(--txt)}
+#profile .sx-apex-profile-detail>summary::-webkit-details-marker{display:none}
+#profile .sx-apex-profile-detail>summary::after{content:"›";font-size:19px;color:var(--lime);margin-left:6px;flex:none}
+#profile .sx-apex-profile-detail[open]>summary::after{content:"⌄"}
+#profile .sx-apex-profile-detail>summary>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#profile .sx-apex-profile-detail>summary strong{font-size:14px;line-height:1.3}
+#profile .sx-apex-profile-detail>summary small{color:var(--muted);font-size:11px;font-weight:400}
+#profile .sx-apex-detail-body{border-top:1px solid var(--line);padding:12px 0}
+#profile .sx-apex-profile-detail .rank-grid{margin:8px 0}
+#profile .sx-apex-profile-detail .badge-grid{border-top:1px solid var(--line);padding:12px 0}
+#profile .sx-apex-profile-detail .rank-legend{font-size:10px;line-height:1.6;color:var(--muted)}

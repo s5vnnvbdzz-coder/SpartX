@@ -273,7 +273,7 @@ async function run(type,device){
   const page4=await context4.newPage();
   await page4.goto(BASE,{waitUntil:'load'});
   await page4.evaluate(()=>switchScreen('workout',{instant:true}));
-  await page4.waitForFunction(()=>document.getElementById('sxAscensionContinue')?.textContent.includes('REVIEW COMPLETED CYCLE'));
+  await page4.waitForFunction(()=>document.getElementById('sxAscensionContinue')?.textContent.trim()==='Review completed cycle');
   assert.equal(await page4.locator('#sxAscensionPercent').innerText(),'100%');
   assert.equal(await page4.locator('#sxAscensionEmpty').isHidden(),true);
   const before=await page4.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));

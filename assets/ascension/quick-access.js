@@ -11,7 +11,7 @@ const workout=document.getElementById('workout');
 if(!workout||document.getElementById('sxAscensionQuickCard'))return;
 const card=document.createElement('section');
 card.id='sxAscensionQuickCard';
-card.className='card sx-ascension-quick-card sx-programme-card';
+card.className='card sx-ascension-quick-card sx-programme-card sx-apex-programme';
 card.setAttribute('aria-label','Active AscensionX cycle');
 card.hidden=true;
 card.innerHTML=`
@@ -21,10 +21,10 @@ card.innerHTML=`
    <div class="sx-programme-options" id="sxAscensionOptionsMenu" hidden><button type="button" id="sxAscensionView">VIEW CYCLE</button><button type="button" id="sxAscensionManage">MANAGE CYCLE</button></div>
   </div>
  </div>
- <p class="sx-programme-meta" id="sxAscensionSummary">AscensionX · Powerlifting · Week 1 of 6</p>
- <div class="sx-programme-progressline"><span>CYCLE PROGRESS</span><strong id="sxAscensionPercent">0%</strong></div>
+ <p class="sx-programme-meta"><span id="sxAscensionSummary">AscensionX · Powerlifting · Week 1 of 6</span> · <span class="sx-programme-next" id="sxAscensionNext">NEXT: Select lift</span></p>
+ <div class="sx-programme-progressline"><span>Cycle progression</span><strong id="sxAscensionPercent">0%</strong></div>
  <div class="sx-programme-progress" role="progressbar" aria-label="AscensionX cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sxAscensionProgress"><span id="sxAscensionProgressFill"></span></div>
- <div class="sx-programme-footer"><div class="sx-programme-next" id="sxAscensionNext">NEXT: Select lift</div><button type="button" class="sx-programme-continue" id="sxAscensionContinue">CONTINUE ›</button></div>`;
+ <div class="sx-programme-footer"><button type="button" class="sx-programme-continue" id="sxAscensionContinue">Continue training</button></div>`;
 const slot=document.getElementById('sxAscensionProgrammeSlot');
 const startCard=workout.querySelector('.start-card');
 if(slot)slot.prepend(card);
@@ -254,7 +254,7 @@ function refresh(){
  byId('sxAscensionProgressFill').style.width=percent+'%';
  byId('sxAscensionProgress').setAttribute('aria-valuenow',String(percent));
  byId('sxAscensionContinue').dataset.lift=complete?'':upNext.lift;
- byId('sxAscensionContinue').textContent=complete?'REVIEW COMPLETED CYCLE ›':'CONTINUE ›';
+ byId('sxAscensionContinue').textContent=complete?'Review completed cycle':'Continue training';
  byId('sxAscensionManage').hidden=complete;
  byId('sxAscensionManage').style.display=complete?'none':'';
 }

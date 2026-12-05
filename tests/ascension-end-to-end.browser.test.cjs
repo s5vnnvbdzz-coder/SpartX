@@ -340,9 +340,9 @@ async function run(type,device){
   for(let i=0;i<3;i++)await page5.locator('#ascReviewNext').click();
   assert.equal(await page5.locator('#ascApproveNextCycle').textContent(),'Apply optimisation to current cycle');
   await page5.locator('#ascApproveNextCycle').click();
-  const fixed=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
-  assert.equal(fixed.cycle.created,old.cycle.created);assert.deepEqual(fixed.cycle.trainingMaxes,old.cycle.trainingMaxes);assert.deepEqual(fixed.logs,old.logs);
-  assert.deepEqual(fixed.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
+  const optimisedSuccessor=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
+  assert.equal(optimisedSuccessor.cycle.created,old.cycle.created);assert.deepEqual(optimisedSuccessor.cycle.trainingMaxes,old.cycle.trainingMaxes);assert.deepEqual(optimisedSuccessor.logs,old.logs);
+  assert.deepEqual(optimisedSuccessor.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
   await context5.close();
   console.log('PASS unassessed successor routes to optimisation and retains cycle identity, TMs and logs '+device);
  }finally{await browser.close();}

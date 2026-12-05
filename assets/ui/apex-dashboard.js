@@ -8,19 +8,31 @@
  const values=(session,kind)=>(Array.isArray(session?.exercises)?session.exercises:[]).filter(e=>match(e,kind)).flatMap(e=>(Array.isArray(e.sets)?e.sets:[]).filter(s=>Number(s.weight)>0&&Number.isFinite(Number(s.weight))&&Number(s.reps)>0&&Number.isInteger(Number(s.reps))&&s.done!==false&&s.completed!==false&&!/^(w|warm[ -]?up(?: set)?)$/i.test(String(s.type||'').trim())));
  const WEEK=604800000;
  function weekStart(date){const d=new Date(date);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.getTime()}
+ // Select load first, repetitions only as the tie-breaker. Never let a
+ // lighter set win merely because its calculated estimate is higher.
+ const heavier=(candidate,current)=>!current||candidate.weight>current.weight||(candidate.weight===current.weight&&candidate.reps>current.reps);
+ const estimate=set=>set.weight*(set.reps===1?1:1+set.reps/30);
  function strengthSeries(sessions){
   const records=[];
   for(const session of sessions||[]){
    const date=Date.parse(session.date||session.startedAt||session.createdAt||'');if(!Number.isFinite(date))continue;
    for(const kind of Object.keys(kinds)){
-    const sets=values(session,kind).filter(s=>Number(s.reps)<=10);
-    if(!sets.length)continue;
-    records.push({kind,date,value:Math.max(...sets.map(s=>Number(s.weight)*(Number(s.reps)===1?1:1+Number(s.reps)/30)))});
+    let best=null;
+    for(const s of values(session,kind)){
+     const candidate={weight:Number(s.weight),reps:Number(s.reps)};
+     if(candidate.reps<=10&&heavier(candidate,best))best=candidate;
+    }
+    if(best)records.push({kind,date,...best});
    }
   }
-  if(!records.length)return {weeks:[],series:{squat:[],bench:[],deadlift:[]}};
-  const end=weekStart(records.reduce((latest,r)=>Math.max(latest,r.date),0)),weeks=Array.from({length:6},(_,i)=>end-(5-i)*WEEK),series=Object.fromEntries(Object.keys(kinds).map(k=>[k,Array(6).fill(null)]));
-  for(const r of records){const i=(weekStart(r.date)-weeks[0])/WEEK;if(i<0||i>=6||!Number.isInteger(i))continue;series[r.kind][i]=Math.max(series[r.kind][i]??0,r.value)}
+  const empty=()=>Object.fromEntries(Object.keys(kinds).map(k=>[k,[]]));
+  if(!records.length)return {weeks:[],series:empty()};
+  const end=weekStart(records.reduce((latest,r)=>Math.max(latest,r.date),0)),weeks=Array.from({length:6},(_,i)=>end-(5-i)*WEEK),selected=Object.fromEntries(Object.keys(kinds).map(k=>[k,Array(6).fill(null)]));
+  for(const r of records){
+   const i=(weekStart(r.date)-weeks[0])/WEEK;if(i<0||i>=6||!Number.isInteger(i))continue;
+   if(heavier(r,selected[r.kind][i]))selected[r.kind][i]=r;
+  }
+  const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?estimate(set):null)]));
   return {weeks,series};
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart};return}
@@ -50,7 +62,7 @@
   const all=Object.values(series).flat().filter(v=>v!==null),min=Math.min(...all),max=Math.max(...all),step=Math.max(5,Math.ceil((max-min)/4/5)*5);
   const low=Math.max(0,Math.floor(min/step)*step-step),high=Math.max(low+step*4,Math.ceil(max/step)*step);
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of squat, bench and deadlift estimated one-rep max, with missing values omitted');
+  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of squat, bench and deadlift estimated one-rep max based on the heaviest eligible working set each week, with missing values omitted');
   const node=(tag,attrs={},content)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=content;return el};
   const axisValue=v=>typeof weightValueFromKg==='function'?Math.round(weightValueFromKg(v)):Math.round(v);
   const x=i=>39+i*280/5,y=v=>119-(v-low)*104/(high-low);

@@ -155,7 +155,7 @@ check('unstarted successor can be optimised without resetting; started cycles an
  const {I,storage}=boot();
  const state={cycle:c,logs:fixture,draft:null};
  assert(I.unstartedCycle(state,storage));assert(I.needsSuccessorReview(state,storage));
- assert(!I.needsSuccessorReview({...state,cycle:{...c,optimisation:{}}},storage));
+ assert(!I.needsSuccessorReview({...state,cycle:{...c,optimisation:{reviewVersion:2}}},storage));
  assert(!I.needsSuccessorReview({cycle:{...c,previousCycleId:null},logs:[]},storage));
  assert(!I.unstartedCycle({...state,logs:[...fixture,{cycleId:next,lift:'Back Squat',week:1}]},storage));
  assert(!I.unstartedCycle({...state,draft:{}},storage));
@@ -163,5 +163,18 @@ check('unstarted successor can be optimised without resetting; started cycles an
  storage.setItem('spartx_draft_v1',JSON.stringify({sessionActive:false}));
  storage.setItem('spartx_db',JSON.stringify({sessions:[{exercises:[{ascensionLink:{cycleId:next}}]}]}));
  assert(!I.unstartedCycle(state,storage));
+});
+check('previous cycle evidence and absolute TM selection are idempotent',()=>{
+ const {I}=boot(),state={cycle:{created:next,previousCycleId:id,exercises:lifts},logs:fixture};
+ const prior=I.predecessor(state);
+ assert.equal(prior.cycle.created,id);assert.equal(prior.logs.length,18);
+ const sessions=[{date:'2026-11-05',exercises:[{name:'Back Squat',ascensionLink:{cycleId:id,lift:'Back Squat',importedTm:175,week:5}}, {name:'Leg Press',sets:[{done:true,weight:100,reps:8,rpe:7}]}]}];
+ assert.equal(I.previousTrainingMax(state,prior,'Back Squat',sessions),175);
+ assert.equal(I.assistancePerformance(id,sessions)[0].name,'Leg Press');
+ const opts=[{delta:5,label:'+5 kg'},{delta:0,label:'Hold TM'},{delta:-5,label:'Reduce'}];
+ const make=(current,baseline,previousApproval)=>I.tmDecision({current,baseline,item:{delta:5},choices:opts,step:2.5,previousApproval});
+ assert.equal(make(175,175).selected,180);assert.equal(make(180,175).selected,180);
+ assert.equal(make(180,175,175).selected,175);assert.equal(make(180,null).selected,180);
+ assert.equal(I.previousTrainingMax(state,prior,'Bench Press',sessions),null);
 });
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

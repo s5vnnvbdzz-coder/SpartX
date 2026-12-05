@@ -206,7 +206,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!viewOverlay.hidden){e.preventDefault();close531CycleView()}
 });
 
-const card=document.createElement('section');card.id='sx531WorkoutCard';card.className='card sx-programme-card sx-531-quick-card';card.hidden=true;
+const card=document.createElement('section');card.id='sx531WorkoutCard';card.className='card sx-programme-card sx-531-quick-card sx-apex-programme';card.hidden=true;
 const workout=$('workout'),start=workout?.querySelector('.start-card');
 const slot=$('sx531ProgrammeSlot');
 if(slot)slot.prepend(card);
@@ -410,14 +410,14 @@ function renderCard(){
  const next=selectDefault(c);
  card.hidden=false;
  card.innerHTML=
-  '<div class="sx-programme-head"><div><div class="sx-programme-kicker">5/3/1 · POWERLIFTING</div><h2 class="sx-programme-title">'+safe(c.name||'5/3/1 Strength Cycle')+'</h2></div>'+
+  '<div class="sx-programme-head"><div><div class="sx-programme-kicker">5/3/1 · POWERLIFTING</div><h2 class="sx-programme-title">5/3/1 SBD</h2></div>'+
   '<div class="sx-programme-menu-wrap"><button type="button" class="sx-programme-menu-button" id="sx531QuickMenu" aria-label="5/3/1 programme options" aria-expanded="false" aria-controls="sx531QuickOptions"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="19" height="19"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>'+
   '<div class="sx-programme-options" id="sx531QuickOptions" hidden><button type="button" id="sx531QuickView">VIEW CYCLE</button><button type="button" id="sx531QuickManage">MANAGE CYCLE</button></div></div></div>'+
-  '<p class="sx-programme-meta">5/3/1 · Powerlifting · '+(next?'Week '+next.week+' of '+c.weeks:'Completed · '+c.weeks+' weeks')+(all.length>1?' · '+(all.length-1)+' more active':'')+'</p>'+
-  '<div class="sx-programme-progressline"><span>CYCLE PROGRESS</span><strong>'+percent+'%</strong></div>'+
+  '<p class="sx-programme-meta">5/3/1 · Powerlifting · '+(next?'Week '+next.week+' of '+c.weeks:'Completed · '+c.weeks+' weeks')+(all.length>1?' · '+(all.length-1)+' more active':'')+' · <span class="sx-programme-next">'+(next?'NEXT: '+safe(next.lift)+' · Week '+next.week:'All programmed weeks completed')+'</span></p>'+
+  '<div class="sx-programme-progressline"><span>Cycle progression</span><strong>'+percent+'%</strong></div>'+
   '<div class="sx-programme-progress" role="progressbar" aria-label="5/3/1 cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"><span style="width:'+percent+'%"></span></div>'+
-  '<div class="sx-programme-footer"><div class="sx-programme-next">'+(next?'NEXT: <b>'+safe(next.lift)+' · Week '+next.week+'</b>':'<b>All programmed weeks completed</b>')+'</div>'+
-  '<button type="button" class="sx-programme-continue" id="sx531QuickContinue" '+(next?'':'disabled aria-disabled="true"')+'>'+(next?'CONTINUE ›':'COMPLETED')+'</button></div>';
+  '<div class="sx-programme-footer">'+
+  '<button type="button" class="sx-programme-continue" id="sx531QuickContinue" '+(next?'':'disabled aria-disabled="true"')+'>'+(next?'Continue training':'Completed')+'</button></div>';
 }
 card.addEventListener('click',e=>{
  if(e.target.closest('#sx531QuickContinue')){openPreview(false);return}

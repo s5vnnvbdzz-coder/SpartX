@@ -25,7 +25,7 @@
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart};return}
  const $=id=>document.getElementById(id);
- const hero=$('sxApexHero');if(!hero)return;
+ if(!$('sxApexTrendPlot')||!$('sxApexSquat'))return;
  function records(){try{return typeof db!=='undefined'&&Array.isArray(db.sessions)?db.sessions:[]}catch(_){return []}}
  function format(weight){return typeof displayWeight==='function'?displayWeight(weight):Number(weight.toFixed(1))+' kg'}
  function refresh(){
@@ -65,17 +65,9 @@
   }
   host.append(svg);
  }
- function programme(){
-  const source=$('sxAscensionQuickCard'),active=source&&!source.hidden;
-  $('sxApexCycleTitle').textContent=active?$('sxAscensionTitle').textContent:'AscensionX';
-  $('sxApexCycleSummary').textContent=active?$('sxAscensionSummary').textContent+' · '+$('sxAscensionNext').textContent:'Your next strength programme starts here.';
-  $('sxApexCycleProgress').hidden=!active;
-  const percent=active?Math.min(100,Math.max(0,parseFloat($('sxAscensionPercent').textContent)||0)):0;
-  $('sxApexCyclePercent').textContent=percent+'%';const track=hero.querySelector('.sx-apex-track');track.setAttribute('aria-valuenow',String(percent));track.firstElementChild.style.width=percent+'%';
-  $('sxApexContinue').firstChild.textContent=active?($('sxAscensionContinue').textContent.includes('REVIEW')?'Review completed cycle ':'Continue training '):'Explore programme ';
- }
- $('sxApexContinue').addEventListener('click',()=>{if(typeof switchScreen==='function')switchScreen('workout',{instant:true});const source=$('sxAscensionQuickCard');if(source&&!source.hidden)$('sxAscensionContinue')?.click();else $('sxAscensionEmptySetup')?.click()});
- const observe=()=>{const slot=$('sxAscensionProgrammeSlot');if(slot)new MutationObserver(programme).observe(slot,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-valuenow']});programme();refresh()};
- window.SXApexDashboard={refresh};window.addEventListener('pageshow',()=>{programme();refresh()});window.addEventListener('spartx:preferencesChanged',refresh);window.addEventListener('spartx:ascensionCycleUpdated',programme);document.addEventListener('visibilitychange',()=>{if(!document.hidden){programme();refresh()}});
- observe();
+ window.SXApexDashboard={refresh};
+ window.addEventListener('pageshow',refresh);
+ window.addEventListener('spartx:preferencesChanged',refresh);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ refresh();
 })();

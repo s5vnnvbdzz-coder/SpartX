@@ -31,6 +31,14 @@ const {chromium}=require('playwright');
   await page.locator('#trackerNav [data-screen="profile"]').click();
   await page.waitForFunction(()=>document.querySelector('#profile').classList.contains('active'));
   assert.equal(await page.locator('#profile .sx-profile-dashboard-grid .sx-apex-row-copy').count(),0,'No grouped list wrappers in Dashboard');
+  assert.equal(await page.locator('#profile #sxApexTrendPlot').count(),1);
+  assert.equal(await page.locator('#home #sxApexTrendPlot').count(),0);
+  assert.equal(await page.locator('#profile #liftRanks').count(),1);
+  assert.equal(await page.locator('#profile #profileBadgeGrid').count(),1);
+  assert.equal(await page.locator('#sxApexCompoundRanks').evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#badgeCollection').evaluate(el=>el.open),false);
+  await page.locator('#sxApexCompoundRanks > summary').click();assert.equal(await page.locator('#sxApexCompoundRanks').evaluate(el=>el.open),true);
+  await page.locator('#sxApexCompoundRanks > summary').click();
   const originalIds=['openTrainingStats','openExerciseStats','openMeasures','openWorkoutCalendar'];
   for(const width of [320,375,390,430,768]){
    await page.setViewportSize({width,height:844});

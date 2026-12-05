@@ -177,16 +177,6 @@ body[data-sx-theme] #profile .sx-profile-dashboard-grid button{border-radius:10p
 @media(max-width:780px){body[data-sx-theme] >main{padding-inline:10px!important}body[data-sx-theme] #trackerNav button{min-height:44px!important}body[data-sx-theme] #home .sx-home-titlebar{gap:6px}}
 @media(prefers-reduced-motion:reduce){.sx-apex-track span{transition:none!important}}
 
-/* APEX grouped navigation rows: preserve actions, never restyle working-set tables. */
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu{display:flex!important;flex-direction:column!important;gap:0!important;padding:0 11px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--panel)!important;box-shadow:none!important;overflow:hidden}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu>button{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:11px!important;min-height:64px!important;width:100%!important;margin:0!important;padding:11px 0!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;color:var(--txt)!important}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu>button:last-child{border-bottom:0!important}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu>button:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu-icon{display:grid!important;place-items:center!important;flex:0 0 34px!important;width:34px!important;height:34px!important;border-radius:9px!important;color:var(--lime)!important;background:color-mix(in srgb,var(--lime) 12%,var(--panel))!important;border:0!important}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu-text{display:flex!important;flex:1!important;flex-direction:column!important;gap:4px!important;min-width:0}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu-text strong{font-size:13px!important;line-height:1.3!important;font-weight:750!important;letter-spacing:0!important;text-transform:none!important;color:var(--txt)!important}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-menu-text small{font-size:11px!important;line-height:1.35!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;color:var(--muted)!important}
-body[data-sx-theme] #profileSettingsOverlay .sx-settings-chevron{margin-left:auto;color:var(--lime);font-size:17px;flex:none}
 .sx-apex-trend{--sx-squat:#b1c8f7;--sx-bench:#82c7ab;--sx-deadlift:#e6b77d}
 body[data-sx-theme="light"] .sx-apex-trend{--sx-squat:#365b9c;--sx-bench:#176e55;--sx-deadlift:#a05e17}
 .sx-apex-trend-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 5px}

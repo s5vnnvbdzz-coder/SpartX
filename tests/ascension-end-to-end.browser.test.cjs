@@ -319,6 +319,32 @@ async function run(type,device){
   assert(technique.sets.every(s=>Number(s.weight)===Math.round(renewed.saved.cycle.trainingMaxes['Back Squat']*.5/2.5)*2.5&&s.reps==='3'&&s.rpe===''&&s.done===false));
   await context4.close();
   console.log('PASS completed-cycle review and approved optimised programme preserve history and import technique prescriptions '+device);
+  const context5=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await context5.addInitScript(values=>{
+   if(localStorage.getItem('ascensionx_strength_v1'))return;
+   const x=JSON.parse(values.cycle),old=x.cycle.created;
+   x.cycle={...x.cycle,created:'2026-12-04T12:00:00Z',previousCycleId:old,currentWeek:1,weeks:Object.fromEntries(x.cycle.exercises.map(l=>[l,1]))};
+   x.logs=x.cycle.exercises.map(lift=>({cycleId:old,lift,week:6,setsComplete:true,date:'2026-12-03T12:00:00Z'}));
+   localStorage.setItem('ascensionx_strength_v1',JSON.stringify(x));localStorage.setItem('spartx_db',values.history);
+  },cycleFixture());
+  const page5=await context5.newPage();await page5.goto(BASE,{waitUntil:'load'});
+  await page5.evaluate(()=>switchScreen('workout',{instant:true}));
+  await page5.waitForFunction(()=>document.getElementById('sxAscensionContinue')?.textContent==='Optimise cycle before training');
+  const old=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
+  await page5.locator('#sxAscensionContinue').click();
+  await page5.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
+  await page5.locator('#ascReviewNext').click();
+  await page5.locator('[data-asc-weak-lift="Back Squat"][value="hips-first"]').check();
+  await page5.locator('[data-asc-weak-lift="Bench Press"][value="none"]').check();
+  await page5.locator('[data-asc-weak-lift="Deadlift"][value="none"]').check();
+  for(let i=0;i<3;i++)await page5.locator('#ascReviewNext').click();
+  assert.equal(await page5.locator('#ascApproveNextCycle').textContent(),'Apply optimisation to current cycle');
+  await page5.locator('#ascApproveNextCycle').click();
+  const fixed=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
+  assert.equal(fixed.cycle.created,old.cycle.created);assert.deepEqual(fixed.cycle.trainingMaxes,old.cycle.trainingMaxes);assert.deepEqual(fixed.logs,old.logs);
+  assert.deepEqual(fixed.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
+  await context5.close();
+  console.log('PASS unassessed successor routes to optimisation and retains cycle identity, TMs and logs '+device);
  }finally{await browser.close();}
 }
 (async()=>{await run(chromium,'Pixel 7');await run(webkit,'iPhone 13');console.log('PASS AscensionX end-to-end mobile browser audit');})()

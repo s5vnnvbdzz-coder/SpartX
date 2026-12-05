@@ -150,4 +150,18 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
  assert.equal(tech.sets.length,2);
  assert(tech.sets.every(s=>s.weight==='90'&&s.reps==='3'&&s.rpe===''&&s.done===false));
 });
+check('unstarted successor can be optimised without resetting; started cycles and drafts cannot',()=>{
+ const c={created:next,previousCycleId:id,exercises:lifts,currentWeek:1,weeks:Object.fromEntries(lifts.map(l=>[l,1]))};
+ const {I,storage}=boot();
+ const state={cycle:c,logs:fixture,draft:null};
+ assert(I.unstartedCycle(state,storage));assert(I.needsSuccessorReview(state,storage));
+ assert(!I.needsSuccessorReview({...state,cycle:{...c,optimisation:{}}},storage));
+ assert(!I.needsSuccessorReview({cycle:{...c,previousCycleId:null},logs:[]},storage));
+ assert(!I.unstartedCycle({...state,logs:[...fixture,{cycleId:next,lift:'Back Squat',week:1}]},storage));
+ assert(!I.unstartedCycle({...state,draft:{}},storage));
+ storage.setItem('spartx_draft_v1',JSON.stringify({sessionActive:true}));assert(!I.unstartedCycle(state,storage));
+ storage.setItem('spartx_draft_v1',JSON.stringify({sessionActive:false}));
+ storage.setItem('spartx_db',JSON.stringify({sessions:[{exercises:[{ascensionLink:{cycleId:next}}]}]}));
+ assert(!I.unstartedCycle(state,storage));
+});
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

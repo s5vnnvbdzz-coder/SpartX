@@ -18,7 +18,7 @@ card.innerHTML=`
  <div class="sx-programme-head">
   <div><div class="sx-programme-kicker">ASCENSIONX · POWERLIFTING</div><h2 class="sx-programme-title" id="sxAscensionTitle">AscensionX</h2></div>
   <div class="sx-programme-menu-wrap"><button type="button" class="sx-programme-menu-button" id="sxAscensionOptions" aria-label="AscensionX programme options" aria-expanded="false" aria-controls="sxAscensionOptionsMenu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="19" height="19"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>
-   <div class="sx-programme-options" id="sxAscensionOptionsMenu" hidden><button type="button" id="sxAscensionView">VIEW CYCLE</button><button type="button" id="sxAscensionManage">MANAGE CYCLE</button></div>
+   <div class="sx-programme-options" id="sxAscensionOptionsMenu" hidden><button type="button" id="sxAscensionView">VIEW CYCLE</button><button type="button" id="sxAscensionManage">MANAGE CYCLE</button><button type="button" id="sxAscensionOptimise">REVIEW / OPTIMISE CYCLE</button></div>
   </div>
  </div>
  <p class="sx-programme-meta"><span id="sxAscensionSummary">AscensionX · Powerlifting · Week 1 of 6</span> · <span class="sx-programme-next" id="sxAscensionNext">NEXT: Select lift</span></p>
@@ -235,7 +235,7 @@ function readCycle(){
   {kind:'support',lift:'__ADAPTIVE_SUPPORT__',week:support.week,
    day:support.day,title:support.title}:primaryNext;
  const percent=Math.min(100,Math.max(0,Math.round(items.reduce((sum,x)=>sum+x.completed,0)/(items.length*6)*100)));
- return {created:cycle.created,title:String(cycle.title||cycle.name||'AscensionX').trim().slice(0,80)||'AscensionX',items,upNext,percent,complete};
+ return {needsReview:window.SXAscensionCycleIntelligence?.needsSuccessorReview?.(state,localStorage)===true,created:cycle.created,title:String(cycle.title||cycle.name||'AscensionX').trim().slice(0,80)||'AscensionX',items,upNext,percent,complete};
 }
 function refresh(){
  const cycle=readCycle();
@@ -244,7 +244,7 @@ function refresh(){
   const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=false;
   return;
  }
- const {upNext,percent,complete}=cycle;
+ const {upNext,percent,complete,needsReview}=cycle;
  card.hidden=false;card.dataset.cycleId=cycle.created;
  const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=true;
  byId('sxAscensionTitle').textContent=cycle.title;
@@ -254,17 +254,17 @@ function refresh(){
  byId('sxAscensionProgressFill').style.width=percent+'%';
  byId('sxAscensionProgress').setAttribute('aria-valuenow',String(percent));
  byId('sxAscensionContinue').dataset.lift=complete?'':upNext.lift;
- byId('sxAscensionContinue').textContent=complete?'Review & optimise next cycle':'Continue training';
+ byId('sxAscensionContinue').textContent=complete?'Review & optimise next cycle':needsReview?'Optimise cycle before training':'Continue training';
  byId('sxAscensionManage').hidden=complete;
  byId('sxAscensionManage').style.display=complete?'none':'';
 }
 function launch(mode,context='auto'){
  const state=readCycle();
  // Continue uses a native popup above the real Workout page.
- if(mode==='continue'&&state&&!state.complete&&sxAscModalOpen(state.upNext?.lift))return true;
+ if(mode==='continue'&&state&&!state.complete&&!state.needsReview&&sxAscModalOpen(state.upNext?.lift))return true;
  if(typeof window.spartanxOpenEmbeddedAscensionX==='function'){
   // The linked cycle is read fresh from AscensionX state, not copied into a new planner.
-  const destination=state?.complete&&mode!=='view'?'review':mode==='continue'&&state?'continue':mode==='manage'&&state?'manage':mode==='view'&&state?'view':'home';
+  const destination=mode==='review'||(state?.complete&&mode!=='view')||(state?.needsReview&&mode==='continue')?'review':mode==='continue'&&state?'continue':mode==='manage'&&state?'manage':mode==='view'&&state?'view':'home';
   return window.spartanxOpenEmbeddedAscensionX(destination,destination==='continue'?state.upNext.lift:null,context)===true;
  }
  // The connection normally exists; gracefully retain access via Training Tools.
@@ -284,6 +284,11 @@ byId('sxAscensionView').addEventListener('click',()=>{
  byId('sxAscensionOptionsMenu').hidden=true;
  byId('sxAscensionOptions').setAttribute('aria-expanded','false');
  launch('view','workout');
+});
+byId('sxAscensionOptimise').addEventListener('click',()=>{
+ byId('sxAscensionOptionsMenu').hidden=true;
+ byId('sxAscensionOptions').setAttribute('aria-expanded','false');
+ launch('review','workout');
 });
 byId('sxAscensionManage').addEventListener('click',()=>{
  byId('sxAscensionOptionsMenu').hidden=true;

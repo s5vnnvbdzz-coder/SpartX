@@ -93,7 +93,7 @@
  const unitSection=panel.querySelector('section');
  if(!heading||!unitSection||!byId('unitWeight'))return;
  unitSection.classList.add('sx-units-section');
- const dashboard=document.createElement('section');
+ const dashboard=document.createElement('div');
  dashboard.id='sxSettingsDashboard';dashboard.className='sx-settings-dashboard';
  dashboard.innerHTML='<h3 class="sx-settings-heading">Account</h3>'+
   '<div class="sx-settings-menu">'+

@@ -102,6 +102,22 @@ const {chromium}=require('playwright');
     });
    }
   }
+  // Verify actual computed Settings layout, including the inherited theme
+  // declarations which previously distorted the rows.
+  await page.locator('#openProfileSettings').click();
+  await page.locator('#sxSettingsDashboard').waitFor({state:'visible'});
+  for(const width of [320,390,768]){
+   await page.setViewportSize({width,height:820});
+   const settings=await page.locator('#sxSettingsDashboard').evaluate(el=>{
+    const bounds=n=>{const b=n.getBoundingClientRect();return {x:b.x,right:b.right,y:b.y,bottom:b.bottom,h:b.height,cy:b.y+b.height/2}};
+    return {outer:getComputedStyle(el).borderTopWidth,rows:[...el.querySelectorAll('.sx-settings-menu>button')].map(b=>({row:bounds(b),icon:bounds(b.querySelector('.sx-settings-menu-icon')),copy:bounds(b.querySelector('.sx-settings-menu-text')),arrow:bounds(b.querySelector('.sx-settings-chevron')),left:getComputedStyle(b).borderLeftWidth,right:getComputedStyle(b).borderRightWidth,top:getComputedStyle(b).borderTopWidth,radius:getComputedStyle(b).borderRadius,bg:getComputedStyle(b).backgroundColor,after:getComputedStyle(b,'::after').content}))};
+   });
+   assert.equal(settings.outer,'0px');
+   for(const r of settings.rows){assert.equal(r.left,'0px');assert.equal(r.right,'0px');assert.equal(r.top,'0px');assert.equal(r.radius,'0px');assert.equal(r.bg,'rgba(0, 0, 0, 0)');assert.equal(r.after,'none');assert(r.icon.right<r.copy.x&&r.copy.right<=r.arrow.x+1&&r.arrow.right<=r.row.right);assert(Math.abs(r.icon.cy-r.row.cy)<2&&Math.abs(r.copy.cy-r.row.cy)<2&&Math.abs(r.arrow.cy-r.row.cy)<2);}
+  }
+  await page.locator('#sxSettingsUnits').click();assert(await page.locator('#sxSettingsSubpage').isVisible());
+  await page.locator('#sxSettingsBack').click();
+  await page.locator('#closeProfileSettings').click();
   // Navigation into the existing Statistics action must still work.
   await page.locator('#openTrainingStats').click();
   assert(await page.locator('#trainingStatsOverlay').isVisible(),

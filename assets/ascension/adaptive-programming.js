@@ -463,7 +463,7 @@
    (cautious?' Recent high-effort flag: reduced to one easy set.':'')+
    ' Reduce or skip if recovery is poor or the movement causes pain. No load progression.'}];
  }
- function rawLiftPlan(lift,week,focus,cycleId,storage=global.localStorage){
+ function rawBaseLiftPlan(lift,week,focus,cycleId,storage=global.localStorage){
   const w=Number(week);
   if(!LIFTS.includes(lift)||!Number.isInteger(w)||w<1||w>6)return [];
   if(w===6)return deloadSupport(lift,w,focus,cycleId,storage);
@@ -517,6 +517,26 @@
    if(isPinned)pinnedSelected=true;
   }
   return selected;
+ }
+ function rawLiftPlan(lift,week,focus,cycleId,storage=global.localStorage){
+  const base=rawBaseLiftPlan(lift,week,focus,cycleId,storage);
+  const chosen=global.SXAscensionCycleIntelligence?.approvedTechnique?.(cycleId,lift,storage);
+  if(!chosen)return base;
+  if(!chosen.name){
+   if(lift==='Deadlift'&&base[0]?.name==='Romanian Deadlift')base[0]={...base[0],reason:base[0].reason+' '+chosen.cue};
+   return base;
+  }
+  if(Number(week)===6){
+   return deloadSupport(lift,week,focus,cycleId,storage,chosen.name).map(ex=>({...ex,reason:ex.reason+' Athlete-reported priority: '+chosen.labels.join(', ')+'. '+chosen.cue}));
+  }
+  if(!chosen.working||Number(week)>3)return base;
+  const replacements=lift==='Back Squat'?['Leg Extension','Bulgarian Split Squat']:lift==='Bench Press'?['Incline Dumbbell Press','Machine Chest Press']:lift==='Deadlift'?['Seated Leg Curl']:['Lateral Raise'];
+  const i=base.findIndex(ex=>replacements.includes(ex.name));
+  if(i<0)return base;
+  const technique={name:chosen.name,sets:Math.min(base[i].sets,chosen.sets),min:chosen.reps,max:chosen.reps,targetReps:chosen.reps,
+   rir:4,targetRpe:chosen.targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,
+   reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; no extra sets. '+chosen.cue+' Reduce or skip if painful or above RPE 6.'};
+  return base.map((ex,j)=>j===i?technique:ex);
  }
  function plan(lift,week,opts={},storage=global.localStorage){
   const c=activeCycle(storage),w=Number(week);
@@ -727,7 +747,7 @@
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
-  const protectedSet=(e,slot)=>e.tmPercent===45||e.name==='Romanian Deadlift'||
+  const protectedSet=(e,slot)=>e.weakPointTechnique===true||e.tmPercent===45||e.name==='Romanian Deadlift'||
     (slot.lift===null&&['Bench Press','Pause Squat'].includes(e.name));
   // Preserve technical prescriptions, fixed RDLs, recovery-limited five-day
   // support and athlete-approved next-cycle overrides. Normal baseline is 3.

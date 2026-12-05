@@ -1,0 +1,24 @@
+name: APEX grouped rows and strength trend
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/ui/apex-dashboard*'
+      - 'assets/themes/uniform-surfaces.css'
+      - 'tools/replica.js'
+      - '.github/workflows/apex-strength-trend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/ui/apex-dashboard*'
+      - 'index.html'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node assets/ui/apex-dashboard.test.js
+      - run: node --check tools/replica.js

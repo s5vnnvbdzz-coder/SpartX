@@ -1,4 +1,4 @@
-/* Advisory only: no edits to loads, reps, RPE, or fixed strength plans. */
+/* Continuous adaptive loading: completed evidence, editable future prescriptions, fixed strength plans protected. */
 (function(root){
  'use strict';
  const number=v=>v==null||v===''?NaN:Number(v);
@@ -10,20 +10,20 @@
   if(!ex||ex.ascensionLink||/static.?hold|isometric/i.test(String(ex.name||'')))return null;
   const notes=String(ex.notes||'');
   const legacy=/AscensionX (?:Adaptive Programming|Adaptive Substitute|Upper Assistance)/i.test(notes);
-  const link=ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.bodybuildingLink||ex.programmeLink||ex.programLink;
+  const link=ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.bodybuildingLink||ex.programmeLink||ex.programLink||ex.sxAdaptiveTarget;
   const programmed=!!link||legacy||/(?:SpartanX cycle:|Imported from (?:AscensionX|5\/3\/1|SpartanX Tools)|BBB supplemental work|Bodybuilding ·|Powerbuilding support ·)/i.test(notes);
   if(mainLift(ex.name)&&programmed)return null;
   const range=notes.match(/(?:\b\d+\s*[×x]\s*)?(\d+)(?:\s*[–—-]\s*(\d+))?\s+reps\b/i);
-  const week=number(link?.week??notes.match(/\bWeek\s+(\d+)\b/i)?.[1]);
+  const week=number(link?.week??ex.sxUserAddedCycle?.week??notes.match(/\bWeek\s+(\d+)\b/i)?.[1]);
   const rawMin=number(link?.repsMin??range?.[1]),rawMax=number(link?.repsMax??range?.[2]??range?.[1]);
   const bounded=Number.isInteger(rawMin)&&Number.isInteger(rawMax)&&rawMin>=1&&rawMax>=rawMin;
   const noteTarget=number(notes.match(/(?:Target RPE|RPE target)\s*[:=]?\s*(\d+(?:\.\d+)?)/i)?.[1]);
   const target=number(link?.targetRpe??(link?.targetRir!=null?10-number(link.targetRir):link?.rir!=null?10-number(link.rir):noteTarget));
   const hasTarget=Number.isFinite(target)&&target>=6&&target<=9;
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
-   prescribed:number(link?.prescribedReps),fixed:!!link?.fixedDeadliftRdl||number(link?.trainingMaxPercent)>0,
-   technical:/^(?:bench press|pause squat|paused squat)$/i.test(String(ex.name||'')),
-   recovery:/\b(?:deload|recovery week|taper)\b/i.test(notes)||(legacy&&week===6)||link?.adaptive===false};
+   prescribed:number(link?.prescribedReps),fixed:!!link?.fixedDeadliftRdl||!!link?.weakPointTechnique||!!link?.deloadSupport||number(link?.trainingMaxPercent)>0,
+   technical:/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
+   recovery:/\b(?:deload|recovery week|taper)\b/i.test(notes)||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
  }
  function at(ctx,index,reference){
   const {sets,min,max,target,prescribed,fixed,technical,recovery}=ctx;
@@ -74,5 +74,124 @@
   const ctx=context(ex);if(!ctx)return [];
   return ctx.sets.flatMap((s,index)=>{const a=at(ctx,index,reference);return a?[a]:[]});
  }
- root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators});
+ // One calculation shared by live adjustments and future prescriptions.
+ // These are conservative editable targets, not verified equipment increments.
+ function increaseKg(name,weight,reps,rpe,min,max,target,{late=false,ceiling=Infinity,step=0,offset=0}={}){
+  if(!(weight>0&&reps>=min&&rpe>=6&&rpe<target&&target<=9))return weight;
+  const gap=target-rpe,large=/^(?:leg press|hack squat|machine hack squat)$/i.test(String(name).trim());
+  if(reps<max&&gap<1.5)return weight;
+  let pct=large?(gap>=2?.09:gap>=1?.075:.025):(gap>=2?.05:gap>=1?.04:.025);
+  if(late)pct=Math.min(pct,.035);
+  const maxKg=Math.min(ceiling,weight*(large&&!late?1.10:late?1.05:1.06));
+  const increment=step>0?step:large?5:.5;
+  const raw=weight*(1+pct);
+  let next=offset+Math.round((raw-offset)/increment)*increment;
+  if(next>maxKg+1e-7)next=offset+Math.floor((maxKg-offset)/increment+1e-8)*increment;
+  return next>weight?Math.round(next*1000)/1000:weight;
+ }
+ function eligible(ex,ctx){
+  return !!ctx&&!ctx.fixed&&!ctx.technical&&!ctx.recovery&&!mainLift(ex.name)&&
+   !/static.?hold|isometric/i.test(String(ex.name||''))&&!root.SpartanXCardio?.isCardio(ex.name);
+ }
+ function initManual(ex){
+  if(!ex||ex.sxAdaptiveTarget||ex.ascensionLink||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.bodybuildingLink||ex.programmeLink||ex.programLink)return;
+  if(!eligible(ex,context(ex)))return;
+  const sets=ex.sets||[],first=sets.find(s=>working(s)&&number(s.reps)>0);
+  if(!first)return;
+  const reps=number(first.reps);
+  if(!Number.isInteger(reps))return;
+  ex.sxAdaptiveTarget={repsMin:reps,repsMax:reps,targetRpe:8};
+ }
+ function adjustNext(ex,index){
+  // The only mutable values belong to untouched, not-yet-performed rows.
+  let ctx=context(ex);
+  if(!eligible(ex,ctx))return false;
+  const s=ex.sets[index];
+  if(!s)return false;
+  if(valid(s)&&ctx.target===null){initManual(ex);ctx=context(ex);}
+  const nextIndex=ex.sets.findIndex((x,j)=>j>index&&working(x));
+  const next=ex.sets[nextIndex];
+  if(ex.sets.slice(index+1).some(x=>working(x)&&x.done))return false;
+  if(!next||next.done||next.sxManualWeight||next.rpe!==''&&next.rpe!=null)return false;
+  // Undo an unperformed suggestion when its source is unchecked or corrected.
+  const old=next.sxAdaptiveFrom;
+  if(old&&old.index!==index)return false;
+  if(old&&number(next.weight)!==old.to)return false;
+  if(!valid(s)||ctx.target===null||ctx.min===null){
+   if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}
+   return false;
+  }
+  const first=ex.sets.find(valid),base=number(first?.weight);
+  const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
+  if(!(base>0&&weight>0))return false;
+  const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
+  const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const rule=equipment?.[key];
+  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:base*1.2,step:Number(rule?.step)||0,offset:Number(rule?.offset)||0});
+  // Preserve an intentionally higher planned load unless the app generated it.
+  if(!old&&number(next.weight)>weight)return false;
+  if(reps<ctx.min||rpe>=9.5){if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}return false;}
+  const original=old?old.original:next.weight;
+  if(number(next.weight)===to&&old)return false;
+  if(number(next.weight)===to&&!old)return false;
+  next.weight=String(to);
+  if((next.reps===''||next.reps==null)&&ctx.min!==null)next.reps=String(ctx.min);
+  next.sxAdaptiveFrom={index,original,to};
+  return true;
+ }
+ function sessionLoad(name,sets,{min,max,target,count,late=false,step=0,offset=0}){
+  const completed=(sets||[]).filter(s=>working(s)&&s.done===true&&number(s.weight)>0&&number(s.reps)>0);
+  if(!completed.length)return null;
+  const successful=completed.filter(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<=Math.min(9,target+.5));
+  if(!successful.length){
+   // Above-target but completed controlled work is a hold, never an automatic reduction.
+   const last=completed.at(-1),w=number(last.weight),r=number(last.reps),p=number(last.rpe);
+   if(completed.every(s=>number(s.weight)===w)&&valid(last)&&r>=min&&p<=9)return {weight:w,previousKg:w,reps:r,rpe:p,sets:completed.length,increased:false};
+   return null;
+  }
+  const last=completed.at(-1),anchor=successful.at(-1);
+  const weight=number(anchor.weight),reps=number(anchor.reps),rpe=number(anchor.rpe);
+  const same=completed.every(s=>number(s.weight)===weight);
+  // Carry forward a successful final ramp load exactly; never double advance
+  // from the last set, or use an unsuccessful / unlogged heavy attempt.
+  let next=weight;
+  if(last===anchor&&same&&completed.length>=count&&completed.every(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<target)){
+   const low=Math.min(...completed.map(s=>number(s.reps))),effort=Math.max(...completed.map(s=>number(s.rpe)));
+   next=increaseKg(name,weight,low,effort,min,max,target,{late,step,offset});
+  }
+  return {weight:next,previousKg:weight,reps,rpe,sets:successful.length,increased:next>weight};
+ }
+ function recoveryExercise(ex,session){
+  const link=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport||ex?.sxUserAddedCycle;
+  const main=(session?.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
+  return !!(link?.deloadSupport||link?.weakPointTechnique||Number(link?.week)===6||Number(main?.week)===6||
+   Number(session?.cycleWeek)===4||[5,8].includes(Number(ex?.bodybuildingLink?.week??session?.bodybuildingLink?.week))||/\\b(?:deload|recovery week)\\b/i.test(String(ex?.notes||'')));
+ }
+ function seedManual(ex,history){
+  if(!eligible(ex,context(ex)))return false;
+  const matches=(history||[]).filter(s=>Number.isFinite(Date.parse(s.date))).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  let previous=null;
+  for(const session of matches){
+   previous=(session.exercises||[]).find(e=>String(e.name).trim().toLowerCase()===String(ex.name).trim().toLowerCase()&&String(e.equipmentId||'')===String(ex.equipmentId||'')&&!recoveryExercise(e,session)&&!e.ascensionLink&&(e.sets||[]).some(valid));
+   if(previous)break;
+  }
+  if(!previous)return false;
+  const last=previous.sets.filter(s=>valid(s)&&number(s.weight)>0&&number(s.rpe)<=8.5).at(-1);
+  if(!last)return false;
+  const prior=context(previous);
+  const first=ex.sets.find(s=>working(s)&&number(s.reps)>0),reps=number(first?.reps??last.reps);
+  if(!(reps>0))return false;
+  // An explicit routine target inside the prior range does not invalidate a
+  // successful lower-end set. Inherit that range and effort; a changed target
+  // outside it is a different prescription and must be evaluated separately.
+  const inherit=prior?.min!=null&&prior?.max!=null&&(!first||(reps>=prior.min&&reps<=prior.max));
+  const min=inherit?prior.min:reps,max=inherit?prior.max:reps,target=inherit&&prior.target!=null?prior.target:8;
+  const count=ex.sets.filter(working).length;
+  const result=sessionLoad(ex.name,previous.sets,{min,max,target,count});
+  if(!result)return false;
+  ex.sxAdaptiveTarget={repsMin:min,repsMax:max,targetRpe:target};
+  for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}
+  return true;
+ }
+ root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
 })(typeof window!=='undefined'?window:globalThis);

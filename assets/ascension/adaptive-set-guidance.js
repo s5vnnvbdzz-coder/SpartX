@@ -145,12 +145,11 @@
    if(next.sxManualWeight&&(next.sxAdaptiveOverride||Math.abs(current-weight)>.001))continue;
    if(old?.index===index){
     if(to===current)continue;
-    if(to<=weight){restore(next);continue;}
+    if(to===number(old.original)){restore(next);continue;}
    }
-   // Preserve a deliberate ascending/backdown prescription with no prior
-   // adaptive source; identical baseline rows and earlier auto rows can change.
-   if(!old&&Number.isFinite(current)&&current>0&&Math.abs(current-weight)>.001&&
-      (!next.sxManualWeight&&current<weight&&s.sxManualWeight!==true||current>to))continue;
+   // Preserve an already higher planned load with no adaptive source;
+   // otherwise carry the latest working prescription through pending rows.
+   if(!old&&Number.isFinite(current)&&current>to)continue;
    if(to===current)continue;
    // At target, carry the last successfully used load only to comparable
    // or previously auto-filled rows; no automatic upward progression.

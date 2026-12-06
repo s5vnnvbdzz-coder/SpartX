@@ -193,7 +193,7 @@
   }
   storage.setItem(EQUIPMENT_KEY,JSON.stringify(rules));return rules[key]||null;
  }
- function exerciseHistory(name,cycleId,week,storage, equipmentId=''){
+ function exerciseHistory(name,cycleId,week,storage, equipmentId='',allowTechnique=false){
   try{
    const sessions=JSON.parse(storage.getItem('spartx_db')||'{}')?.sessions;
    if(!Array.isArray(sessions))return [];
@@ -204,8 +204,10 @@
     const setsByEquipment=new Map();
     for(const exercise of Array.isArray(session.exercises)?session.exercises:[]){
      if(norm(exercise?.name)!==norm(name))continue;
-     if(global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session))continue;
      const link=exercise.sxStrengthSizeCompanion||exercise.sxPowerbuildingSupport;
+     const parent=(session.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
+     if(link?.deloadSupport||Number(link?.week)===6||Number(parent?.week)===6||Number(session.cycleWeek)===4||[5,8].includes(Number(exercise.bodybuildingLink?.week??session.bodybuildingLink?.week))||/\b(?:deload|recovery week)\b/i.test(String(exercise.notes||'').replace(/Week 6 uses light technique work/gi,'')))continue;
+     if(!allowTechnique&&(link?.weakPointTechnique||global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session)))continue;
      if(cycleId&&link?.cycleId===cycleId&&Number(link.week)>=week)continue;
      if(name==='Bench Press'&&(!link||exercise.ascensionLink))continue;
      const equipment=String(exercise.equipmentId||'');
@@ -345,7 +347,32 @@
    return raw>0?Math.round(raw/step)*step:null;
   }catch(_){return null;}
  }
+ // Working-week variations have their own performance history. Estimate a
+ // controlled triple at the prescribed RPE from recent comparable sets;
+ // never infer ability from the competition lift or use recovery exposures.
+ function techniqueLoad(ex,cycleId,week,storage=global.localStorage){
+  const history=exerciseHistory(ex.name,cycleId,week,storage,String(ex.equipmentId||''),true);
+  const target=Number(ex.targetRpe)||6,reps=Number(ex.targetReps||ex.min)||3;
+  const now=Date.now();
+  for(const record of history){
+   if(now-record.when>180*86400000)continue;
+   const valid=record.sets.filter(s=>Number(s.reps)>=2&&Number(s.reps)<=10&&s.rpe!==null&&s.rpe!==''&&Number(s.rpe)>=6&&Number(s.rpe)<=9);
+   if(!valid.length)continue;
+   // Use the final valid working set; avoid one-off maximal attempts.
+   const last=valid.at(-1),weight=Number(last.weight),doneReps=Number(last.reps),rpe=Number(last.rpe);
+   // RIR-adjusted Epley estimate is approximate. Limit extrapolation to a
+   // 5% increase over the observed load, round down, and keep the RPE ceiling.
+   const capacity=weight*(1+(doneReps+10-rpe)/30);
+   const estimated=capacity/(1+(reps+10-target)/30);
+   const cautious=recentMainFatigue(activeCycle(storage),storage)[['Bench Press','Overhead Press'].includes(ex.sourceLift)?'upper':'lower'];
+   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(estimated,cap)*(cautious?.95:1)/2.5+1e-8)*2.5;
+   if(!(kg>0))continue;
+   return {suggestedKg:kg,confidence:'moderate',evidence:{previousKg:weight,previousReps:doneReps,previousRpe:rpe,date:new Date(record.when).toISOString(),sets:valid.length},loadSource:'variation-history'};
+  }
+  return null;
+ }
  function supportLoad(ex,tm){
+  if(ex?.weakPointTechnique&&!ex?.deloadSupport&&Number(ex.suggestedKg)>0)return Number(ex.suggestedKg);
   const pct=Number(ex?.tmPercent),base=Number(tm);
   return pct>0&&base>0?Math.round(base*pct/100/2.5)*2.5:null;
  }
@@ -549,6 +576,9 @@
   const technique={name:chosen.name,sets:Math.min(base[i].sets,chosen.sets),min:chosen.reps,max:chosen.reps,targetReps:chosen.reps,
    rir:4,targetRpe:chosen.targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,replacedExercise:base[i].name,
    reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; weekly coverage check restores any missing dedicated stimulus. '+chosen.cue+' Reduce or skip if painful or above RPE 6.'};
+  const loading=techniqueLoad(technique,cycleId,Number(week),storage);
+  if(loading)Object.assign(technique,loading,{reason:technique.reason+' Load estimated from the latest comparable variation performance.'});
+  else technique.loadSource='parent-tm-fallback';
   return base.map((ex,j)=>j===i?technique:ex);
  }
  function plan(lift,week,opts={},storage=global.localStorage){
@@ -1247,7 +1277,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,substitutePrescription,weeklyVolumePlan,coverageAudit,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,weeklyVolumePlan,coverageAudit,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(window);

@@ -278,6 +278,8 @@ jobs:
             """)
             print('5/3/1 AFTER RELOAD:',persisted)
             assert persisted==['Conventional Deadlift','210','190'], '5/3/1 values must persist on page reload'
+            errors=[x['message'] for x in browser.get_log('browser') if x['level']=='SEVERE' and 'Uncaught' in x['message']]
+            assert not errors,errors
             print('PASS: live mobile Workout Logger, Add Exercise and 5/3/1 saved per-lift TM')
           except Exception:
             print('CURRENT PAGE:',browser.current_url)

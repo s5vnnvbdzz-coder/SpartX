@@ -6,6 +6,19 @@
  const valid=s=>working(s)&&s.done===true&&number(s.weight)>=0&&Number.isInteger(number(s.reps))&&number(s.reps)>0&&number(s.rpe)>=6&&number(s.rpe)<=10;
  // Only the actual programmed main lifts belong to cycle Intelligence.
  const mainLift=name=>/^(?:(?:barbell )?(?:back )?squat|(?:barbell )?bench(?: press)?|(?:(?:conventional|sumo|barbell) )?deadlift|(?:standing |barbell )?overhead press|ohp|military press)(?:\s*[·-]\s*bbb)?$/i.test(String(name||'').trim());
+ // Only calculate an automatic weight when the available increment is
+ // explicitly known. A standard barbell variation uses normal 2.5 kg plates.
+ // Machine stacks, dumbbells, cables and back extensions vary by gym.
+ function loadRule(name,ex=null){
+  const barbell=/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(name||'').trim());
+  if(barbell)return {step:2.5,offset:0};
+  const key=String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const rule=root.SXAscensionAdaptive?.equipmentRules?.()?.[key];
+  if(!rule)return null;
+  if(String(rule.equipmentId||'')!==String(ex?.equipmentId||''))return null;
+  const step=number(rule.step),offset=number(rule.offset??0);
+  return step>0&&step<=100&&offset>=0&&offset<step?{step,offset}:null;
+ }
  function context(ex){
   if(!ex||ex.ascensionLink||/static.?hold|isometric/i.test(String(ex.name||'')))return null;
   const notes=String(ex.notes||'');
@@ -22,7 +35,7 @@
   const hasTarget=Number.isFinite(target)&&target>=6&&target<=9;
   const weakPoint=link?.weakPointAdaptive===true&&link?.weakPointTechnique===true&&week>=1&&week<=3&&/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press|bulgarian split squat)$/i.test(String(ex.name||''));
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
-   prescribed:number(link?.prescribedReps),weakPoint,fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
+   prescribed:number(link?.prescribedReps),weakPoint,loadRule:loadRule(ex.name,ex),fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
    technical:!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
    recovery:!!link?.deloadSupport||(!Number.isFinite(week)&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(!link&&!legacy&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
  }
@@ -60,8 +73,8 @@
   if(goal===null)return improved?show('rpe','down','RPE improved — maintain load','Effort improved at the same load and repetitions. No prescribed repetition target is available; maintain the load or set a rep target before progressing.','positive'):null;
   if(reps>=goal&&weight>0)return show('weight','up','Consider increasing weight',
    'Completed '+weight+' kg × '+reps+' at RPE '+rpe+' (target '+target+'). Consider the next available increment only if technique and recovery permit.'+
-   (fixed?' Fixed prescription remains unchanged.':technical?' Keep secondary technical work controlled; do not chase heavy sets.':ctx.weakPoint?' Working-week weak-point strength uses bounded automatic progression.':'')+
-   (fixed||technical?' No values are changed automatically.':' Review the next set’s editable working weight.'));
+   (fixed?' Fixed prescription remains unchanged.':technical?' Keep secondary technical work controlled; do not chase heavy sets.':ctx.weakPoint&&ctx.loadRule?' Working-week weak-point strength uses bounded automatic progression.':'')+
+   (fixed||technical||!ctx.loadRule?' Choose the next available weight yourself. No values are changed automatically.':' Review the next set’s editable working weight.'));
   if(reps>=goal)return improved?show('rpe','down','RPE improved — maintain effort','Same bodyweight exercise and repetitions felt easier. No external weight increase is prescribed.','positive'):null;
   return show('reps','up','Consider increasing repetitions',
    'Consider reaching the prescribed '+goal+' reps at the current load if technique and effort permit. No values are changed automatically.');
@@ -84,7 +97,8 @@
   let pct=large?(gap>=2?.09:gap>=1?.075:.025):(gap>=2?.05:gap>=1?.04:.025);
   if(late)pct=Math.min(pct,.035);
   const maxKg=Math.min(ceiling,weight*(large&&!late?1.10:late?1.05:1.06));
-  const increment=step>0?step:large?5:.5;
+  const increment=step>0?step:loadRule(name)?.step;
+  if(!increment)return weight;
   const raw=weight*(1+pct);
   let next=offset+Math.round((raw-offset)/increment)*increment;
   if(next>maxKg+1e-7)next=offset+Math.floor((maxKg-offset)/increment+1e-8)*increment;
@@ -111,6 +125,7 @@
   const s=ex.sets[index];
   if(!s)return false;
   if(valid(s)&&ctx.target===null){initManual(ex);ctx=context(ex);}
+  if(!ctx.loadRule)return false; // Advisory arrow only; never invent a machine increment.
   if(ex.sets.slice(index+1).some(x=>working(x)&&x.done))return false;
   const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
   const candidates=ex.sets.slice(index+1).filter(next=>working(next)&&!next.done&&(next.rpe===''||next.rpe==null));
@@ -129,14 +144,12 @@
   }
   const first=ex.sets.find(valid),base=number(first?.weight);
   if(!(base>0&&weight>0))return false;
-  const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
-  const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const rule=equipment?.[key];
+  const rule=ctx.loadRule;
   const to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{
    late:ctx.week===4||ctx.week===5,
    ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,
-   step:ctx.weakPoint?(/bulgarian split squat/i.test(ex.name)?.5:2.5):Number(rule?.step)||0,
-   offset:ctx.weakPoint?0:Number(rule?.offset)||0});
+   step:rule.step,
+   offset:rule.offset});
   for(const next of candidates){
    const old=next.sxAdaptiveFrom,current=number(next.weight);
    if(old&&current!==old.to)continue;
@@ -178,12 +191,14 @@
   const same=completed.every(s=>number(s.weight)===weight);
   // Carry forward a successful final ramp load exactly; never double advance
   // from the last set, or use an unsuccessful / unlogged heavy attempt.
-  let next=weight;
+  let next=weight,increaseSuggested=false;
   if(last===anchor&&same&&completed.length>=count&&completed.every(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<target)){
    const low=Math.min(...completed.map(s=>number(s.reps))),effort=Math.max(...completed.map(s=>number(s.rpe)));
-   next=increaseKg(name,weight,low,effort,min,max,target,{late,step,offset});
+   const rule=step>0?{step,offset}:loadRule(name);
+   if(rule)next=increaseKg(name,weight,low,effort,min,max,target,{late,step:rule.step,offset:rule.offset});
+   else increaseSuggested=effort<target&&(low>=max||target-effort>=1.5);
   }
-  return {weight:next,previousKg:weight,reps,rpe,sets:successful.length,increased:next>weight};
+  return {weight:next,previousKg:weight,reps,rpe,sets:successful.length,increased:next>weight,increaseSuggested};
  }
  function recoveryExercise(ex,session){
   const link=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport||ex?.sxUserAddedCycle;
@@ -217,5 +232,5 @@
   for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}
   return true;
  }
- root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
+ root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,loadRule,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
 })(typeof window!=='undefined'?window:globalThis);

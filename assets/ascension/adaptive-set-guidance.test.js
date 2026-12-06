@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const window={};for(const f of ['assets/ascension/adaptive-set-guidance.js','assets/workouts/rpe-trend.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),{window});
 const api=window.SXAdaptiveSetGuidance,trend=window.SpartanXRpeTrend;
+// Known increments are explicit test equipment fixtures, not default gym assumptions.
+window.SXAscensionAdaptive={equipmentRules:()=>({legpress:{step:5,offset:0}})};
 const ex=(rpe,weight=68,reps=10,done=true)=>({name:'Lat Pulldown',notes:'AscensionX Adaptive Programming · Week 5 · 10 reps · Target RPE 6',sets:[{weight,reps,rpe,done,type:'Working Set'}]});
 const history=trend.historyIndex([{date:'2026-11-20',exercises:[ex(7.5)]}]);
 const ref=s=>trend.reference('Lat Pulldown',s,history,true);
@@ -73,6 +75,7 @@ const map=new Map([['spartx_db',JSON.stringify({sessions:history2})]]);
 window.localStorage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};
 window.addEventListener=()=>{};
 vm.runInNewContext(fs.readFileSync('assets/ascension/adaptive-programming.js','utf8'),{window});
+window.SXAscensionAdaptive.setEquipment('Leg Press',{step:5,offset:0},window.localStorage);
 const item={name:'Leg Press',sets:3,min:8,max:10,targetRpe:8};
 const nextCycle=window.SXAscensionAdaptive.recommend(item,'new-cycle',1,window.localStorage);
 assert.equal(nextCycle.suggestedKg,140,'New cycle carries final successful working load, not deload');
@@ -160,7 +163,7 @@ const unilateral=importSquat(3).find(e=>e.sxStrengthSizeCompanion.weakPointTechn
 assert.equal(Number(unilateral.sets[0].weight),24);
 assert.equal(unilateral.sxStrengthSizeCompanion.unilateral,true);
 Object.assign(unilateral.sets[0],{done:true,rpe:7});
-assert.equal(api.adjustNext(unilateral,0),true);assert.equal(Number(unilateral.sets[1].weight),25);
+assert.equal(api.adjustNext(unilateral,0),false);assert.equal(Number(unilateral.sets[1].weight),24);assert.equal(api.advise(unilateral).field,'weight');
 assert.equal(AX.plan('Back Squat',3,{},window.localStorage).filter(e=>e.name==='Bulgarian Split Squat').length,1);
 assert.equal(AX.plan('Back Squat',6,{},window.localStorage)[0].name,'Tempo Squat');
 assert.equal(AX.plan('Back Squat',6,{},window.localStorage)[0].targetRpe,6);
@@ -173,8 +176,9 @@ console.log('PASS: purposeful weak-point rotation, independent variation load hi
 
 const extension={name:'45° Back Extension',notes:'AscensionX Adaptive Programming · Back Squat · Week 1 · 3 × 10–12 reps · Target RPE 7 · Athlete-adjustable load · Suggested 36 kg. Retain established load; no blanket taper reduction.',sxStrengthSizeCompanion:{cycleId,week:1,adaptive:true,repsMin:10,repsMax:12,targetRpe:7,plannedSets:3},sets:[row(35,12,6,true),row(35,12),row(35,12)]};
 extension.sets.forEach(s=>s.sxManualWeight=true);
-assert.equal(api.adjustNext(extension,0),true,'Same manually entered baseline must not block adaptation');
-assert.equal(Number(extension.sets[0].weight),35);assert.equal(Number(extension.sets[1].weight),36.5);assert.equal(Number(extension.sets[2].weight),36.5);
+assert.equal(api.adjustNext(extension,0),false,'Unconfirmed back extension increments remain advisory');
+assert.equal(Number(extension.sets[0].weight),35);assert.equal(Number(extension.sets[1].weight),35);assert.equal(Number(extension.sets[2].weight),35);
+assert.equal(api.advise(extension).direction,'up');assert.match(api.advise(extension).detail,/Choose the next available weight yourself/);
 const leg160=leg();leg160.sets=[row(160,10,6.5,true),row(160),row(160)];
 assert.equal(api.adjustNext(leg160,0),true);
 assert.equal(Number(leg160.sets[1].weight),170);assert.equal(Number(leg160.sets[2].weight),170);
@@ -191,4 +195,24 @@ assert.equal(Number(leg160.sets[1].weight),170);
 const allGuard=leg();allGuard.sets=[row(160,10,6.5,true),row(160),row(160),row(160),row(160)];
 allGuard.sets[1].type='Warm-up';allGuard.sets[2].sxManualWeight=true;allGuard.sets[2].weight='150';allGuard.sets[3].rpe=8;
 assert.equal(api.adjustNext(allGuard,0),true);assert.equal(Number(allGuard.sets[1].weight),160);assert.equal(Number(allGuard.sets[2].weight),150);assert.equal(Number(allGuard.sets[3].weight),160);assert.equal(Number(allGuard.sets[4].weight),170);
-console.log('PASS: all remaining working sets propagate, same-weight manual baseline, back extension 35 → 36.5 kg, leg press 160 → 170 → 185, undo and explicit overrides.');
+console.log('PASS: verified equipment increments propagate, back extension stays advisory, leg press 160 → 170 → 185, undo and explicit overrides.');
+
+const cable={name:'Cable Crunch',sxStrengthSizeCompanion:{cycleId,week:1,adaptive:true,repsMin:12,repsMax:15,targetRpe:7,plannedSets:3},sets:[row(40,15,6,true),row(40,15),row(40,15)]};
+const beforeCable=JSON.stringify(cable.sets);
+assert.equal(api.adjustNext(cable,0),false);
+assert.equal(JSON.stringify(cable.sets),beforeCable);
+assert.equal(api.advise(cable).field,'weight');assert.equal(api.advise(cable).direction,'up');
+assert.match(api.advise(cable).detail,/No values are changed automatically/);
+const cableSession=api.sessionLoad('Cable Crunch',[row(40,15,6,true),row(40,15,6,true),row(40,15,6,true)],{min:12,max:15,target:7,count:3});
+assert.equal(cableSession.weight,40);assert.equal(cableSession.increaseSuggested,true);
+const manualCable=[row(40,15,6,true),row(45,15,7,true),row(45,14,7,true)];
+assert.equal(api.sessionLoad('Cable Crunch',manualCable,{min:12,max:15,target:7,count:3}).weight,45);
+AX.setEquipment('Leg Press',null,window.localStorage);
+const unknownPress=leg();unknownPress.sets=[row(160,10,6.5,true),row(160),row(160)];
+assert.equal(api.adjustNext(unknownPress,0),false);assert.equal(api.advise(unknownPress).direction,'up');
+assert.equal(Number(unknownPress.sets[1].weight),160);assert.equal(Number(unknownPress.sets[2].weight),160);
+AX.setEquipment('Cable Crunch',{step:5,offset:0,equipmentId:'gym-a'},window.localStorage);
+assert.equal(api.loadRule('Cable Crunch',cable),null);
+assert.equal(api.loadRule('Cable Crunch',{equipmentId:'gym-b'}),null);
+assert.equal(api.loadRule('Cable Crunch',{equipmentId:'gym-a'}).step,5);
+console.log('PASS: original suggestion arrow, no invented cable or machine loads, confirmed equipment identity and manually achieved load carryover.');

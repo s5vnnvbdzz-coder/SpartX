@@ -109,8 +109,10 @@
   const s=ex.sets[index];
   if(!s)return false;
   if(valid(s)&&ctx.target===null){initManual(ex);ctx=context(ex);}
-  const next=ex.sets.find((x,j)=>j>index&&working(x)&&!x.done);
-  if(!next||next.sxManualWeight||next.rpe!==''&&next.rpe!=null)return false;
+  const nextIndex=ex.sets.findIndex((x,j)=>j>index&&working(x));
+  const next=ex.sets[nextIndex];
+  if(ex.sets.slice(index+1).some(x=>working(x)&&x.done))return false;
+  if(!next||next.done||next.sxManualWeight||next.rpe!==''&&next.rpe!=null)return false;
   // Undo an unperformed suggestion when its source is unchecked or corrected.
   const old=next.sxAdaptiveFrom;
   if(old&&old.index!==index)return false;
@@ -122,7 +124,10 @@
   const first=ex.sets.find(valid),base=number(first?.weight);
   const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
   if(!(base>0&&weight>0))return false;
-  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:base*1.2});
+  const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
+  const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const rule=equipment?.[key];
+  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:base*1.2,step:Number(rule?.step)||0,offset:Number(rule?.offset)||0});
   // Preserve an intentionally higher planned load unless the app generated it.
   if(!old&&number(next.weight)>weight)return false;
   if(reps<ctx.min||rpe>=9.5){if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}return false;}
@@ -138,7 +143,12 @@
   const completed=(sets||[]).filter(s=>working(s)&&s.done===true&&number(s.weight)>0&&number(s.reps)>0);
   if(!completed.length)return null;
   const successful=completed.filter(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<=Math.min(9,target+.5));
-  if(!successful.length)return null;
+  if(!successful.length){
+   // Above-target but completed controlled work is a hold, never an automatic reduction.
+   const last=completed.at(-1),w=number(last.weight),r=number(last.reps),p=number(last.rpe);
+   if(completed.every(s=>number(s.weight)===w)&&valid(last)&&r>=min&&p<=9)return {weight:w,previousKg:w,reps:r,rpe:p,sets:completed.length,increased:false};
+   return null;
+  }
   const last=completed.at(-1),anchor=successful.at(-1);
   const weight=number(anchor.weight),reps=number(anchor.reps),rpe=number(anchor.rpe);
   const same=completed.every(s=>number(s.weight)===weight);
@@ -155,7 +165,7 @@
   const link=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport||ex?.sxUserAddedCycle;
   const main=(session?.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
   return !!(link?.deloadSupport||link?.weakPointTechnique||Number(link?.week)===6||Number(main?.week)===6||
-   [5,8].includes(Number(ex?.bodybuildingLink?.week))||/\\b(?:deload|recovery week)\\b/i.test(String(ex?.notes||'')));
+   Number(session?.cycleWeek)===4||[5,8].includes(Number(ex?.bodybuildingLink?.week??session?.bodybuildingLink?.week))||/\\b(?:deload|recovery week)\\b/i.test(String(ex?.notes||'')));
  }
  function seedManual(ex,history){
   if(!eligible(ex,context(ex)))return false;
@@ -170,10 +180,10 @@
   if(!last)return false;
   const first=ex.sets.find(s=>working(s)&&number(s.reps)>0),reps=number(first?.reps??last.reps);
   if(!(reps>0))return false;
-  ex.sxAdaptiveTarget={repsMin:reps,repsMax:reps,targetRpe:8};
   const count=ex.sets.filter(working).length;
   const result=sessionLoad(ex.name,previous.sets,{min:reps,max:reps,target:8,count});
   if(!result)return false;
+  ex.sxAdaptiveTarget={repsMin:reps,repsMax:reps,targetRpe:8};
   for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(reps);}
   return true;
  }

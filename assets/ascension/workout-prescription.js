@@ -161,6 +161,9 @@
  function warmupPlan(lift,week,top,step=2.5,oneRM=null){
   if(!LIFTS.includes(lift)||!Number.isInteger(week)||week<1||week>6||!Number.isFinite(top)||top<=WARMUP_STEP)return [];
   const grid=WARMUP_STEP,last=Math.floor((top-1e-8)/grid)*grid;
+  // Standard Olympic bars weigh 20 kg. Do not invent sub-bar loads.
+  const firstAllowed=20;
+  if(last<firstAllowed)return [];
   const max=Number(oneRM),known=Number.isFinite(max)&&max>0;
   const ratios=week===6?[.42,.58,.70,.82]:[.43,.61,.72,.82];
   const start=Math.max(top*ratios[0],known&&week!==6?Math.min(top*.60,max*.375):0);
@@ -169,14 +172,14 @@
   // loading weeks when there is room. Very small loads use fewer sets.
   if(week>=4&&week<=5&&top-ideal[3]>=Math.max(10,top*.13))ideal.push(top*(lift==='Bench Press'||lift==='Overhead Press'?.93:.915));
   const minGap=Math.min(5,top/10);
-  const maxCount=Math.floor(last/grid);
+  const maxCount=Math.floor((last-firstAllowed)/grid)+1;
   if(maxCount<ideal.length)ideal=ideal.slice(0,maxCount);
   if(!ideal.length)return [];
   const reps=[5,3,2,1,1],n=ideal.length;
   // Candidate windows around each ideal, including enough adjacent grid
   // choices to handle ties and closely spaced final sets. At most 9^5 paths.
   const choices=ideal.map((v,i)=>{
-   const lo=(i+1)*grid,hi=last-(n-1-i)*grid;
+   const lo=firstAllowed+i*grid,hi=last-(n-1-i)*grid;
    const mid=Math.max(lo,Math.min(hi,round(v,grid)));
    const a=[];
    for(let w=Math.max(lo,mid-20);w<=Math.min(hi,mid+20);w+=grid)a.push(w);
@@ -226,19 +229,21 @@
   const untouched=prefix.every(s=>s.done===false&&(s.rpe==null||s.rpe===''));
   const week=Number(link.week),top=Number(first.weight);
   if(untouched&&[424,425].includes(Number(link.warmupVersion))&&Number(oneRM)>0){
-   const old=legacyWarmupPlan(link.lift,week,top,step,Number(link.warmupVersion)===425?oneRM:null);
+   const old=legacyWarmupPlan(link.lift,week,top,Number(link.warmupStep)||2.5,Number(link.warmupVersion)===425?oneRM:null);
    const matches=old.length===prefix.length&&old.every((s,i)=>s.weight===Number(prefix[i].weight)&&s.reps===Number(prefix[i].reps));
    if(matches){
     const next=warmupPlan(link.lift,week,top,step,oneRM);
     if(next.length!==old.length||next.some((s,i)=>s.weight!==old[i]?.weight||s.reps!==old[i]?.reps)){
      sets.splice(0,index,...next.map(s=>({weight:String(s.weight),reps:String(s.reps),rpe:'',type:'Warm-up',done:false})));
-     link.warmupVersion=WARMUP_VERSION;return true;
+     link.warmupVersion=WARMUP_VERSION;link.warmupStep=WARMUP_STEP;return true;
     }
     return false;
    }
   }
   if(Number(link.warmupVersion)>=425)return false;
-  const next=bridgeSingle(link.lift,week,top,Number(last.weight),WARMUP_STEP);
+  const bridge=bridgeSingle(link.lift,week,top,Number(last.weight),WARMUP_STEP);
+  const next=bridge&&{...bridge,weight:Math.floor(bridge.weight/WARMUP_STEP)*WARMUP_STEP};
+  if(next&&next.weight<=Number(last.weight))return false;
   if(!next)return false;
   sets.splice(index,0,{weight:String(next.weight),reps:'1',rpe:'',type:'Warm-up',done:false});
   link.warmupVersion=WARMUP_VERSION;

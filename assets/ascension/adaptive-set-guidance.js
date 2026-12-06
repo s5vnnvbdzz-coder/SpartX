@@ -20,7 +20,7 @@
   const noteTarget=number(notes.match(/(?:Target RPE|RPE target)\s*[:=]?\s*(\d+(?:\.\d+)?)/i)?.[1]);
   const target=number(link?.targetRpe??(link?.targetRir!=null?10-number(link.targetRir):link?.rir!=null?10-number(link.rir):noteTarget));
   const hasTarget=Number.isFinite(target)&&target>=6&&target<=9;
-  const weakPoint=link?.weakPointAdaptive===true&&link?.weakPointTechnique===true&&week>=1&&week<=3&&/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||''));
+  const weakPoint=link?.weakPointAdaptive===true&&link?.weakPointTechnique===true&&week>=1&&week<=3&&/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press|bulgarian split squat)$/i.test(String(ex.name||''));
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
    prescribed:number(link?.prescribedReps),weakPoint,fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
    technical:!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
@@ -128,7 +128,7 @@
   const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
   const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const rule=equipment?.[key];
-  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,step:ctx.weakPoint?2.5:Number(rule?.step)||0,offset:ctx.weakPoint?0:Number(rule?.offset)||0});
+  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,step:ctx.weakPoint?(/bulgarian split squat/i.test(ex.name)?.5:2.5):Number(rule?.step)||0,offset:ctx.weakPoint?0:Number(rule?.offset)||0});
   // Preserve an intentionally higher planned load unless the app generated it.
   if(!old&&number(next.weight)>weight)return false;
   if(reps<ctx.min||rpe>=9.5){if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}return false;}

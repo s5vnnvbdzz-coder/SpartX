@@ -365,7 +365,20 @@
    const capacity=weight*(1+(doneReps+10-rpe)/30);
    const estimated=capacity/(1+(reps+10-target)/30);
    const cautious=recentMainFatigue(activeCycle(storage),storage)[['Bench Press','Overhead Press'].includes(ex.sourceLift)?'upper':'lower'];
-   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(estimated,cap)*(cautious?.95:1)/2.5+1e-8)*2.5;
+   const final=record.sets.at(-1),mixed=record.sets.some(s=>Number(s.weight)!==weight);
+   // A successful ramp becomes the next starting load; do not double advance.
+   // A homogeneous, fully completed low-effort exposure may earn a new increment.
+   let proposed=estimated;
+   if(doneReps===reps&&rpe<=target+.5&&!cautious){
+    proposed=weight;
+    if(!mixed&&final===last&&valid.length>=Number(ex.sets)&&valid.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<target)){
+     const effort=Math.max(...valid.map(s=>Number(s.rpe)));
+     proposed=global.SXAdaptiveSetGuidance?.increaseKg(ex.name,weight,reps,effort,reps,reps,target,{ceiling:weight*1.05,step:2.5})??weight;
+    }
+   }
+   // Do not increase after a failed or unlogged final attempt.
+   if(final!==last)proposed=Math.min(proposed,weight);
+   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(proposed,cap)*(cautious?.95:1)/2.5+1e-8)*2.5;
    if(!(kg>0))continue;
    return {suggestedKg:kg,confidence:'moderate',evidence:{previousKg:weight,previousReps:doneReps,previousRpe:rpe,date:new Date(record.when).toISOString(),sets:valid.length},loadSource:'variation-history'};
   }
@@ -573,9 +586,10 @@
   const replacements=lift==='Back Squat'?['Leg Extension','Bulgarian Split Squat']:lift==='Bench Press'?['Incline Dumbbell Press','Machine Chest Press']:lift==='Deadlift'?['Seated Leg Curl']:['Lateral Raise'];
   const i=base.findIndex(ex=>replacements.includes(ex.name));
   if(i<0)return base;
+  const targetRpe=[7,7.5,8][Number(week)-1];
   const technique={name:chosen.name,sets:Math.min(base[i].sets,chosen.sets),min:chosen.reps,max:chosen.reps,targetReps:chosen.reps,
-   rir:4,targetRpe:chosen.targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,replacedExercise:base[i].name,
-   reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; weekly coverage check restores any missing dedicated stimulus. '+chosen.cue+' Reduce or skip if painful or above RPE 6.'};
+   rir:10-targetRpe,targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,weakPointAdaptive:true,replacedExercise:base[i].name,
+   reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; weekly coverage check restores any missing dedicated stimulus. '+chosen.cue+' Stop or adjust if technique deteriorates, pain occurs or the target effort is exceeded.'};
   const loading=techniqueLoad(technique,cycleId,Number(week),storage);
   if(loading)Object.assign(technique,loading,{reason:technique.reason+' Load estimated from the latest comparable variation performance.'});
   else technique.loadSource='parent-tm-fallback';

@@ -178,13 +178,19 @@
   if(!previous)return false;
   const last=previous.sets.filter(s=>valid(s)&&number(s.weight)>0&&number(s.rpe)<=8.5).at(-1);
   if(!last)return false;
+  const prior=context(previous);
   const first=ex.sets.find(s=>working(s)&&number(s.reps)>0),reps=number(first?.reps??last.reps);
   if(!(reps>0))return false;
+  // An explicit routine target inside the prior range does not invalidate a
+  // successful lower-end set. Inherit that range and effort; a changed target
+  // outside it is a different prescription and must be evaluated separately.
+  const inherit=prior?.min!=null&&prior?.max!=null&&(!first||(reps>=prior.min&&reps<=prior.max));
+  const min=inherit?prior.min:reps,max=inherit?prior.max:reps,target=inherit&&prior.target!=null?prior.target:8;
   const count=ex.sets.filter(working).length;
-  const result=sessionLoad(ex.name,previous.sets,{min:reps,max:reps,target:8,count});
+  const result=sessionLoad(ex.name,previous.sets,{min,max,target,count});
   if(!result)return false;
-  ex.sxAdaptiveTarget={repsMin:reps,repsMax:reps,targetRpe:8};
-  for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(reps);}
+  ex.sxAdaptiveTarget={repsMin:min,repsMax:max,targetRpe:target};
+  for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}
   return true;
  }
  root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});

@@ -893,7 +893,7 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
 <script src="../assets/ascension/load-guard.js?v=338"></script>
 <script src="../assets/ascension/workout-prescription.js?v=425"></script>
 <script src="../assets/ascension/cycle-progression.js?v=468"></script>
-<script src="../assets/ascension/cycle-intelligence.js?v=469"></script>
+<script src="../assets/ascension/cycle-intelligence.js?v=473"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='ascensionx_strength_v1';
@@ -2358,7 +2358,13 @@ function ascReviewShow(index){
    const p=I.techniqueChoice(item.lift,assessment,recovery);
    if(!p){add('Balanced assistance · no technique replacement selected.');continue}
    add(p.labels.join(' · ')+'. '+p.cue);
-   if(p.name&&p.working)add('Weeks 1–3: '+p.name+' · 2 × 3 · '+p.tmPercent+'% TM · RPE 6, initial substitution: '+p.replacement+'. Weekly coverage validation restores missing dedicated work. Weeks 4–5 retain normal taper; Week 6 uses light technique work.');
+   if(p.name&&p.working){
+    for(const week of [1,2,3]){
+     const v=I.techniqueChoice(item.lift,assessment,recovery,week);
+     add('Week '+week+': '+v.name+' · '+v.sets+' × '+v.reps+(v.unilateral?' per side':'')+' · RPE '+v.targetRpe+' · '+(v.unilateral?'History or choose load':'History-based load; '+v.tmPercent+'% TM fallback'));
+    }
+    add('Weeks 4–5: normal taper. Week 6: light technique. Weekly coverage retained.');
+   }
    else if(p.name)add('Week 6: '+p.name+' · light technique only; normal working-week assistance retained.');
    else add('Existing working sets retain grip practice; no extra exercise.');
   }
@@ -2370,7 +2376,7 @@ function ascReviewShow(index){
    for(const r of result.coverage.checks)add(r.muscle+' · '+r.pattern+' · '+r.sets+' dedicated sets'+(r.status==='gap'?' · REVIEW REQUIRED':' · covered')+(r.exercises.length?' · '+r.exercises.map(e=>e.name+' ('+e.sets+')').join(', '):''));
    add('Dedicated set floors are conservative starting points, not proof of optimal growth. Compound and indirect exposure counted separately.');
    add('Actual Week 1 assistance','h3');
-   for(const slot of result.slots){add(slot.lift||'Support day','h4');for(const ex of slot.exercises)add(ex.name+' · '+ex.sets+' × '+(ex.targetReps||ex.min)+' · RPE '+ex.targetRpe+(ex.coverageRestored?' · coverage restored':'')+(ex.tmPercent?' · '+ex.tmPercent+'% TM':Number(ex.suggestedKg)>0?' · '+kg(ex.suggestedKg):' · choose load'));}
+   for(const slot of result.slots){add(slot.lift||'Support day','h4');for(const ex of slot.exercises)add(ex.name+' · '+ex.sets+' × '+(ex.targetReps||ex.min)+' · RPE '+ex.targetRpe+(ex.coverageRestored?' · coverage restored':'')+(ex.loadSource==='variation-history'?' · '+kg(ex.suggestedKg)+' · history-based':ex.tmPercent?' · '+ex.tmPercent+'% TM':Number(ex.suggestedKg)>0?' · '+kg(ex.suggestedKg):' · choose load'));}
   }else add('Coverage preview unavailable. Review the actual programme before training.');
   add('Recovery: '+recovery+' · '+approvedAssistance.length+' approved assistance set reductions. Adaptive assistance will be active for this optimised cycle.');
  }
@@ -2471,7 +2477,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=156').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=157').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2485,9 +2491,9 @@ init();
 <script src="../assets/science/evidence-engine.js?v=443"></script>
 <script src="../assets/science/volume-intelligence.js?v=443"></script>
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
-<script src="../assets/ascension/adaptive-set-guidance.js?v=472"></script>
-<script src="../assets/ascension/adaptive-programming.js?v=472"></script>
-<script src="../assets/bodybuilding/ascension-companion.js?v=470"></script>
+<script src="../assets/ascension/adaptive-set-guidance.js?v=473"></script>
+<script src="../assets/ascension/adaptive-programming.js?v=473"></script>
+<script src="../assets/bodybuilding/ascension-companion.js?v=473"></script>
 
 <script id="sx-ascension-first-party-route">
 /* First-party AscensionX programme page — no iframe or duplicate cycle. */

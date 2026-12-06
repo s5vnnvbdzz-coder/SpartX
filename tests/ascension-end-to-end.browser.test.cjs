@@ -89,6 +89,9 @@ async function run(type,device){
   await page.locator('#sxAscensionManage').click();
   await page.waitForFunction(()=>document.getElementById('cycleEditorBackdrop')?.classList.contains('open'));
   fail(await page.locator('#sxAscAdaptiveEnabled').isChecked(),'Manage Cycle retains adaptive toggle');
+  assert.equal(await page.locator('#sxAscEquipmentSettings').count(),0);
+  assert.doesNotMatch(await page.locator('#sxAscAdaptivePreview').innerText(),/Spartan Intelligence:|MON ·|TUE ·|WED ·|THU ·|FRI ·/);
+  for(const el of await page.locator('.sx-adaptive-exercise-why').all())assert.match(await el.innerText(),/^Consider increasing weight by [0-9.]+%\.$/);
   await page.locator('#cycleEditorClose').click();
   await page.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout'&&
     !document.getElementById('sxAscensionQuickCard')?.hidden);
@@ -343,6 +346,12 @@ async function run(type,device){
   const old=await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
   await page5.locator('#sxAscensionContinue').click();
   await page5.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
+  await page5.locator('#cycleReviewBackdrop button[aria-label="Back to Workout"]').click();
+  await page5.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout'&&!document.getElementById('sxAscensionQuickCard')?.hidden);
+  assert.equal(await page5.locator('#sxAscensionEmpty').isHidden(),true);
+  assert.deepEqual(await page5.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs),old.logs);
+  await page5.locator('#sxAscensionContinue').click();
+  await page5.waitForFunction(()=>document.getElementById('cycleReviewBackdrop')?.classList.contains('open'));
   assert.equal(await page5.locator('#ascNextTm0').inputValue(),'180');
   await page5.locator('#ascReviewNext').click();
   await page5.locator('[data-asc-weak-lift="Back Squat"][value="hips-first"]').check();
@@ -350,6 +359,8 @@ async function run(type,device){
   await page5.locator('[data-asc-weak-lift="Deadlift"][value="none"]').check();
   await page5.locator('#ascReviewNext').click();
   assert.match(await page5.locator('[data-asc-review-stage="2"]').innerText(),/Leg Press/);
+  assert.equal(await page5.locator('.sx-compact-assistance').first().evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+  assert.doesNotMatch(await page5.locator('[data-asc-review-stage="2"]').innerText(),/same-session untagged assistance/);
   for(let i=0;i<2;i++)await page5.locator('#ascReviewNext').click();
   assert.equal(await page5.locator('#ascApproveNextCycle').textContent(),'Apply optimisation to current cycle');
   await page5.locator('#ascApproveNextCycle').click();

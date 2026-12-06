@@ -161,6 +161,7 @@
             targetRir:item.rir,targetRpe:rpe,repsMin:item.min,repsMax:item.max,plannedSets:item.sets,
             prescribedReps:reps,prescribedKg:prescribedKg>0?prescribedKg:null,
             prescriptionEvidence:item.evidence||null,prescriptionConfidence:item.confidence||null,
+            ...(item.coveragePattern?{coveragePattern:item.coveragePattern,coverageRestored:item.coverageRestored===true}:null),
             ...(fixedRdl?{fixedDeadliftRdl:true,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,
               trainingMaxPercent:45}:null),
             ...(technique?{weakPointTechnique:true,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,trainingMaxPercent:item.tmPercent}:null),

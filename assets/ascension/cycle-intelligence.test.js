@@ -137,7 +137,7 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
   assert(!A.plan(lift,4,{},storage).some(e=>e.weakPointTechnique));
   assert(A.plan(lift,6,{},storage).every(e=>e.deloadSupport&&e.sets<=2&&e.targetRpe===6));
  }
- const dl=A.plan('Deadlift',1,{},storage);assert.equal(dl[0].name,'Romanian Deadlift');assert.equal(dl[0].sets,3);assert.equal(dl[0].tmPercent,45);assert.equal(dl.length,3);
+ const dl=A.plan('Deadlift',1,{},storage);assert.equal(dl[0].name,'Romanian Deadlift');assert.equal(dl[0].sets,3);assert.equal(dl[0].tmPercent,45);assert.equal(dl.length,4);assert(dl.some(e=>e.name==='Seated Leg Curl'&&e.sets===3&&e.coverageRestored));
  assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['none']},'normal'),null);
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['off-floor']},'limited').working,false);
@@ -176,5 +176,31 @@ check('previous cycle evidence and absolute TM selection are idempotent',()=>{
  assert.equal(make(175,175).selected,180);assert.equal(make(180,175).selected,180);
  assert.equal(make(180,175,175).selected,175);assert.equal(make(180,null).selected,180);
  assert.equal(I.previousTrainingMax(state,prior,'Bench Press',sessions),null);
+});
+check('weekly dedicated coverage survives technique changes, uses conservative doses and does not mutate history',()=>{
+ const fresh=JSON.stringify({cycle:{created:next,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1])),trainingMaxes:{'Back Squat':180,'Bench Press':150,'Deadlift':205},optimisation:{stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':['off-floor']},recovery:'normal'}},logs:fixture});
+ const {I,storage,window,ctx}=boot({'ascensionx_strength_v1':fresh});
+ for(const relative of ['selection-quality.js','adaptive-programming.js','../science/volume-intelligence.js','workout-prescription.js','../bodybuilding/ascension-companion.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,relative),'utf8'),ctx,{filename:relative});
+ const A=window.SXAscensionAdaptive;
+ for(const days of [3,4,5]){
+  A.save({enabled:true,focus:'strength',days},storage);
+  for(const week of [1,2,3,4,5,6]){
+   const slots=A.weeklyVolumePlan(A.activeCycle(storage),A.read(next,storage),week,storage);
+   const audit=A.coverageAudit(slots,lifts,week);assert(audit.complete,JSON.stringify(audit));
+   if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
+   else{assert(slots.flatMap(s=>s.exercises).every(e=>e.deloadSupport&&e.sets<=2));}
+   if(week<=3){assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
+  }
+ }
+ A.save({enabled:true,focus:'strength',days:4},storage);
+ const imported=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId:next,exercise:'Deadlift',week:1,tm:205},[],storage);
+ assert(imported.some(e=>e.name==='Paused Deadlift'&&e.sxStrengthSizeCompanion.weakPointTechnique));
+ assert(imported.some(e=>e.name==='Seated Leg Curl'&&e.sxStrengthSizeCompanion.coveragePattern==='knee-flexion'&&e.sets.length>=2));
+ const before=JSON.stringify(storage.snapshot());
+ const preview=A.previewOptimisation(JSON.parse(fresh),{inPlace:true,stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':['off-floor']},recovery:'normal',trainingMaxes:{'Back Squat':180,'Bench Press':150,'Deadlift':205}},storage);
+ assert(preview.coverage.complete);assert.equal(JSON.stringify(storage.snapshot()),before);
+ const low=A.previewOptimisation(JSON.parse(fresh),{inPlace:true,stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':['off-floor']},recovery:'limited'},storage);
+ assert(low.coverage.complete);assert(!low.slots.flatMap(s=>s.exercises).some(e=>e.weakPointTechnique));
+ assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
 });
 console.log('Passed '+count+' AscensionX cycle-intelligence checks.');

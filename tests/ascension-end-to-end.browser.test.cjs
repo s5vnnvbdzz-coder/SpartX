@@ -285,7 +285,7 @@ async function run(type,device){
    await page4.locator('#ascReviewNext').click();
    await page4.locator('[data-asc-weak-lift="Back Squat"][value="hips-first"]').check();
    await page4.locator('[data-asc-weak-lift="Bench Press"][value="off-chest"]').check();
-   await page4.locator('[data-asc-weak-lift="Deadlift"][value="none"]').check();
+   await page4.locator('[data-asc-weak-lift="Deadlift"][value="off-floor"]').check();
    for(const el of await page4.locator('[data-asc-weak-lift="Overhead Press"][value="none"]').all())await el.check();
    await page4.locator('#ascReviewNext').click();
    await page4.locator('#ascReviewNext').click();
@@ -293,6 +293,8 @@ async function run(type,device){
    assert.equal(await page4.locator('#ascApproveNextCycle').isVisible(),true);
    assert.match(await page4.locator('#ascOptimisedPreview').innerText(),/Tempo Squat/);
    assert.match(await page4.locator('#ascOptimisedPreview').innerText(),/Paused Bench Press/);
+   assert.match(await page4.locator('#ascOptimisedPreview').innerText(),/Hamstrings · knee-flexion · [23] dedicated sets/);
+   assert.match(await page4.locator('#ascOptimisedPreview').innerText(),/Seated Leg Curl/);
   assert.equal(await page4.locator('#cycleEditorBackdrop').evaluate(el=>el.classList.contains('open')),false);
   const after=await page4.evaluate(()=>JSON.parse(localStorage.getItem('ascensionx_strength_v1')));
   assert.equal(after.cycle.created,before.cycle.created);
@@ -315,7 +317,10 @@ async function run(type,device){
   assert.deepEqual(renewed.saved.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
   assert(renewed.squat.some(e=>e.name==='Tempo Squat'&&e.weakPointTechnique));
   assert(renewed.bench.some(e=>e.name==='Paused Bench Press'&&e.weakPointTechnique));
-  assert(!renewed.deadlift.some(e=>e.weakPointTechnique),'No sticking point retains baseline');
+  assert(renewed.deadlift.some(e=>e.name==='Paused Deadlift'&&e.weakPointTechnique));
+  assert(renewed.deadlift.some(e=>e.name==='Seated Leg Curl'&&e.coverageRestored&&e.sets>=2));
+  assert(renewed.squat.some(e=>e.name==='Leg Extension'&&e.sets>=2));
+  assert(renewed.bench.some(e=>e.name==='Cable Crossover'&&e.sets>=2));
   const technique=renewed.imported.find(e=>e.name==='Tempo Squat');
   assert(technique&&technique.sxStrengthSizeCompanion.weakPointTechnique);
   assert.equal(technique.sets.length,2);

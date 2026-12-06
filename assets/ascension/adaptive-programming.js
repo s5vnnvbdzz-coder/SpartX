@@ -73,6 +73,7 @@
   'Hack Squat':{name:'Hack Squat',sets:3,min:8,max:10,rir:2,rest:150,muscles:'quadriceps and glutes',cost:2,
    cue:'Controlled deep knee bend with a stable torso; use the machine range that feels comfortable.'},
   'Cable Curl':{name:'Cable Curl',sets:4,min:10,max:15,rir:3,rest:75,muscles:'biceps',cost:1},
+  'Cable Crossover':{name:'Cable Crossover',sets:2,min:12,max:15,rir:4,rest:75,muscles:'chest',cost:1,cue:'Use light controlled resistance in a comfortable pain-free range. Skip or substitute if shoulder symptoms occur.'},
   'Bulgarian Split Squat':{name:'Bulgarian Split Squat',sets:3,min:8,max:10,rir:3,rest:120,
    muscles:'quadriceps and glutes',cost:2,
    cue:'Controlled unilateral knee-dominant work for quad and hip development. Each side counts as one set.'},
@@ -534,8 +535,8 @@
   const i=base.findIndex(ex=>replacements.includes(ex.name));
   if(i<0)return base;
   const technique={name:chosen.name,sets:Math.min(base[i].sets,chosen.sets),min:chosen.reps,max:chosen.reps,targetReps:chosen.reps,
-   rir:4,targetRpe:chosen.targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,
-   reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; no extra sets. '+chosen.cue+' Reduce or skip if painful or above RPE 6.'};
+   rir:4,targetRpe:chosen.targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,replacedExercise:base[i].name,
+   reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; weekly coverage check restores any missing dedicated stimulus. '+chosen.cue+' Reduce or skip if painful or above RPE 6.'};
   return base.map((ex,j)=>j===i?technique:ex);
  }
  function plan(lift,week,opts={},storage=global.localStorage){
@@ -737,13 +738,92 @@
   const rec=recommend(item,cycle.id,week,storage);
   return {...item,...rec,reason:'Substitute-specific prescription; '+(info&&originalInfo&&info.primary!==originalInfo.primary?'Different primary muscle from original; review weekly coverage. ':'')+rec.reason};
  }
+ // Dedicated pattern exposure is distinct from compound and fractional
+ // indirect volume. Two sets is a conservative floor, not an optimal dose.
+ const COVERAGE_RULES=[
+  {lift:'Back Squat',key:'knee-extension',muscle:'Quads',name:'Leg Extension',match:/^(?:legextension|singlelegextension|machinelegextension)$/},
+  {lift:'Deadlift',key:'knee-flexion',muscle:'Hamstrings',name:'Seated Leg Curl',match:/^(?:seatedlegcurl|lyinglegcurl|standinglegcurl|legcurl|pronelegcurl|nordiccurl|nordichamstringcurl)$/},
+  {lift:'Bench Press',key:'chest-adduction',muscle:'Chest',name:'Cable Crossover',match:/^(?:cablecrossover|cablechestfly|cablefly|singlearmcablefly|pecdeck|machinechestfly|chestfly|dumbbellfly|inclinedumbbellfly|flatdumbbellfly)$/},
+  {lift:'Overhead Press',key:'lateral-delt',muscle:'Shoulders',name:'Lateral Raise',match:/^(?:lateralraise|dumbbelllateralraise|cablelateralraise|machinelateralraise|singlearmcablelateralraise)$/}
+ ];
+ function coverageAudit(slots,lifts,week){
+  const all=(slots||[]).flatMap(slot=>(slot.exercises||[]).map(e=>({slot,e})));
+  const checks=COVERAGE_RULES.filter(r=>lifts.includes(r.lift)).map(r=>{
+   const matches=all.filter(({e})=>!e.weakPointTechnique&&!e.deloadSupport&&r.match.test(norm(e.name)));
+   const sets=matches.reduce((n,{e})=>n+Math.max(0,Number(e.sets)||0),0);
+   return {key:r.key,muscle:r.muscle,pattern:r.key,minimum:Number(week)===6?0:2,sets,
+    exercises:matches.map(({slot,e})=>({name:e.name,sets:e.sets,lift:slot.lift||'Support'})),
+    status:Number(week)===6?'deload':sets>=2?'covered':'gap'};
+  });
+  const V=global.SXVolumeIntelligence,main=global.SXAscensionPrescription?.PLAN?.[Number(week)-1];
+  const exposure=V&&main?V.countExposure(slots.map(slot=>({exercises:[
+    ...(slot.lift?[{name:slot.lift,sets:main.deload?3:1+main.backSets}]:[]),...slot.exercises]}))):null;
+  return {checks,exposure,complete:checks.every(r=>r.status!=='gap'),method:'Two-set dedicated pattern floor in loading weeks; normal restoration aims for three, reduced for recovery. Not an optimal-volume claim.'};
+ }
+ function repairMuscularCoverage(slots,c,prefs,week,storage){
+  if(week>=6||week<1)return slots;
+  // Existing unreviewed programmes and logged sessions stay untouched.
+  let cycle;
+  try{cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle}catch(_){return slots}
+  if(cycle?.created!==c.id||!cycle.optimisation)return slots;
+  const fatigue=recentMainFatigue(c,storage),limited=cycle.optimisation.recovery==='limited';
+  for(const rule of COVERAGE_RULES.filter(r=>c.lifts.includes(r.lift))){
+   const check=coverageAudit(slots,c.lifts,week).checks.find(x=>x.key===rule.key);
+   if(!check||check.status!=='gap')continue;
+   const host=slots.find(slot=>slot.lift===rule.lift);
+   if(!host)continue;
+   const region=['Back Squat','Deadlift'].includes(rule.lift)?'lower':'upper';
+   const cautious=limited||fatigue[region]||week>=4;
+   const replaced=host.exercises.find(e=>e.weakPointTechnique);
+   const approved=global.SXAscensionCycleIntelligence?.adjustment?.(c.id,rule.name,storage)||0;
+   const target=cautious||approved<0||rule.key==='chest-adduction'?2:3;
+   const existing=slots.flatMap(slot=>slot.exercises).find(e=>!e.weakPointTechnique&&rule.match.test(norm(e.name)));
+   if(existing){
+    if(check.sets<2&&Number(existing.sets)>0){
+     existing.sets+=2-check.sets;
+     existing.coveragePattern=rule.key;
+     const rec=recommend(existing,c.id,week,storage);
+     Object.assign(existing,rec,{reason:rec.reason+' Dedicated coverage: preserve two planned sets.'});
+    }
+    continue;
+   }
+   const base=dose(itemFor(rule.name),week,prefs.focus,rule.lift,c.id,storage);
+   if(!base)continue;
+   const targetRpe=cautious||rule.key==='chest-adduction'?6:7;
+   const ex={...base,sets:target,min:rule.key==='chest-adduction'?12:base.min,
+    targetRpe,rir:10-targetRpe,coveragePattern:rule.key,coverageRestored:true};
+   const rec=recommend(ex,c.id,week,storage);
+   Object.assign(ex,rec,{reason:rec.reason+' Muscular coverage: '+rule.muscle+' needs dedicated '+rule.key+' work; compound and technical sets do not replace this pattern. '+(base.cue||'Use controlled repetitions.')+(cautious?' Recovery-limited two-set dose.':'')});
+   const swap=rule.key==='knee-extension'&&!replaced?host.exercises.findIndex(e=>e.name==='Bulgarian Split Squat'):-1;
+   if(swap>=0){ex.reason+=' Replaces Bulgarian Split Squat rather than adding volume.';host.exercises.splice(swap,1,ex);}
+   else{ex.reason+=' Restores missing dedicated exposure; at most one coverage exercise per primary lift.';host.exercises.push(ex);}
+  }
+  return slots;
+ }
+ // Same Week 1 planner as the live importer, but a read-through storage
+ // overlay means preview never writes actual training data.
+ function previewOptimisation(source,options={},storage=global.localStorage){
+  const I=global.SXAscensionCycleIntelligence,c=source?.cycle;
+  if(!c?.created||!I)return null;
+  const values=new Map(),scratch={getItem:key=>values.has(key)?values.get(key):storage.getItem(key),setItem:(key,value)=>values.set(key,String(value))};
+  const id=options.inPlace?c.created:new Date(Math.max(Date.now(),Date.parse(c.created)+1)).toISOString();
+  const oldPrefs=read(c.created,storage),lifts=c.exercises.slice();
+  const cycle={...c,created:id,currentWeek:1,weeks:Object.fromEntries(lifts.map(l=>[l,1])),
+   trainingMaxes:{...c.trainingMaxes,...options.trainingMaxes},optimisation:{stickingPoints:options.stickingPoints,recovery:options.recovery}};
+  scratch.setItem(CYCLE_KEY,JSON.stringify({...source,cycle,draft:null}));
+  save({enabled:true,focus:oldPrefs.focus||'strength',days:Math.max(lifts.length,oldPrefs.days||4)},scratch);
+  const previous=options.inPlace?(c.previousCycleId||c.optimisation?.previousCycleId||c.created):c.created;
+  I.saveApproved(id,previous,options.approvedAssistance||[],scratch);
+  const active=activeCycle(scratch),prefs=read(id,scratch),slots=weeklyVolumePlan(active,prefs,1,scratch);
+  return {slots,coverage:coverageAudit(slots,lifts,1)};
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
   const V=global.SXVolumeIntelligence;
   const primary=global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return slots;
+  if(!V||!primary||w<1||w>=6)return repairMuscularCoverage(slots,c,prefs,w,storage);
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -784,7 +864,7 @@
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return slots;
+  return repairMuscularCoverage(slots,c,prefs,w,storage);
  }
  function buildLiftPlan(lift,week,focus,cycleId,storage=global.localStorage,context=null){
   const active=context||activeCycle(storage);
@@ -1171,7 +1251,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,substitutePrescription,weeklyVolumePlan,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,substitutePrescription,weeklyVolumePlan,coverageAudit,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(window);

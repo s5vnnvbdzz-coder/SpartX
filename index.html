@@ -3346,7 +3346,7 @@ window.openExerciseActions=i=>{
  if(!sessionActive||!Number.isInteger(i)||!work[i])return;
  sxActiveActionsUI?.openMenu(i);
 };
-window.setVal=(i,j,k,v)=>{if(k===0&&editingSessionId===null&&!work[i].sets[j].done){work[i].sets[j].sxManualWeight=true;delete work[i].sets[j].sxAdaptiveFrom;}if(isBenchStaticHold(work[i].name)&&k===1){const s=work[i].sets[j];s.durationSeconds=v===''?'':Math.min(600,Math.max(0,Math.floor(Number(v)||0)));s.reps=0;s.type='Isometric Hold';saveDraft();updateLiveStats();return;}work[i].sets[j][['weight','reps','rpe'][k]]=k===0?(v===''?'':weightValueToKg(+v).toFixed(3)):v;if(k===2&&editingSessionId===null&&work[i].sets[j].done)window.SXAdaptiveSetGuidance?.adjustNext(work[i],j);saveDraft();updateLiveStats();refreshLiveAchievementBadge(i)};
+window.setVal=(i,j,k,v)=>{if(k===0&&editingSessionId===null&&!work[i].sets[j].done){work[i].sets[j].sxManualWeight=true;delete work[i].sets[j].sxAdaptiveFrom;}if(isBenchStaticHold(work[i].name)&&k===1){const s=work[i].sets[j];s.durationSeconds=v===''?'':Math.min(600,Math.max(0,Math.floor(Number(v)||0)));s.reps=0;s.type='Isometric Hold';saveDraft();updateLiveStats();return;}work[i].sets[j][['weight','reps','rpe'][k]]=k===0?(v===''?'':weightValueToKg(+v).toFixed(3)):v;if(k===2&&editingSessionId===null&&work[i].sets[j].done)sxApplyContinuousLoading(i,j);saveDraft();updateLiveStats();refreshLiveAchievementBadge(i)};
 let pendingSetType=null;window.openSetTypeSheet=(i,j)=>{pendingSetType={i,j};const sheet=$('setTypeSheet');sheet.classList.add('is-open');sheet.setAttribute('aria-hidden','false');};window.closeSetTypeSheet=()=>{const sheet=$('setTypeSheet');sheet.classList.remove('is-open');sheet.setAttribute('aria-hidden','true');pendingSetType=null;};$('setTypeSheet').querySelectorAll('[data-set-type]').forEach(btn=>btn.addEventListener('click',()=>{if(!pendingSetType)return;const {i,j}=pendingSetType;closeSetTypeSheet();window.setType(i,j,btn.dataset.setType);}));
 function updateRpeComparisonPreview(value){
  const status=$('rpeSheetComparison');
@@ -3539,6 +3539,12 @@ function updateFloatingRestTimer(){
   'SUPERSET · NEXT: '+work[timer.nextSupersetIndex].name:
   'REST · '+(work[activeRestExercise]?.name||'WORKOUT')+(timer.phase?' · '+timer.phase:'');
 }
+function sxApplyContinuousLoading(i,j){
+ if(editingSessionId!==null||!sessionActive)return false;
+ // Also protect unlinked exercises added to a recovery session.
+ if(Number(activeCycle?.week)===4||work.some(e=>Number(e.ascensionLink?.week)===6))return false;
+ return window.SXAdaptiveSetGuidance?.adjustNext(work[i],j)===true;
+}
 window.completeSet=(i,j,done)=>{
  restPreviewExercise=i;
  work[i].sets[j].done=done;
@@ -3555,7 +3561,7 @@ window.completeSet=(i,j,done)=>{
  }
  if(done&&editingSessionId===null&&(!window.SpartanXCardio?.isCardio(work[i].name)||
   window.SXActiveExerciseActions?.badge(work,i)))startRest(i,j);
- if(editingSessionId===null&&window.SXAdaptiveSetGuidance?.adjustNext(work[i],j))renderWork();
+ if(sxApplyContinuousLoading(i,j))renderWork();
  refreshLiveAchievementBadge(i);
  updateLiveStats();saveDraft();
 };
@@ -4041,10 +4047,11 @@ window.SpartanXStartPowerbuildingSupportSession=function(payload){
   notes:'Powerbuilding support · Week '+schedule.week+' · '+ex.min+'–'+ex.max+
    ' reps · '+ex.rir+' RIR · Target RPE '+(10-ex.rir),
   sxPowerbuildingSupport:{cycleId:cycle.id,week:schedule.week,day:slot.day,
-   repsMin:ex.min,repsMax:ex.max,rir:ex.rir,
+   repsMin:ex.min,repsMax:ex.max,rir:ex.rir,targetRpe:ex.targetRpe??(10-ex.rir),
+   weakPointTechnique:!!ex.weakPointTechnique,deloadSupport:!!ex.deloadSupport,trainingMaxPercent:ex.tmPercent||null,
    plannedSets:ex.sets,plannedExerciseCount:slot.exercises.length},
   sets:Array.from({length:ex.sets},()=>({
-   weight:'',reps:String(ex.min),rpe:'',type:'Working Set',done:false
+   weight:Number(ex.suggestedKg)>0?String(ex.suggestedKg):'',reps:String(ex.targetReps||ex.min),rpe:'',type:'Working Set',done:false
   }))
  }));
  libraryMode='workout';activeCycle=null;
@@ -4632,7 +4639,7 @@ window.pickExercise=name=>{
  const context=main?.ascensionLink||support?.sxStrengthSizeCompanion||support?.sxPowerbuildingSupport;
  work.push({name,rest:120,notes:'',...(context&&editingSessionId===null?{sxUserAddedCycle:{cycleId:context.cycleId,week:Number(context.week),lift:context.lift||context.sourceLift||'',role:'additional'}}:{}),sets:window.SpartanXCardio?.isCardio(name)?
   [window.SpartanXCardio.blank()]:Array.from({length:3},()=>isBenchStaticHold(name)?({weight:'',reps:0,durationSeconds:'',rpe:'',type:'Isometric Hold',done:false}):({weight:'',reps:'',rpe:'',type:'Working Set',done:false}))});
- if(editingSessionId===null)window.SXAdaptiveSetGuidance?.seedManual(work.at(-1),db.sessions||[]);
+ if(editingSessionId===null&&Number(activeCycle?.week)!==4&&!work.some(e=>Number(e.ascensionLink?.week)===6))window.SXAdaptiveSetGuidance?.seedManual(work.at(-1),db.sessions||[]);
  switchScreen('activeWorkout');renderWork();focusLastWorkoutExercise();
  beginSessionClock();updateMinimizedSession();saveDraft();
 };
@@ -5838,7 +5845,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 })();
 </script>
 <script src="./assets/bodybuilding/programme-model.js?v=5"></script>
-<script src="./assets/bodybuilding/adaptive-engine.js?v=301"></script>
+<script src="./assets/bodybuilding/adaptive-engine.js?v=472"></script>
 <script src="./assets/bodybuilding/decision-engine.js?v=457"></script>
 <script src="./assets/bodybuilding/decision-policy.js?v=306"></script>
 <script src="./assets/bodybuilding/decision-panels.js?v=457"></script>

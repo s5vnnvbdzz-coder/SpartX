@@ -893,7 +893,7 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
 <script src="../assets/ascension/load-guard.js?v=338"></script>
 <script src="../assets/ascension/workout-prescription.js?v=425"></script>
 <script src="../assets/ascension/cycle-progression.js?v=468"></script>
-<script src="../assets/ascension/cycle-intelligence.js?v=469"></script>
+<script src="../assets/ascension/cycle-intelligence.js?v=473"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='ascensionx_strength_v1';
@@ -2358,7 +2358,13 @@ function ascReviewShow(index){
    const p=I.techniqueChoice(item.lift,assessment,recovery);
    if(!p){add('Balanced assistance · no technique replacement selected.');continue}
    add(p.labels.join(' · ')+'. '+p.cue);
-   if(p.name&&p.working)add('Weeks 1–3: '+p.name+' · 2 × 3 · '+'History-based load where available ('+p.tmPercent+'% TM fallback) · RPE 7 / 7.5 / 8, initial substitution: '+p.replacement+'. Weekly coverage validation restores missing dedicated work. Weeks 4–5 retain normal taper; Week 6 uses light technique work.');
+   if(p.name&&p.working){
+    for(const week of [1,2,3]){
+     const v=I.techniqueChoice(item.lift,assessment,recovery,week);
+     add('Week '+week+': '+v.name+' · '+v.sets+' × '+v.reps+(v.unilateral?' per side':'')+' · RPE '+v.targetRpe+' · '+(v.unilateral?'History or choose load':'History-based load; '+v.tmPercent+'% TM fallback'));
+    }
+    add('Weeks 4–5: normal taper. Week 6: light technique. Weekly coverage retained.');
+   }
    else if(p.name)add('Week 6: '+p.name+' · light technique only; normal working-week assistance retained.');
    else add('Existing working sets retain grip practice; no extra exercise.');
   }

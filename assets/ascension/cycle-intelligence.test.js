@@ -134,8 +134,8 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
  for(const [lift,name] of [['Back Squat','Tempo Squat'],['Bench Press','Close-Grip Bench Press'],['Deadlift','Paused Deadlift']]){
   const ex=A.plan(lift,1,{},storage).find(e=>e.name===name);
   assert(ex&&ex.weakPointTechnique&&ex.weakPointAdaptive&&ex.sets<=2&&ex.targetRpe===7);
-  assert.equal(A.plan(lift,2,{},storage).find(e=>e.name===name).targetRpe,7.5);
-  assert.equal(A.plan(lift,3,{},storage).find(e=>e.name===name).targetRpe,8);
+  assert.equal(A.plan(lift,2,{},storage).find(e=>e.name===(lift==='Back Squat'?'Pause Squat':name)&&e.weakPointTechnique).targetRpe,7.5);
+  assert.equal(A.plan(lift,3,{},storage).find(e=>e.name===(lift==='Back Squat'?'Bulgarian Split Squat':name)&&e.weakPointTechnique).targetRpe,8);
   assert(!A.plan(lift,4,{},storage).some(e=>e.weakPointTechnique));
   assert(A.plan(lift,6,{},storage).every(e=>e.deloadSupport&&e.sets<=2&&e.targetRpe===6));
  }

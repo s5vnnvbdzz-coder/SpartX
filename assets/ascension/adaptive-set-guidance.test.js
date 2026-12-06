@@ -95,7 +95,7 @@ const record=(name,kg,reps,rpe,days,link={})=>({date:when(days),exercises:[{name
 const variation=()=>AX.plan('Bench Press',1,{},window.localStorage).find(e=>e.name==='Paused Bench Press');
 map.set('spartx_db',JSON.stringify({sessions:[]}));
 assert.equal(AX.supportLoad(variation(),155),77.5,'No comparable history retains conservative fallback');
-const sessions=[record('Bench Press',150,3,6,2),record('Paused Bench Press',77.5,4,6,3,{cycleId:previousId,week:6,deloadSupport:true}),record('Paused Bench Press',110,3,6,10,{cycleId:previousId,week:3,weakPointTechnique:true})];
+const sessions=[record('Bench Press',150,3,6,2),record('Paused Bench Press',77.5,4,6,3,{cycleId:previousId,week:6,deloadSupport:true}),record('Paused Bench Press',110,3,7,10,{cycleId:previousId,week:3,weakPointTechnique:true})];
 map.set('spartx_db',JSON.stringify({sessions}));
 const actual=variation();
 assert.equal(actual.loadSource,'variation-history');
@@ -110,3 +110,28 @@ assert.equal(map.get('spartx_db'),JSON.stringify({sessions}),'History unchanged'
 map.set('spartx_db',JSON.stringify({sessions:[record('Paused Bench Press',120,3,9,2)]}));
 assert(AX.supportLoad(variation(),155)<120,'High-effort history does not become an unrestricted training weight');
 console.log('PASS: variation-specific weak-point loading, history-based preview/import, fallback, deload isolation and effort ceiling.');
+
+map.set('spartx_db',JSON.stringify({sessions:[]}));
+const fallback=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId,exercise:'Bench Press',week:1,tm:155},[],window.localStorage).find(e=>e.name==='Paused Bench Press');
+assert.equal(fallback.sxStrengthSizeCompanion.targetRpe,7);
+assert.equal(fallback.sxStrengthSizeCompanion.weakPointAdaptive,true);
+assert.equal(Number(fallback.sets[0].weight),77.5);
+Object.assign(fallback.sets[0],{done:true,rpe:6});
+assert.equal(api.adjustNext(fallback,0),true);
+assert.equal(Number(fallback.sets[1].weight),80);
+assert.equal(api.adjustNext(fallback,0),false);
+assert.equal(Number(fallback.sets[0].weight),77.5);
+Object.assign(fallback.sets[1],{done:true,rpe:7});
+map.set('spartx_db',JSON.stringify({sessions:[{date:when(0),exercises:[fallback]}]}));
+const week2=AX.plan('Bench Press',2,{},window.localStorage).find(e=>e.name==='Paused Bench Press');
+assert.equal(week2.targetRpe,7.5);
+assert.equal(AX.supportLoad(week2,155),80,'Successful final ramp load carries into next week');
+const week3=AX.plan('Bench Press',3,{},window.localStorage).find(e=>e.name==='Paused Bench Press');
+assert.equal(week3.targetRpe,8);
+const protectedDeload=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId,exercise:'Bench Press',week:6,tm:155},[],window.localStorage)[0];
+Object.assign(protectedDeload.sets[0],{done:true,rpe:6});
+assert.equal(api.adjustNext(protectedDeload,0),false);
+assert.equal(protectedDeload.sxStrengthSizeCompanion.targetRpe,6);
+const undoWeak=JSON.parse(JSON.stringify(fallback));undoWeak.sets[1].done=false;undoWeak.sets[1].rpe='';undoWeak.sets[0].rpe=7;
+assert.equal(api.adjustNext(undoWeak,0),true);assert.equal(Number(undoWeak.sets[1].weight),77.5);
+console.log('PASS: working-week weak-point fallback 77.5 → 80 kg, final-load carryover, phase-specific effort and deload protection.');

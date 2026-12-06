@@ -36,7 +36,7 @@ const ramp=leg();
 Object.assign(ramp.sets[0],{done:true,rpe:6.5});
 assert.equal(api.adjustNext(ramp,0),true);
 assert.equal(Number(ramp.sets[1].weight),130);
-assert.equal(Number(ramp.sets[2].weight),120);
+assert.equal(Number(ramp.sets[2].weight),130,'Every pending set updates together');
 assert.equal(api.adjustNext(ramp,0),false,'Do not compound the same logged set');
 Object.assign(ramp.sets[1],{done:true,rpe:7});
 assert.equal(api.adjustNext(ramp,1),true);
@@ -48,9 +48,9 @@ assert.equal(api.sessionLoad('Leg Press',[row(120,10,6.5,true),row(120,10,6.5,tr
 const failed=JSON.parse(JSON.stringify(ramp));failed.sets[2].reps='5';failed.sets[2].rpe=10;
 assert.equal(api.sessionLoad('Leg Press',failed.sets,{min:8,max:10,target:8,count:3}).weight,130);
 const edited=leg();Object.assign(edited.sets[0],{done:true,rpe:6.5});
-edited.sets[1].sxManualWeight=true;assert.equal(api.adjustNext(edited,0),false);
+edited.sets[1].sxManualWeight=true;edited.sets[1].sxAdaptiveOverride=true;assert.equal(api.adjustNext(edited,0),true);assert.equal(Number(edited.sets[1].weight),120);assert.equal(Number(edited.sets[2].weight),130);
 const undo=leg();Object.assign(undo.sets[0],{done:true,rpe:6.5});api.adjustNext(undo,0);undo.sets[0].done=false;
-assert.equal(api.adjustNext(undo,0),true);assert.equal(Number(undo.sets[1].weight),120);
+assert.equal(api.adjustNext(undo,0),true);assert.equal(Number(undo.sets[1].weight),120);assert.equal(Number(undo.sets[2].weight),120);
 for(const guard of [{week:6},{fixedDeadliftRdl:true},{weakPointTechnique:true},{trainingMaxPercent:45}]){
  const protectedEx=leg();Object.assign(protectedEx.sxStrengthSizeCompanion,guard);Object.assign(protectedEx.sets[0],{done:true,rpe:6});
  assert.equal(api.adjustNext(protectedEx,0),false);
@@ -170,3 +170,25 @@ assert.equal(I.techniqueChoice('Bench Press',{'Bench Press':['off-chest']},'norm
 assert.equal(I.techniqueChoice('Back Squat',{'Back Squat':['hips-first']},'limited',3).working,false);
 assert.equal(map.get('spartx_db'),JSON.stringify({sessions:squatRecords}));
 console.log('PASS: purposeful weak-point rotation, independent variation load history, unilateral prescription and adaptation, limited recovery and deload protection.');
+
+const extension={name:'45° Back Extension',notes:'AscensionX Adaptive Programming · Back Squat · Week 1 · 3 × 10–12 reps · Target RPE 7 · Athlete-adjustable load · Suggested 36 kg. Retain established load; no blanket taper reduction.',sxStrengthSizeCompanion:{cycleId,week:1,adaptive:true,repsMin:10,repsMax:12,targetRpe:7,plannedSets:3},sets:[row(35,12,6,true),row(35,12),row(35,12)]};
+extension.sets.forEach(s=>s.sxManualWeight=true);
+assert.equal(api.adjustNext(extension,0),true,'Same manually entered baseline must not block adaptation');
+assert.equal(Number(extension.sets[0].weight),35);assert.equal(Number(extension.sets[1].weight),36.5);assert.equal(Number(extension.sets[2].weight),36.5);
+const leg160=leg();leg160.sets=[row(160,10,6.5,true),row(160),row(160)];
+assert.equal(api.adjustNext(leg160,0),true);
+assert.equal(Number(leg160.sets[1].weight),170);assert.equal(Number(leg160.sets[2].weight),170);
+Object.assign(leg160.sets[1],{done:true,rpe:7});
+assert.equal(api.adjustNext(leg160,1),true);assert.equal(Number(leg160.sets[2].weight),185);
+assert.equal(Number(leg160.sets[0].weight),160);assert.equal(Number(leg160.sets[1].weight),170);
+leg160.sets[1].done=false;
+assert.equal(api.adjustNext(leg160,1),true);assert.equal(Number(leg160.sets[2].weight),170);
+assert.equal(leg160.sets[2].sxAdaptiveFrom.index,0);
+leg160.sets[0].done=false;
+assert.equal(api.adjustNext(leg160,0),true,'Undo restores unperformed rows without overwriting a row containing logged effort');
+assert.equal(Number(leg160.sets[2].weight),160);
+assert.equal(Number(leg160.sets[1].weight),170);
+const allGuard=leg();allGuard.sets=[row(160,10,6.5,true),row(160),row(160),row(160),row(160)];
+allGuard.sets[1].type='Warm-up';allGuard.sets[2].sxManualWeight=true;allGuard.sets[2].weight='150';allGuard.sets[3].rpe=8;
+assert.equal(api.adjustNext(allGuard,0),true);assert.equal(Number(allGuard.sets[1].weight),160);assert.equal(Number(allGuard.sets[2].weight),150);assert.equal(Number(allGuard.sets[3].weight),160);assert.equal(Number(allGuard.sets[4].weight),170);
+console.log('PASS: all remaining working sets propagate, same-weight manual baseline, back extension 35 → 36.5 kg, leg press 160 → 170 → 185, undo and explicit overrides.');

@@ -368,17 +368,18 @@
    const final=record.sets.at(-1),mixed=record.sets.some(s=>Number(s.weight)!==weight);
    // A successful ramp becomes the next starting load; do not double advance.
    // A homogeneous, fully completed low-effort exposure may earn a new increment.
+   const step=ex.unilateral?.5:2.5;
    let proposed=estimated;
    if(doneReps===reps&&rpe<=target+.5&&!cautious){
     proposed=weight;
     if(!mixed&&final===last&&valid.length>=Number(ex.sets)&&valid.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<target)){
      const effort=Math.max(...valid.map(s=>Number(s.rpe)));
-     proposed=global.SXAdaptiveSetGuidance?.increaseKg(ex.name,weight,reps,effort,reps,reps,target,{ceiling:weight*1.05,step:2.5})??weight;
+     proposed=global.SXAdaptiveSetGuidance?.increaseKg(ex.name,weight,reps,effort,reps,reps,target,{ceiling:weight*1.05,step})??weight;
     }
    }
    // Do not increase after a failed or unlogged final attempt.
    if(final!==last)proposed=Math.min(proposed,weight);
-   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(proposed,cap)*(cautious?.95:1)/2.5+1e-8)*2.5;
+   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(proposed,cap)*(cautious?.95:1)/step+1e-8)*step;
    if(!(kg>0))continue;
    return {suggestedKg:kg,confidence:'moderate',evidence:{previousKg:weight,previousReps:doneReps,previousRpe:rpe,date:new Date(record.when).toISOString(),sets:valid.length},loadSource:'variation-history'};
   }
@@ -573,7 +574,7 @@
  }
  function rawLiftPlan(lift,week,focus,cycleId,storage=global.localStorage){
   const base=rawBaseLiftPlan(lift,week,focus,cycleId,storage);
-  const chosen=global.SXAscensionCycleIntelligence?.approvedTechnique?.(cycleId,lift,storage);
+  const chosen=global.SXAscensionCycleIntelligence?.approvedTechnique?.(cycleId,lift,storage,Number(week));
   if(!chosen)return base;
   if(!chosen.name){
    if(lift==='Deadlift'&&base[0]?.name==='Romanian Deadlift')base[0]={...base[0],reason:base[0].reason+' '+chosen.cue};
@@ -584,15 +585,16 @@
   }
   if(!chosen.working||Number(week)>3)return base;
   const replacements=lift==='Back Squat'?['Leg Extension','Bulgarian Split Squat']:lift==='Bench Press'?['Incline Dumbbell Press','Machine Chest Press']:lift==='Deadlift'?['Seated Leg Curl']:['Lateral Raise'];
-  const i=base.findIndex(ex=>replacements.includes(ex.name));
+  const existing=base.findIndex(ex=>ex.name===chosen.name);
+  const i=existing>=0?existing:base.findIndex(ex=>replacements.includes(ex.name));
   if(i<0)return base;
-  const targetRpe=[7,7.5,8][Number(week)-1];
+  const targetRpe=chosen.targetRpe;
   const technique={name:chosen.name,sets:Math.min(base[i].sets,chosen.sets),min:chosen.reps,max:chosen.reps,targetReps:chosen.reps,
-   rir:10-targetRpe,targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,weakPointAdaptive:true,replacedExercise:base[i].name,
+   rir:10-targetRpe,targetRpe,rest:150,cost:2,tmPercent:chosen.tmPercent,sourceLift:lift,week:Number(week),weakPointTechnique:true,weakPointAdaptive:true,unilateral:chosen.unilateral===true,replacedExercise:base[i].name,
    reason:'Approved next-cycle technique priority: '+chosen.labels.join(', ')+'. Replaces '+base[i].name+'; weekly coverage check restores any missing dedicated stimulus. '+chosen.cue+' Stop or adjust if technique deteriorates, pain occurs or the target effort is exceeded.'};
   const loading=techniqueLoad(technique,cycleId,Number(week),storage);
   if(loading)Object.assign(technique,loading,{reason:technique.reason+' Load estimated from the latest comparable variation performance.'});
-  else technique.loadSource='parent-tm-fallback';
+  else technique.loadSource=technique.unilateral?'choose-load':'parent-tm-fallback';
   return base.map((ex,j)=>j===i?technique:ex);
  }
  function plan(lift,week,opts={},storage=global.localStorage){

@@ -1103,34 +1103,14 @@
       '<option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option>',
      '</select></div>',
     '</div>',
-    '<details class="sx-adaptive-details" id="sxAscEquipmentSettings">',
-    '<summary>OPTIONAL EQUIPMENT LOAD SETTINGS</summary>',
-    '<p class="sx-adaptive-intro">Optional: enter a known increment for equipment with consistent loading. Cable stacks and machines differ between gyms; leave them unset and use your own logged weight and target RPE. No equipment setup is required.</p>',
-    '<div class="field"><label for="sxAscEquipmentExercise">Exercise</label><select id="sxAscEquipmentExercise"></select></div>',
-    '<div class="sx-adaptive-fields"><div class="field"><label for="sxAscEquipmentStep">Increment (kg)</label><input id="sxAscEquipmentStep" type="number" min="0.25" max="100" step="any" placeholder="e.g. 5"></div>',
-    '<div class="field"><label for="sxAscEquipmentOffset">Starting offset (kg)</label><input id="sxAscEquipmentOffset" type="number" min="0" step="any" placeholder="0"></div></div>',
-    '<button type="button" class="secondary" id="sxAscEquipmentSave">SAVE LOAD RULE</button> <button type="button" class="secondary" id="sxAscEquipmentClear">CLEAR RULE</button>',
-    '<p class="sx-adaptive-status" id="sxAscEquipmentStatus" role="status" aria-live="polite"></p>',
-   '</details>',
-   '<p class="sx-adaptive-rule">The same live prescriptions apply to the remaining weeks of your active AscensionX cycle. Main-lift top sets and back-down sets remain unchanged.</p>',
     '<details id="sxAscAdaptivePlanDetails" class="sx-adaptive-details" open>',
-     '<summary>YOUR TRAINING DAYS · LIVE PROGRAMME <span aria-hidden="true">⌄</span></summary>',
+     '<summary>YOUR TRAINING DAYS <span aria-hidden="true">⌄</span></summary>',
      '<div id="sxAscAdaptivePreview" class="sx-adaptive-preview"></div>',
     '</details>',
    '</div>',
    '<p id="sxAscAdaptiveStatus" class="sx-adaptive-status" role="status" aria-live="polite"></p>'
   ].join('');
   anchor.insertAdjacentElement('afterend',card);
-  const equipmentPicker=document.getElementById('sxAscEquipmentExercise');
-  const equipmentNames=[...new Set([...Object.values(LIB).flat().map(x=>x.name),
-   ...Object.values(FOURTH).flat(Infinity).map(x=>typeof x==='string'?x:x?.name),...Object.keys(ADDITIONAL),'Hack Squat','Leg Press','Bulgarian Split Squat','Cable Crunch','Pause Squat'])].filter(Boolean).sort();
-  for(const name of equipmentNames){const option=document.createElement('option');option.value=name;option.textContent=name;equipmentPicker.appendChild(option)}
-  const equipmentStep=document.getElementById('sxAscEquipmentStep'),equipmentOffset=document.getElementById('sxAscEquipmentOffset'),equipmentStatus=document.getElementById('sxAscEquipmentStatus');
-  function showRule(){const rule=equipmentRules()[norm(equipmentPicker.value)];equipmentStep.value=rule?.step??'';equipmentOffset.value=rule?.offset??0;equipmentStatus.textContent=rule?'Confirmed increment for '+equipmentPicker.value:'Optional — no increment required. Use your recorded working weight and target RPE.'}
-  equipmentPicker.addEventListener('change',showRule);
-  document.getElementById('sxAscEquipmentSave').addEventListener('click',()=>{try{setEquipment(equipmentPicker.value,{step:equipmentStep.value,offset:equipmentOffset.value});showRule();render()}catch(_){equipmentStatus.textContent='Enter a positive increment and an offset smaller than that increment.'}});
-  document.getElementById('sxAscEquipmentClear').addEventListener('click',()=>{try{setEquipment(equipmentPicker.value,null);showRule();render()}catch(_){equipmentStatus.textContent='Unable to clear the setting.'}});
-  showRule();
   function render(){
    const current=activeCycle(), selected=selectedDraftLifts();
    const pref=current?read(current.id):draft;
@@ -1168,7 +1148,7 @@
     const box=document.createElement('div');
     box.className='sx-adaptive-preview-day';
     const heading=document.createElement('strong');
-    heading.textContent=slot.kind==='support'?slot.title:slot.day+' · '+slot.title;
+    heading.textContent=slot.title;
     box.appendChild(heading);
     const details=document.createElement('div');
     details.className='sx-adaptive-preview-exercises';
@@ -1184,12 +1164,16 @@
      headline.textContent=ex.name;
      const prescription=document.createElement('span');
      prescription.className='sx-adaptive-exercise-dose';
-     prescription.textContent=formatPrescription(ex).split(' · ').slice(1).join(' · ');
-     const context=document.createElement('small');
-     context.className='sx-adaptive-exercise-why';
-     // Show exercise rationale without inventing readiness scores.
-     context.textContent=String(ex.reason||'Assistance selected for your strength priority.');
-     line.append(headline,prescription,context);
+     prescription.textContent=formatPrescription(ex).split(' · ').slice(1).join(' - ');
+     line.append(headline,prescription);
+     // Only surface a verified numerical increase from comparable performance.
+     const previous=Number(ex.evidence?.previousKg),next=Number(ex.suggestedKg);
+     if(!ex.tmPercent&&ex.confidence==='moderate'&&previous>0&&next>previous&&next<=previous*1.10){
+      const context=document.createElement('small');
+      context.className='sx-adaptive-exercise-why';
+      context.textContent='Consider increasing weight by '+Number(((next/previous-1)*100).toFixed(1))+'%.';
+      line.appendChild(context);
+     }
      details.appendChild(line);
     }
     box.appendChild(details);

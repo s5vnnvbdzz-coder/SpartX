@@ -140,11 +140,11 @@
         // All loaded weights use SpartanX's normal nearest-2.5 kg rounding.
         // The recorded RPE stays blank; RPE 7 is a target, not a logged result.
         const deload=item.deloadSupport===true,technique=item.weakPointTechnique===true;
-        const prescribedKg=(fixedRdl||deload||technique)&&Number.isFinite(tm)&&tm>0?
+        const prescribedKg=technique&&item.loadSource==='variation-history'?Number(item.suggestedKg)||0:(fixedRdl||deload||technique)&&Number.isFinite(tm)&&tm>0?
           (global.SXAscensionAdaptive?.supportLoad?.(item,tm)??Math.round(tm*(fixedRdl?45:item.tmPercent)/100/2.5)*2.5):Number(item.suggestedKg)||0;
         const reps=Number(item.targetReps||item.min);
         const rpe=Number(item.targetRpe)||(10-item.rir);
-        const prescription=technique?' · Weak-point technique · '+item.sets+' × '+reps+' · '+item.tmPercent+'% parent TM · RPE 6 ceiling':deload?
+        const prescription=technique?' · Weak-point technique · '+item.sets+' × '+reps+' · '+(item.loadSource==='variation-history'?'History-based load':item.tmPercent+'% parent TM fallback')+' · RPE 6 ceiling':deload?
           ' · Deload technique · '+item.sets+' × '+reps+' · '+item.tmPercent+'% parent TM · RPE 6 ceiling':fixedRdl?
           ' · 3 × 8 reps · Target RPE 7 · 45% deadlift training max'+
           (Number.isFinite(tm)&&tm>0?' ('+tm+' kg TM; '+prescribedKg+' kg prescribed)':' (enter training max to calculate weight)'):
@@ -164,7 +164,7 @@
             ...(item.coveragePattern?{coveragePattern:item.coveragePattern,coverageRestored:item.coverageRestored===true}:null),
             ...(fixedRdl?{fixedDeadliftRdl:true,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,
               trainingMaxPercent:45}:null),
-            ...(technique?{weakPointTechnique:true,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,trainingMaxPercent:item.tmPercent}:null),
+            ...(technique?{weakPointTechnique:true,loadSource:item.loadSource,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,trainingMaxPercent:item.loadSource==='variation-history'?null:item.tmPercent}:null),
             ...(deload?{deloadSupport:true,trainingMaxKg:Number.isFinite(tm)&&tm>0?tm:null,trainingMaxPercent:item.tmPercent}:null)},
           sets:Array.from({length:item.sets},()=>({
             weight:prescribedKg>0?String(prescribedKg):'',reps:String(reps),

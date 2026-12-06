@@ -2120,6 +2120,13 @@ main > #profile.screen > .spartanx-page-footer{
 <link rel="stylesheet" href="./assets/ui/training-labs.css?v=440">
 <link rel="stylesheet" href="./assets/ui/compact-layout.css?v=441">
 <link rel="stylesheet" href="./assets/navigation/main-header.css?v=451">
+<script>
+/* A module return must never expose the default inactive programme placeholders. */
+if(new URLSearchParams(location.search).get('sxReturn')==='ascension')document.documentElement.classList.add('sx-asc-return-loading');
+</script>
+<style>
+html.sx-asc-return-loading #workout{visibility:hidden!important}
+</style>
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -5582,7 +5589,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=470;
+ const BUILD=471;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -5662,7 +5669,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 <script src="./assets/science/volume-intelligence.js?v=443"></script>
 <script src="./assets/ascension/cycle-intelligence.js?v=469"></script>
 <script src="./assets/ascension/selection-quality.js?v=428"></script>
-<script src="./assets/ascension/adaptive-programming.js?v=470"></script>
+<script src="./assets/ascension/adaptive-programming.js?v=471"></script>
 <script src="./assets/bodybuilding/ascension-companion.js?v=470"></script>
 <script>
 (function recoverActiveAdaptiveSupportEntries(){
@@ -5860,4 +5867,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 </script>
 <script src="./assets/ui/modal-viewport.js?v=419"></script>
 <script src="./assets/ui/apex-dashboard.js?v=466"></script>
+<script>
+(function(){const root=document.documentElement;if(!root.classList.contains("sx-asc-return-loading"))return;const reveal=()=>{window.spartanxRefreshAscensionQuickAccess?.();requestAnimationFrame(()=>root.classList.remove("sx-asc-return-loading"))};if(document.readyState==="complete")reveal();else window.addEventListener("load",reveal,{once:true});})();
+</script>
 </body></html>

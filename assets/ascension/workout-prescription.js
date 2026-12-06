@@ -191,7 +191,7 @@
    if(cost>bestCost)return;
    if(i===n){
     const gap=top-seq.at(-1),prior=n>1?seq.at(-1)-seq.at(-2):gap;
-    const finalCost=cost+2*Math.max(0,gap-prior-2.5)**2+3*Math.max(0,gap-Math.max(10,top*(week>=4&&week<=5?.12:.18)))**2+2*Math.max(0,minGap-gap)**2;
+    const finalCost=cost+2*Math.max(0,gap-prior-2.5)**2+4*Math.max(0,gap-Math.max(10,top*(week===6?.18:.12)))**2+2*Math.max(0,minGap-gap)**2;
     if(finalCost<bestCost){bestCost=finalCost;best=seq.slice();}
     return;
    }

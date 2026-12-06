@@ -204,13 +204,14 @@
     const setsByEquipment=new Map();
     for(const exercise of Array.isArray(session.exercises)?session.exercises:[]){
      if(norm(exercise?.name)!==norm(name))continue;
+     if(global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session))continue;
      const link=exercise.sxStrengthSizeCompanion||exercise.sxPowerbuildingSupport;
      if(cycleId&&link?.cycleId===cycleId&&Number(link.week)>=week)continue;
      if(name==='Bench Press'&&(!link||exercise.ascensionLink))continue;
      const equipment=String(exercise.equipmentId||'');
      if(equipmentId&&equipment!==equipmentId)continue;
      const sets=(Array.isArray(exercise.sets)?exercise.sets:[]).filter(s=>s?.done===true&&
-      !/^(?:w\d*|warm[ -]?up(?: set)?)$/i.test(String(s.type||''))&&
+      !/^(?:w\d*|warm[ -]?up(?: set)?|failure(?: set)?|f)$/i.test(String(s.type||''))&&
       Number.isFinite(Number(s.weight))&&Number(s.weight)>0&&
       Number.isInteger(Number(s.reps))&&Number(s.reps)>0);
      if(sets.length)setsByEquipment.set(equipment,[...(setsByEquipment.get(equipment)||[]),...sets]);
@@ -249,6 +250,17 @@
   const nextLoad=confirmed?round(offset+(Math.floor((base-offset)/explicit+1e-8)+1)*explicit):observed.find(w=>w>base);
   const equipmentSource=confirmed?'confirmed increment '+explicit+' kg':'previously logged loads only';
   const evidence={sessions:records.length,totalSessions:history.length,sets:comparable.length,previousKg:base,previousReps:low,previousRpe:effort,date:new Date(last.when).toISOString(),equipmentSource};
+  const continuous=global.SXAdaptiveSetGuidance;
+  // Ordinary assistance progresses throughout the loading phase. Fixed TM
+  // work and recovery retain their own original prescription.
+  if(continuous&&week<6&&!ex.tmPercent&&!ex.fixedDeadliftRdl&&!ex.weakPointTechnique&&!ex.deloadSupport&&
+     !/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(ex.name)){
+   const next=continuous.sessionLoad(ex.name,last.sets,{min,max,target,count,late:week>=4,step:confirmed?explicit:0,offset:confirmed?offset:0});
+   if(next)return {suggestedKg:next.weight,targetReps:clamp(next.reps,min,max),confidence:'moderate',
+    evidence:{...evidence,previousKg:next.previousKg,previousReps:next.reps,previousRpe:next.rpe,sets:next.sets},
+    reason:next.increased?'Earned increase from last loading session.':'Retain latest successful working load; reassess RPE.'};
+   if(known&&(effort>=9.5||low<min))return manual('No successful working load at the prescribed effort. Review load and recovery before progressing.',evidence);
+  }
   const prefix='Last comparable performance: '+comparable.length+' × '+base+' kg × '+low+' reps'+(known?' (highest RPE '+effort+')':' (RPE incomplete)')+'. ';
   const out=(kg,reps,reason)=>({suggestedKg:kg,targetReps:clamp(Math.floor(reps),min,max),reason:prefix+reason,confidence:known&&full&&same?'moderate':'low',evidence});
   const down=reason=>Number.isFinite(previousLoad)&&previousLoad>0&&previousLoad>=base*.8?

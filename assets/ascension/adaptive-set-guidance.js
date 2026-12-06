@@ -20,9 +20,10 @@
   const noteTarget=number(notes.match(/(?:Target RPE|RPE target)\s*[:=]?\s*(\d+(?:\.\d+)?)/i)?.[1]);
   const target=number(link?.targetRpe??(link?.targetRir!=null?10-number(link.targetRir):link?.rir!=null?10-number(link.rir):noteTarget));
   const hasTarget=Number.isFinite(target)&&target>=6&&target<=9;
+  const weakPoint=link?.weakPointAdaptive===true&&link?.weakPointTechnique===true&&week>=1&&week<=3&&/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||''));
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
-   prescribed:number(link?.prescribedReps),fixed:!!link?.fixedDeadliftRdl||!!link?.weakPointTechnique||!!link?.deloadSupport||number(link?.trainingMaxPercent)>0,
-   technical:/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
+   prescribed:number(link?.prescribedReps),weakPoint,fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
+   technical:!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
    recovery:/\b(?:deload|recovery week|taper)\b/i.test(notes)||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
  }
  function at(ctx,index,reference){
@@ -59,8 +60,8 @@
   if(goal===null)return improved?show('rpe','down','RPE improved — maintain load','Effort improved at the same load and repetitions. No prescribed repetition target is available; maintain the load or set a rep target before progressing.','positive'):null;
   if(reps>=goal&&weight>0)return show('weight','up','Consider increasing weight',
    'Completed '+weight+' kg × '+reps+' at RPE '+rpe+' (target '+target+'). Consider the next available increment only if technique and recovery permit.'+
-   (fixed?' The programmed 45% training-max RDL remains unchanged; this is advice only, not a new cycle prescription.':technical?' Keep secondary technical work controlled; do not chase heavy sets.':'')+
-   ' No values are changed automatically.');
+   (fixed?' Fixed prescription remains unchanged.':technical?' Keep secondary technical work controlled; do not chase heavy sets.':ctx.weakPoint?' Working-week weak-point strength uses bounded automatic progression.':'')+
+   (fixed||technical?' No values are changed automatically.':' Review the next set’s editable working weight.'));
   if(reps>=goal)return improved?show('rpe','down','RPE improved — maintain effort','Same bodyweight exercise and repetitions felt easier. No external weight increase is prescribed.','positive'):null;
   return show('reps','up','Consider increasing repetitions',
    'Consider reaching the prescribed '+goal+' reps at the current load if technique and effort permit. No values are changed automatically.');
@@ -127,7 +128,7 @@
   const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
   const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const rule=equipment?.[key];
-  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:base*1.2,step:Number(rule?.step)||0,offset:Number(rule?.offset)||0});
+  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,step:ctx.weakPoint?2.5:Number(rule?.step)||0,offset:ctx.weakPoint?0:Number(rule?.offset)||0});
   // Preserve an intentionally higher planned load unless the app generated it.
   if(!old&&number(next.weight)>weight)return false;
   if(reps<ctx.min||rpe>=9.5){if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}return false;}

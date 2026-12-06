@@ -123,7 +123,8 @@
  // Warm-ups track the actual (including recovery-adjusted) working weight.
  // Four low-rep ramps for volume/deload; an extra submaximal single bridges
  // large jumps in the heavy weeks. All rounding is in the athlete's units.
- const WARMUP_VERSION=425;
+ const WARMUP_VERSION=475;
+ const WARMUP_STEP=5;
  function bridgeSingle(lift,week,top,last,step){
   if(!LIFTS.includes(lift)||week<4||week>5||!(top>0)||!(step>0)||!(last>0))return null;
   const gap=top-last;
@@ -132,7 +133,7 @@
   const next=Math.min(round(top*ratio,step),top-step);
   return next>last&&next<top?{weight:next,reps:1}:null;
  }
- function warmupPlan(lift,week,top,step=2.5,oneRM=null){
+ function legacyWarmupPlan(lift,week,top,step=2.5,oneRM=null){
   if(!LIFTS.includes(lift)||!Number.isInteger(week)||week<1||week>6||!Number.isFinite(top)||top<=0||!Number.isFinite(step)||step<=0)return [];
   // A first loaded set at ~37.5% of the athlete's actual 1RM is a coaching
   // starting point, NOT a minimum that may override a light working set.
@@ -153,6 +154,57 @@
   const bridge=bridgeSingle(lift,week,top,result.at(-1)?.weight,step);
   if(bridge)result.push(bridge);
   return result;
+ }
+ // Jointly optimise a small lattice of 5 kg plate-load options. Preserve
+ // the intended first-set anchor and low-rep progression, penalise widening
+ // jumps and a disproportionately large final jump. Never round the top set.
+ function warmupPlan(lift,week,top,step=2.5,oneRM=null){
+  if(!LIFTS.includes(lift)||!Number.isInteger(week)||week<1||week>6||!Number.isFinite(top)||top<=WARMUP_STEP)return [];
+  const grid=WARMUP_STEP,last=Math.floor((top-1e-8)/grid)*grid;
+  // Standard Olympic bars weigh 20 kg. Do not invent sub-bar loads.
+  const firstAllowed=20;
+  if(last<firstAllowed)return [];
+  const max=Number(oneRM),known=Number.isFinite(max)&&max>0;
+  const ratios=week===6?[.42,.58,.70,.82]:[.43,.61,.72,.82];
+  const start=Math.max(top*ratios[0],known&&week!==6?Math.min(top*.60,max*.375):0);
+  let ideal=ratios.map((r,i)=>known&&week!==6?Math.max(top*r,start+(top-start)*[0,.30,.50,.70][i]):top*r);
+  // Preserve four low-rep preparation sets, with an extra single in heavy
+  // loading weeks when there is room. Very small loads use fewer sets.
+  if(week>=4&&week<=5&&top-ideal[3]>=Math.max(10,top*.13))ideal.push(top*(lift==='Bench Press'||lift==='Overhead Press'?.93:.915));
+  const minGap=Math.min(5,top/10);
+  const maxCount=Math.floor((last-firstAllowed)/grid)+1;
+  if(maxCount<ideal.length)ideal=ideal.slice(0,maxCount);
+  if(!ideal.length)return [];
+  const reps=[5,3,2,1,1],n=ideal.length;
+  // Candidate windows around each ideal, including enough adjacent grid
+  // choices to handle ties and closely spaced final sets. At most 9^5 paths.
+  const choices=ideal.map((v,i)=>{
+   const lo=firstAllowed+i*grid,hi=last-(n-1-i)*grid;
+   const mid=Math.max(lo,Math.min(hi,round(v,grid)));
+   const a=[];
+   for(let w=Math.max(lo,mid-20);w<=Math.min(hi,mid+20);w+=grid)a.push(w);
+   return a;
+  });
+  let best=null,bestCost=Infinity;
+  function visit(seq,cost){
+   const i=seq.length;
+   if(cost>bestCost)return;
+   if(i===n){
+    const gap=top-seq.at(-1),prior=n>1?seq.at(-1)-seq.at(-2):gap;
+    const finalCost=cost+2*Math.max(0,gap-prior-2.5)**2+4*Math.max(0,gap-Math.max(10,top*(week===6?.18:.12)))**2+2*Math.max(0,minGap-gap)**2;
+    if(finalCost<bestCost){bestCost=finalCost;best=seq.slice();}
+    return;
+   }
+   for(const w of choices[i]){
+    const prev=seq.at(-1);
+    if(i&&w<=prev)continue;
+    const gap=i?w-prev:0,prior=i>1?prev-seq[i-2]:gap;
+    const penalty=(w-ideal[i])**2*(i===0?2:1)+1.5*Math.max(0,gap-prior-2.5)**2+2*Math.max(0,gap-Math.max(15,top*.25))**2;
+    visit([...seq,w],cost+penalty);
+   }
+  }
+  visit([],0);
+  return (best||[]).map((weight,i)=>({weight,reps:reps[i]}));
  }
  // Upgrade only an ACTIVE linked draft, adding one bridge single before the
  // first working set. Preserve every existing set object and any entered data.
@@ -176,19 +228,22 @@
   // intact. The original bridge migration can still append a missing single.
   const untouched=prefix.every(s=>s.done===false&&(s.rpe==null||s.rpe===''));
   const week=Number(link.week),top=Number(first.weight);
-  if(untouched&&Number(link.warmupVersion)===424&&Number(oneRM)>0){
-   const old=warmupPlan(link.lift,week,top,step);
+  if(untouched&&[424,425].includes(Number(link.warmupVersion))&&Number(oneRM)>0){
+   const old=legacyWarmupPlan(link.lift,week,top,Number(link.warmupStep)||2.5,Number(link.warmupVersion)===425?oneRM:null);
    const matches=old.length===prefix.length&&old.every((s,i)=>s.weight===Number(prefix[i].weight)&&s.reps===Number(prefix[i].reps));
    if(matches){
     const next=warmupPlan(link.lift,week,top,step,oneRM);
     if(next.length!==old.length||next.some((s,i)=>s.weight!==old[i]?.weight||s.reps!==old[i]?.reps)){
      sets.splice(0,index,...next.map(s=>({weight:String(s.weight),reps:String(s.reps),rpe:'',type:'Warm-up',done:false})));
-     link.warmupVersion=WARMUP_VERSION;return true;
+     link.warmupVersion=WARMUP_VERSION;link.warmupStep=WARMUP_STEP;return true;
     }
     return false;
    }
   }
-  const next=bridgeSingle(link.lift,week,top,Number(last.weight),step);
+  if(Number(link.warmupVersion)>=425)return false;
+  const bridge=bridgeSingle(link.lift,week,top,Number(last.weight),WARMUP_STEP);
+  const next=bridge&&{...bridge,weight:Math.floor(bridge.weight/WARMUP_STEP)*WARMUP_STEP};
+  if(next&&next.weight<=Number(last.weight))return false;
   if(!next)return false;
   sets.splice(index,0,{weight:String(next.weight),reps:'1',rpe:'',type:'Warm-up',done:false});
   link.warmupVersion=WARMUP_VERSION;
@@ -219,11 +274,11 @@
    'Deadlift':'Deadlifts','Overhead Press':'Overhead Press'})[lift]||lift;
   const cycleTitle=String(c.title||c.name||'').trim().slice(0,75)||liftTitle+' (current week)';
   return {source:'AscensionX',cycleId:c.created,cycleTitle,exercise:lift,
-   week,weekLabel:plan.name,tm,targetRpe:plan.rpe,warmupSets,sets,warmupVersion:WARMUP_VERSION,warmupStep:step,warmupOneRM:Number(p.max[lift])||null,
+   week,weekLabel:plan.name,tm,targetRpe:plan.rpe,warmupSets,sets,warmupVersion:WARMUP_VERSION,warmupStep:WARMUP_STEP,warmupOneRM:Number(p.max[lift])||null,
    recoveryBridge:safe?.adjusted?{
     fromWeek:safe.sourceWeek,previousTop:safe.sourceTop,
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,WARMUP_VERSION,WARMUP_STEP,warmupPlan,legacyWarmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
 })(window);

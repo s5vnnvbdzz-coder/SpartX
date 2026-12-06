@@ -24,7 +24,7 @@
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
    prescribed:number(link?.prescribedReps),weakPoint,fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
    technical:!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
-   recovery:/\b(?:deload|recovery week|taper)\b/i.test(notes)||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
+   recovery:!!link?.deloadSupport||(!Number.isFinite(week)&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(!link&&!legacy&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
  }
  function at(ctx,index,reference){
   const {sets,min,max,target,prescribed,fixed,technical,recovery}=ctx;
@@ -104,41 +104,65 @@
   ex.sxAdaptiveTarget={repsMin:reps,repsMax:reps,targetRpe:8};
  }
  function adjustNext(ex,index){
-  // The only mutable values belong to untouched, not-yet-performed rows.
+  // Recalculate every remaining untouched working set from the latest
+  // completed set, not only the immediately following row.
   let ctx=context(ex);
   if(!eligible(ex,ctx))return false;
   const s=ex.sets[index];
   if(!s)return false;
   if(valid(s)&&ctx.target===null){initManual(ex);ctx=context(ex);}
-  const nextIndex=ex.sets.findIndex((x,j)=>j>index&&working(x));
-  const next=ex.sets[nextIndex];
   if(ex.sets.slice(index+1).some(x=>working(x)&&x.done))return false;
-  if(!next||next.done||next.sxManualWeight||next.rpe!==''&&next.rpe!=null)return false;
-  // Undo an unperformed suggestion when its source is unchecked or corrected.
-  const old=next.sxAdaptiveFrom;
-  if(old&&old.index!==index)return false;
-  if(old&&number(next.weight)!==old.to)return false;
-  if(!valid(s)||ctx.target===null||ctx.min===null){
-   if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}
-   return false;
+  const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
+  const candidates=ex.sets.slice(index+1).filter(next=>working(next)&&!next.done&&(next.rpe===''||next.rpe==null));
+  let changed=false;
+  // Restore the immediately previous prescription if a logged set is undone
+  // or its corrected effort invalidates the increase. Never touch overrides.
+  const restore=next=>{
+   const old=next.sxAdaptiveFrom;
+   if(old?.index!==index||number(next.weight)!==old.to||next.sxManualWeight)return;
+   next.weight=old.original;
+   if(old.previous)next.sxAdaptiveFrom=old.previous;else delete next.sxAdaptiveFrom;
+   changed=true;
+  };
+  if(!valid(s)||ctx.target===null||ctx.min===null||reps<ctx.min||rpe>=9.5){
+   candidates.forEach(restore);return changed;
   }
   const first=ex.sets.find(valid),base=number(first?.weight);
-  const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
   if(!(base>0&&weight>0))return false;
   const equipment=root.SXAscensionAdaptive?.equipmentRules?.();
   const key=String(ex.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const rule=equipment?.[key];
-  let to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{late:ctx.week===4||ctx.week===5,ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,step:ctx.weakPoint?(/bulgarian split squat/i.test(ex.name)?.5:2.5):Number(rule?.step)||0,offset:ctx.weakPoint?0:Number(rule?.offset)||0});
-  // Preserve an intentionally higher planned load unless the app generated it.
-  if(!old&&number(next.weight)>weight)return false;
-  if(reps<ctx.min||rpe>=9.5){if(old){next.weight=old.original;delete next.sxAdaptiveFrom;return true;}return false;}
-  const original=old?old.original:next.weight;
-  if(number(next.weight)===to&&old)return false;
-  if(number(next.weight)===to&&!old)return false;
-  next.weight=String(to);
-  if((next.reps===''||next.reps==null)&&ctx.min!==null)next.reps=String(ctx.min);
-  next.sxAdaptiveFrom={index,original,to};
-  return true;
+  const to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{
+   late:ctx.week===4||ctx.week===5,
+   ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,
+   step:ctx.weakPoint?(/bulgarian split squat/i.test(ex.name)?.5:2.5):Number(rule?.step)||0,
+   offset:ctx.weakPoint?0:Number(rule?.offset)||0});
+  for(const next of candidates){
+   const old=next.sxAdaptiveFrom,current=number(next.weight);
+   if(old&&current!==old.to)continue;
+   // Entering the same baseline for the planned sets is not a lock.
+   // Preserve a deliberately different manual weight or explicit override.
+   if(next.sxManualWeight&&(next.sxAdaptiveOverride||Math.abs(current-weight)>.001))continue;
+   if(old?.index===index){
+    if(to===current)continue;
+    if(to<=weight){restore(next);continue;}
+   }
+   // Preserve a deliberate ascending/backdown prescription with no prior
+   // adaptive source; identical baseline rows and earlier auto rows can change.
+   if(!old&&Number.isFinite(current)&&current>0&&Math.abs(current-weight)>.001&&
+      (!next.sxManualWeight&&current<weight&&s.sxManualWeight!==true||current>to))continue;
+   if(to===current)continue;
+   // At target, carry the last successfully used load only to comparable
+   // or previously auto-filled rows; no automatic upward progression.
+   const original=old?.index===index?old.original:next.weight;
+   const previous=old?.index===index?old.previous:old;
+   next.weight=String(to);
+   if((next.reps===''||next.reps==null)&&ctx.min!==null)next.reps=String(ctx.min);
+   delete next.sxManualWeight;
+   next.sxAdaptiveFrom={index,original,to,...(previous?{previous}: {})};
+   changed=true;
+  }
+  return changed;
  }
  function sessionLoad(name,sets,{min,max,target,count,late=false,step=0,offset=0}){
   const completed=(sets||[]).filter(s=>working(s)&&s.done===true&&number(s.weight)>0&&number(s.reps)>0);

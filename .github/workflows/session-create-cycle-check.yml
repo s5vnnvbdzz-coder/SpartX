@@ -96,6 +96,11 @@ jobs:
                 programmeVisible:r.getElementById('programmeCard').classList.contains('visible')};""")
             print('IMMEDIATE CYCLE SAVE RESPONSE:',save_details)
             wait.until(lambda d:d.execute_script("return document.querySelector('#sxQuick531CycleOverlay').hidden"))
+            # The Workout-tab launch returns to its chooser on save. Dismiss it and verify the original session and scroll state.
+            wait.until(lambda d:d.execute_script("return !document.querySelector('#sessionOptionsMenu').hidden"))
+            browser.execute_script("document.querySelector('#sxCloseSessionOptions').click()")
+            wait.until(lambda d:d.execute_script("return getComputedStyle(document.body).overflow!=='hidden' && getComputedStyle(document.documentElement).overflow!=='hidden'"))
+            assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")
             saved=browser.execute_script("""const items=JSON.parse(localStorage.getItem('spartanx_531_saved_cycles_v1')||'[]');
               return {count:items.length,lift:items[0]?.lift,weeks:items[0]?.weeks,tm:items[0]?.startTM,
                 workout:document.querySelector('.screen.active')?.id==='workout',

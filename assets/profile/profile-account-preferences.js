@@ -210,7 +210,7 @@
  };
  saveButton.addEventListener('click',()=>{
   // Invalid input leaves the editor open; only a completed save navigates.
-  if(profileEditor.classList.contains('hidden'))reopenSettingsAfterEditor();
+  if(!profileEditor.classList.contains('active'))reopenSettingsAfterEditor();
  });
  byId('sxSettingsEditProfile').addEventListener('click',()=>{
   closeSub();

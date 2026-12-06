@@ -27,6 +27,8 @@ try:
  """)
  run("document.getElementById('openMeasures').click()")
  wait.until(lambda _:run("return document.getElementById('measuresOverlay').classList.contains('active')"))
+ # Wait for the screen transition and scroll restoration to settle; the clearance remains mandatory.
+ wait.until(lambda _:run("return window.scrollY===0 && document.querySelector('#measuresOverlay .sx-measure-page-head').getBoundingClientRect().top>=60"))
  layout=run("""
   const app=document.getElementById('measuresOverlay');
   const heading=app.querySelector('.sx-measure-page-head').getBoundingClientRect();

@@ -123,6 +123,9 @@ jobs:
             run("""work=[{name:'Bench Press',rest:120,notes:'',
                    sets:[{type:'Working Set',weight:'80',reps:'5',done:true,rpe:''}]}];
                    renderWork();finishSession();""")
+            wait.until(lambda b:run("return document.querySelector('#workoutSaveReview').classList.contains('active')"))
+            run("document.querySelector('#sxSaveReviewConfirm').click()")
+            wait.until(lambda b:run("return !!db.sessions[0] && document.querySelector('#home').classList.contains('active')"))
             saved=run("return db.sessions[0]")
             assert saved['date']==saved_date,(saved['date'],saved_date)
             assert saved['exercises'][0]['sets'][0]['weight']==80

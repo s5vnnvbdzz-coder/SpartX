@@ -209,7 +209,7 @@ jobs:
             # Settings -> Profile editor must use the Account-style Back header.
             click('#sxSettingsEditProfile')
             wait.until(lambda b:evaluate("return document.querySelector('#editProfileOverlay').classList.contains('active')"))
-            assert evaluate("return document.querySelector('#editProfileTitle').textContent.trim()")=='Profile'
+            assert evaluate("return document.querySelector('#editProfileTitle').textContent.trim()")=='Edit Profile'
             assert evaluate("return document.querySelector('#closeEditProfile').getAttribute('aria-label').toLowerCase().includes('back')")
             click('#closeEditProfile')
             assert evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('active')"),'Back from Settings Profile must return to Settings'

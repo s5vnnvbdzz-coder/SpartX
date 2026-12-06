@@ -285,3 +285,11 @@ body.sx-measure-sheet-open{overscroll-behavior-y:contain}
 @media(prefers-reduced-motion:reduce){
  .sx-measure-sheet-panel{animation:none!important}
 }
+
+/* Secondary Measures screens own their top safe area, even under APEX main padding overrides. */
+@media(max-width:700px){
+ html body:has(>main>#measuresOverlay.screen.active)>main,
+ html body:has(>main>#sxMeasureLogPage.screen.active)>main{
+  padding-top:max(64px,calc(20px + env(safe-area-inset-top,0px)))!important;
+ }
+}

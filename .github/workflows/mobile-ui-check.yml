@@ -1,5 +1,7 @@
 name: SpartanX live mobile workout flow diagnostic
 on:
+  pull_request:
+    branches: [main]
   workflow_run:
     workflows: ["Deploy SPARTANX to GitHub Pages"]
     types: [completed]
@@ -10,6 +12,18 @@ jobs:
   inspect-mobile-workout-flow:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Serve candidate revision locally
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/sx-regression/SpartX
+          cp -a . /tmp/sx-regression/SpartX/
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/sx-regression >/tmp/sx-regression.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/SpartX/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Set up browser tools
         run: |
           google-chrome --version || chromium --version
@@ -17,6 +31,8 @@ jobs:
       - name: Exercise real live site on phone-sized browser
         run: |
           python3 - <<'PY'
+          import os
+          base = 'http://127.0.0.1:8765/SpartX/' if os.environ.get('GITHUB_EVENT_NAME') in ('pull_request','push') else 'https://s5vnnvbdzz-coder.github.io/SpartX/'
           import time, traceback
           from selenium import webdriver
           from selenium.webdriver.chrome.options import Options
@@ -33,7 +49,7 @@ jobs:
           browser=webdriver.Chrome(options=options)
           wait=WebDriverWait(browser,20)
           try:
-            browser.get('https://s5vnnvbdzz-coder.github.io/SpartX/?mobile-ui-test=1')
+            browser.get(base+'?mobile-ui-test=1')
             wait.until(lambda d:d.execute_script('return document.readyState')=='complete')
             time.sleep(1)
             print('URL:',browser.current_url)
@@ -48,14 +64,14 @@ jobs:
             start_options=browser.execute_script("""return {
               title:document.querySelector('#sxSessionOptionsTitle').textContent.trim(),
               dialog:document.querySelector('#sxSessionOptionsDialog').getAttribute('role'),
-              bodyLocked:document.body.style.position==='fixed',
+              bodyLocked:getComputedStyle(document.body).overflow==='hidden',
               htmlLocked:document.documentElement.style.overflow==='hidden',
               choices:[...document.querySelectorAll('#sxSessionOptionsLinks button strong')].map(x=>x.textContent.trim()),
               active:document.querySelector('.screen.active')?.id
             }""")
             print('START NEW WORKOUT OPTIONS:',start_options)
             assert start_options=={'title':'Start a Workout','dialog':'dialog','bodyLocked':True,'htmlLocked':True,
-              'choices':['New Workout','Start 5/3/1','Start AscensionX'],'active':'workout'}
+              'choices':['New Workout','Log Missed Workout','Start 5/3/1','Start AscensionX'],'active':'workout'}
             browser.execute_script('document.querySelector("#startNewWorkoutChoice").click()')
             wait.until(lambda d:d.execute_script('return document.querySelector("#activeWorkout")?.classList.contains("active")'))
             print('ACTIVE WORKOUT:',browser.execute_script('return document.querySelector("#activeWorkoutName")?.textContent'))
@@ -151,7 +167,7 @@ jobs:
             wait.until(lambda d:d.execute_script('return !document.querySelector("#sxQuick531Overlay").hidden'))
             calc_popup=browser.execute_script("""const host=document.querySelector('#toolsReplica');
               const card=host.shadowRoot.querySelector('section[aria-labelledby="531Title"]');
-              return {bodyLocked:document.body.style.position==='fixed',
+              return {bodyLocked:getComputedStyle(document.body).overflow==='hidden'&&getComputedStyle(document.documentElement).overflow==='hidden',
                 expanded:!card.classList.contains('is-collapsed'),
                 noCollapse:getComputedStyle(card.querySelector('.card-collapse')).display==='none',
                 inPopup:document.querySelector('#sxQuick531Mount').contains(host)};""")

@@ -1,5 +1,7 @@
 name: Verify SpartanX Missed Workout Dates
 on:
+  pull_request:
+    branches: [main]
   push:
     paths:
       - ".github/workflows/missed-workout-check.yml"
@@ -14,6 +16,18 @@ jobs:
   date-flow:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Serve candidate revision locally
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/sx-regression/SpartX
+          cp -a . /tmp/sx-regression/SpartX/
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/sx-regression >/tmp/sx-regression.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/SpartX/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Set up browser
         run: |
           python3 -m pip install --quiet --break-system-packages selenium
@@ -21,6 +35,8 @@ jobs:
       - name: Test date/time selection, history correction and Home startup
         run: |
           python3 - <<'PY'
+          import os
+          base = 'http://127.0.0.1:8765/SpartX/' if os.environ.get('GITHUB_EVENT_NAME') in ('pull_request','push') else 'https://s5vnnvbdzz-coder.github.io/SpartX/'
           import time
           from selenium import webdriver
           from selenium.webdriver.chrome.options import Options
@@ -35,10 +51,10 @@ jobs:
           wait=WebDriverWait(browser,25)
           run=lambda source,*args:browser.execute_script(source,*args)
           try:
-            browser.get('https://s5vnnvbdzz-coder.github.io/SpartX/?missed-workout-test=248')
+            browser.get(base+'?missed-workout-test=248')
             wait.until(lambda b:run("return !!window.SpartanXWorkoutDate"))
             assert run("return document.querySelector('#home').classList.contains('active')"),'App must start on Home'
-            assert run("return document.querySelector('#editProfileOverlay').classList.contains('hidden')"),'Profile editor must not open automatically'
+            assert run("return !document.querySelector('#editProfileOverlay').classList.contains('active')"),'Profile editor must not open automatically'
             # A normal live workout must not display a calendar button.
             run("startSession()")
             assert run("return document.querySelector('#sxWorkoutDateButton').hidden"),'Live session calendar should be hidden'
@@ -86,6 +102,8 @@ jobs:
               return ascensionRestPlan(0,0).seconds;""")
             assert alias==180,'W to working-set transition also needs +60 seconds'
             run("resetSession();switchScreen('home')")
+            run("switchScreen('workout',{instant:true});document.querySelector('#startWorkout').click()")
+            wait.until(lambda b:run("return !document.querySelector('#sessionOptionsMenu').hidden"))
             run("document.querySelector('#sxLogMissedWorkout').click()")
             assert not run("return document.querySelector('#sxWorkoutDateButton').hidden"),'Missed workout must retain editable date'
 
@@ -130,7 +148,7 @@ jobs:
                  sessionActive:false,work:[],fields:{},profileEditor:{name:'Draft',bio:'Unused'}}));""")
             browser.refresh()
             wait.until(lambda b:run("return !!window.SpartanXWorkoutDate"))
-            assert run("return document.querySelector('#editProfileOverlay').classList.contains('hidden')")
+            assert run("return !document.querySelector('#editProfileOverlay').classList.contains('active')")
             assert run("return document.querySelector('#home').classList.contains('active')")
             assert run("return JSON.parse(localStorage.getItem('spartx_db')).sessions[0].date")==final
             errors=[x['message'] for x in browser.get_log('browser') if x['level']=='SEVERE']

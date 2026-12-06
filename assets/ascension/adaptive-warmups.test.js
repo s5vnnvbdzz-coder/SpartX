@@ -16,7 +16,7 @@ for(const l of api.LIFTS)for(const step of [1.25,2.5,5])for(const top of [step,2
  if(Math.abs(top/step-Math.round(top/step))>1e-8)continue;
  for(let week=1;week<=6;week++){
   const rows=api.warmupPlan(l,week,top,step);
-  assert.ok(rows.every((s,i)=>s.weight>0&&s.weight<top&&s.weight%step===0&&(!i||s.weight>rows[i-1].weight)));
+  assert.ok(rows.every((s,i)=>s.weight>0&&s.weight<top&&s.weight%5===0&&s.weight>=20&&(!i||s.weight>rows[i-1].weight)));
   assert.ok(rows.length<=5);
  }
 }
@@ -40,10 +40,10 @@ d=draft();d.ascensionLink.week=6;assert.equal(api.upgradeActiveWarmups(d,id),fal
 d=draft();d.sets[4].weight='125';assert.equal(api.upgradeActiveWarmups(d,id),false);
 // Athlete 1RM anchors early ramps, without adding a movement check.
 assert.equal(plan[0].warmupSets.map(s=>s.weight).join(','),'60,75,85,95');
-assert.equal(plan[1].warmupSets.map(s=>s.weight).join(','),'60,77.5,90,100');
-assert.equal(plan[2].warmupSets.map(s=>s.weight).join(','),'60,80,92.5,105');
-assert.equal(plan[3].warmupSets.map(s=>s.weight).join(','),'60,82.5,97.5,110,122.5');
-assert.equal(api.warmupPlan(lift,1,70,2.5,100)[0].weight,37.5);
+assert.equal(plan[1].warmupSets.map(s=>s.weight).join(','),'60,75,90,105');
+assert.equal(plan[2].warmupSets.map(s=>s.weight).join(','),'60,80,95,110');
+assert.equal(plan[3].warmupSets.map(s=>s.weight).join(','),'60,80,95,110,125');
+assert.equal(api.warmupPlan(lift,1,70,2.5,100)[0].weight,35);
 assert.equal(api.warmupPlan(lift,1,130,2.5,200)[0].weight,75);
 assert.ok(api.warmupPlan(lift,1,40,2.5,200).every(s=>s.weight<40));
 assert.equal(plan[5].warmupSets[0].weight,40);
@@ -51,11 +51,11 @@ for(const l of api.LIFTS)for(const max of [40,60,100,160,200,300])for(const step
  for(let week=1;week<=6;week++){
   const top=Math.round(max*.95*api.PLAN[week-1].topPct/100/step)*step;
   const warm=api.warmupPlan(l,week,top,step,max);
-  assert.ok(warm.every((s,i)=>s.weight>0&&s.weight<top&&s.weight%step===0&&(!i||s.weight>warm[i-1].weight)));
+  assert.ok(warm.every((s,i)=>s.weight>0&&s.weight<top&&s.weight%5===0&&s.weight>=20&&(!i||s.weight>warm[i-1].weight)));
   assert.ok(warm.length<=5);
  }
 }
-const earlier=()=>({name:lift,ascensionLink:{cycleId:id,lift,week:1,warmupVersion:424},sets:[...api.warmupPlan(lift,1,110,2.5).map(s=>({weight:String(s.weight),reps:String(s.reps),done:false,rpe:'',type:'Warm-up'})),{weight:'110',reps:'6',type:'Working Set',done:false,rpe:''}]});
+const earlier=()=>({name:lift,ascensionLink:{cycleId:id,lift,week:1,warmupVersion:424},sets:[...api.legacyWarmupPlan(lift,1,110,2.5).map(s=>({weight:String(s.weight),reps:String(s.reps),done:false,rpe:'',type:'Warm-up'})),{weight:'110',reps:'6',type:'Working Set',done:false,rpe:''}]});
 d=earlier();const topOriginal=d.sets.at(-1);assert.ok(api.upgradeActiveWarmups(d,id,2.5,160));assert.equal(d.sets[0].weight,'60');assert.ok(d.sets.at(-1)===topOriginal);assert.equal(api.upgradeActiveWarmups(d,id,2.5,160),false);
 d=earlier();d.sets[0].done=true;assert.equal(api.upgradeActiveWarmups(d,id,2.5,160),false);
 d=earlier();d.sets[0].weight='50';assert.equal(api.upgradeActiveWarmups(d,id,2.5,160),false);
@@ -66,3 +66,22 @@ assert.ok(host.includes('warmupVersion:Number(d.warmupVersion)||0'));
 const standalone=fs.readFileSync(path.join(__dirname,'../../AscensionX/index.html'),'utf8');
 assert.ok(standalone.includes('SXAscensionPrescription?.warmupPlan(lift,week,main,step,Number(state.profile.max[lift]))'));
 console.log('Adaptive warm-up tests passed');
+
+const squatRamp=api.warmupPlan('Back Squat',1,127.5,2.5,185);
+assert.equal(squatRamp.map(s=>s.weight).join(','),'70,85,100,115');
+assert.deepEqual(Array.from(squatRamp,s=>s.reps),[5,3,2,1]);
+assert.ok(127.5-squatRamp.at(-1).weight<=squatRamp.at(-1).weight-squatRamp.at(-2).weight);
+assert.equal(plan[4].warmupStep,5);
+for(const l of api.LIFTS)for(const top of [22.5,27.5,37.5,67.5,82.5,102.5,127.5,157.5,182.5,217.5,302.5]){
+ for(let week=1;week<=6;week++){
+  const rows=api.warmupPlan(l,week,top,2.5,top/.75);
+  assert.ok(rows.every((s,i)=>s.weight>=20&&s.weight<top&&s.weight%5===0&&(!i||s.weight>rows[i-1].weight)));
+  assert.ok(rows.length<=5);
+ }
+}
+const prior425=()=>({name:lift,ascensionLink:{cycleId:id,lift,week:2,warmupVersion:425,warmupStep:2.5},sets:[...api.legacyWarmupPlan(lift,2,117.5,2.5,160).map(s=>({...s,weight:String(s.weight),reps:String(s.reps),type:'Warm-up',done:false,rpe:''})),{weight:'117.5',reps:'5',type:'Working Set',done:false,rpe:''}]});
+d=prior425();const top425=d.sets.at(-1);
+assert.equal(api.upgradeActiveWarmups(d,id,5,160),true);assert.equal(d.sets.at(-1),top425);assert.ok(d.sets.slice(0,-1).every(s=>Number(s.weight)%5===0));
+d=prior425();d.sets[0].done=true;assert.equal(api.upgradeActiveWarmups(d,id,5,160),false);
+d=prior425();d.sets[1].weight='80';assert.equal(api.upgradeActiveWarmups(d,id,5,160),false);
+console.log('PASS: five-kg warmup grid, optimised ramp, half-increment top loads, untouched-only draft migration.');

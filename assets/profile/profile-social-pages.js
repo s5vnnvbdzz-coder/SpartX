@@ -5,7 +5,7 @@
  'use strict';
  const root=document.getElementById('profile');
  const header=document.querySelector('body > header');
- const top=root?.querySelector('.sx-profile-layout-top');
+ const top=header?.querySelector('#sxHeaderProfileActions')||root?.querySelector('.sx-profile-layout-top');
  if(!root||!header||!top||root.dataset.sxConnectionsReady)return;
  root.dataset.sxConnectionsReady='true';
 
@@ -21,7 +21,7 @@
  const title=document.createElement('strong');
  title.id='sxProfileConnectionsHeaderTitle';title.className='sx-profile-connections-header-title';
  heading.prepend(back);heading.append(title);
- header.appendChild(top);
+ if(top.parentElement!==header)header.appendChild(top);
  document.body.classList.add('sx-profile-real-header-ready');
 
  const page=document.createElement('section');

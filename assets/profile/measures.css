@@ -297,3 +297,10 @@ body.sx-measure-sheet-open{overscroll-behavior-y:contain}
   padding-top:max(64px,calc(20px + env(safe-area-inset-top,0px)))!important;
  }
 }
+
+/* The heading itself owns the minimum safe-area clearance, independent of outer screen geometry. */
+@media(max-width:700px){
+ html body :is(#measuresOverlay,#sxMeasureLogPage).screen.active .sx-measure-page-head::before{content:'';display:block;position:absolute;pointer-events:none;}
+ html body :is(#measuresOverlay,#sxMeasureLogPage).screen.active>.sx-measure-page-head{margin-top:max(64px,env(safe-area-inset-top,0px))!important;}
+ html body #measuresOverlay.sx-measures-page.screen.active,html body #sxMeasureLogPage.sx-measure-entry-page.screen.active{padding-top:0!important;display:flow-root;}
+}

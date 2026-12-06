@@ -49,6 +49,7 @@
    // A swapped exercise satisfies its scheduled slot, but its weights must
    // not progress the original movement in later programme weeks.
    if(!matching||norm(matching.name)!==norm(ex.name))continue;
+   if(global.SXAdaptiveSetGuidance?.recoveryExercise(matching,session))continue;
    const sets=(matching.sets||[]).filter(workSet);
    if(!sets.length)continue;
    records.push({week:Number(src.week),date:Date.parse(session.date||session.createdAt||session.savedAt||'')||0,
@@ -89,6 +90,30 @@
     reason=previous.rpe.length?
      'Hold load until all working sets reach the upper rep target near the planned RPE.':
      'Hold load: record RPE to unlock effort-based progression.';
+   }
+  }
+  const continuous=global.SXAdaptiveSetGuidance;
+  // Use the same continuous loading rule for non-primary bodybuilding work.
+  // Recovery weeks cannot reset the normal reference or trigger an increase.
+  if(continuous&&!/^(?:(?:back |barbell )?squat|(?:barbell )?bench press|(?:conventional |sumo )?deadlift|overhead press|ohp)$/i.test(ex.name)){
+   let source=previous?.sets;
+   if(!source){
+    const prior=(history||[]).filter(s=>Number.isFinite(Date.parse(s.date))).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+    for(const session of prior){
+     if(session.bodybuildingLink?.programmeId===link.programmeId&&Number(session.bodybuildingLink.week)>=w)continue;
+     const matching=(session.exercises||[]).find(e=>norm(e.name)===norm(ex.name)&&String(e.equipmentId||'')===String(ex.equipmentId||'')&&!continuous.recoveryExercise(e,session)&&!e.ascensionLink);
+     if(matching?.sets?.some(s=>s.done===true&&Number(s.weight)>0)){source=matching.sets;break;}
+    }
+   }
+   const target=10-rir;
+   const result=source&&continuous.sessionLoad(ex.name,source,{min:Number(ex.repsMin),max:Number(ex.repsMax),target,count:Number(ex.sets),late:w===5||w===8});
+   if(result){
+    kg=w===5||w===8?result.previousKg:result.weight;
+    status=kg>result.previousKg?'increase':'hold';
+    reason=status==='increase'?'Earned progression from completed working sets.':'Retain the latest successful working load.';
+   }else if(source&&status==='reduce'){
+    kg=previous?.weight||Number(ex.startingKg)||0;status='hold';
+    reason='Review effort and recovery before progressing.';
    }
   }
   return {...ex,sets,rir,startingKg:roundKg(kg),targetRpe:bound(10-rir,5,10,8),

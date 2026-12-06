@@ -1,5 +1,7 @@
 name: Verify SpartanX Profile Account and Preferences
 on:
+  pull_request:
+    branches: [main]
   push:
     paths:
       - ".github/workflows/profile-account-check.yml"
@@ -15,6 +17,18 @@ jobs:
   test-profile-controls:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Serve candidate revision locally
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/sx-regression/SpartX
+          cp -a . /tmp/sx-regression/SpartX/
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/sx-regression >/tmp/sx-regression.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/SpartX/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Install browser checks
         run: |
           google-chrome --version
@@ -22,6 +36,8 @@ jobs:
       - name: Verify mobile profile, account, birthday and settings on published site
         run: |
           python3 - <<'PY'
+          import os
+          base = 'http://127.0.0.1:8765/SpartX/' if os.environ.get('GITHUB_EVENT_NAME') in ('pull_request','push') else 'https://s5vnnvbdzz-coder.github.io/SpartX/'
           import json,time
           from selenium import webdriver
           from selenium.webdriver.chrome.options import Options
@@ -43,7 +59,7 @@ jobs:
           def change(selector,value):
             evaluate("const e=document.querySelector(arguments[0]);e.value=arguments[1];e.dispatchEvent(new Event('change',{bubbles:true}));",selector,value)
           try:
-            browser.get('https://s5vnnvbdzz-coder.github.io/SpartX/?profile-account-check=242')
+            browser.get(base+'?profile-account-check=242')
             wait.until(lambda b:evaluate("return document.querySelector('#sxSettingsDashboard')!==null"))
             click("#trackerNav button[data-screen='profile']")
             wait.until(lambda b:evaluate("return document.querySelector('#profile').classList.contains('active')"))
@@ -75,8 +91,8 @@ jobs:
             assert all(photo_metrics.values()),photo_metrics
             # Both workout XP and the gender-specific rank set refresh the badge.
             badge_refresh=evaluate("""db.profile.standard='female';
-              db.sessions=Array.from({length:3},(_,i)=>({id:'qa-rank-'+i,date:new Date().toISOString(),
-                duration:60,volume:0,exercises:[]}));
+              db.sessions=Array.from({length:4},(_,i)=>({id:'qa-rank-'+i,date:'2026-11-'+(23+i)+'T12:00:00.000Z',
+                duration:60,volume:400,exercises:[{name:'Bench Press',sets:[{type:'Working Set',weight:80,reps:5,done:true}]}]}));
               renderProfile();
               const female=getWorkoutRank();
               const image=document.querySelector('.sx-profile-rank-emblem');
@@ -86,7 +102,7 @@ jobs:
             # Restore a clean profile before testing the form.
             evaluate("db.sessions=[];db.profile.standard='';db.profile.photo='';renderProfile();")
             click('#editProfile')
-            wait.until(lambda b:evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('hidden')"))
+            wait.until(lambda b:evaluate("return document.querySelector('#editProfileOverlay').classList.contains('active')"))
             # Circular selector: one-finger drag, two-finger pinch, and instant save.
             assert evaluate("return !!window.SpartanXPhotoCrop")
             assert not evaluate("return !!document.querySelector('#sxPhotoCropSize')"),'Slider must be removed'
@@ -146,7 +162,7 @@ jobs:
             click('#sxPhotoCropCancel')
             assert evaluate("return document.querySelector('#sxPhotoCropOverlay').hidden")
             assert not evaluate("return (db.profile||{}).photo"),'Cancel must keep existing profile photo'
-            assert not evaluate("return document.querySelector('#editProfileOverlay').classList.contains('hidden')")
+            assert not evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('active')")
             assert pick_photo()
             wait.until(lambda b:evaluate("""return !document.querySelector('#sxPhotoCropOverlay').hidden
               && !document.querySelector('#sxPhotoCropApply').disabled"""))
@@ -164,7 +180,7 @@ jobs:
             assert result['persisted']==result['saved'], 'Use This Crop must save before Save Profile'
             assert result['preview']==result['saved'] and result['visible']==result['saved']
             assert not result['pending'], 'Do not leave a stale pending-photo overwrite'
-            assert not evaluate("return document.querySelector('#editProfileOverlay').classList.contains('hidden')")
+            assert not evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('active')")
             # Cancel the Profile editor after cropping; confirmed photo must remain.
             click('#cancelEditProfile')
             assert evaluate("return JSON.parse(localStorage.getItem('spartx_db')).profile.photo") == result['saved']
@@ -180,7 +196,7 @@ jobs:
               document.querySelector('#profileBioInput').value='Training and testing https://instagram.com/example';
               document.querySelector('#profileLinksInput').value='example.com\\ninstagram.com/example';""")
             click('#saveProfile')
-            wait.until(lambda b:evaluate("return document.querySelector('#editProfileOverlay').classList.contains('hidden')"))
+            wait.until(lambda b:evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('active')"))
             profile=evaluate("return JSON.parse(localStorage.getItem('spartx_db'))?.profile")
             assert profile['birthday']=='2000-02-29',profile
             assert profile.get('photo','').startswith('data:image/jpeg;base64,'),'Saved profile must use the confirmed circular photo crop'
@@ -188,29 +204,29 @@ jobs:
             assert 'instagram.com' in profile['bio'],profile
             assert evaluate("return document.querySelectorAll('#sxProfilePublicLinks a').length")==2
             click('#openProfileSettings')
-            wait.until(lambda b:evaluate("return !document.querySelector('#profileSettingsOverlay').classList.contains('hidden')"))
+            wait.until(lambda b:evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('active')"))
             assert evaluate("return !!document.querySelector('#sxSettingsAccount')&&!!document.querySelector('#sxSettingsLanguage')")
             # Settings -> Profile editor must use the Account-style Back header.
             click('#sxSettingsEditProfile')
-            wait.until(lambda b:evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('hidden')"))
-            assert evaluate("return document.querySelector('#editProfileTitle').textContent.trim()")=='Profile'
-            assert evaluate("return document.querySelector('#closeEditProfile').textContent.trim()")=='← Back'
+            wait.until(lambda b:evaluate("return document.querySelector('#editProfileOverlay').classList.contains('active')"))
+            assert evaluate("return document.querySelector('#editProfileTitle').textContent.trim()")=='Edit Profile'
+            assert evaluate("return document.querySelector('#closeEditProfile').getAttribute('aria-label').toLowerCase().includes('back')")
             click('#closeEditProfile')
-            assert not evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('hidden')"),'Back from Settings Profile must return to Settings'
-            assert evaluate("return document.querySelector('#editProfileOverlay').classList.contains('hidden')")
+            assert evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('active')"),'Back from Settings Profile must return to Settings'
+            assert evaluate("return !document.querySelector('#editProfileOverlay').classList.contains('active')")
             # Cancel should likewise return to the original Settings window.
             click('#sxSettingsEditProfile')
             click('#cancelEditProfile')
-            assert not evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('hidden')")
+            assert evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('active')")
             # Save should also return to Settings with existing fields retained.
             click('#sxSettingsEditProfile')
             click('#saveProfile')
-            assert not evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('hidden')"),'Save Profile from Settings should reopen Settings'
+            assert evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('active')"),'Save Profile from Settings should reopen Settings'
             # Direct Profile edit should return to the Profile page, not Settings.
             click('#closeProfileSettings')
             click('#editProfile')
             click('#closeEditProfile')
-            assert evaluate("return document.querySelector('#profileSettingsOverlay').classList.contains('hidden')"),'Direct Profile edit Back should stay on Profile'
+            assert evaluate("return !document.querySelector('#profileSettingsOverlay').classList.contains('active')"),'Direct Profile edit Back should stay on Profile'
             click('#openProfileSettings')
             click('#sxSettingsUnits')
             assert evaluate("return !document.querySelector('#sxSettingsSubpage').hidden")

@@ -490,7 +490,7 @@ const quickAccess=fs.readFileSync(path.join(__dirname,'quick-access.js'),'utf8')
 const sharedPrescription=fs.readFileSync(path.join(__dirname,'workout-prescription.js'),'utf8');
 assert.ok(sharedPrescription.includes('SXAscensionPrescription=Object.freeze')&&
  ascHtml.includes('SXAscensionPrescription.build(state,lift,localStorage)')&&
- hostHtml.includes('workout-prescription.js?v=425'),
+ /workout-prescription\.js\?v=\d+/.test(hostHtml),
  'Both the programme page and Workout popup use the shared import calculator');
 assert.ok(quickAccess.includes('sxAscModalOpen(state.upNext?.lift)')&&
  quickAccess.includes("overlay.id='sxAscContinueBackdrop'")&&

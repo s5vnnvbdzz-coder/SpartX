@@ -1,5 +1,7 @@
 name: Verify Active Session 5/3/1 Create Cycle
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_run:
@@ -10,7 +12,7 @@ permissions:
   contents: read
 jobs:
   verify-session-cycle:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Check out current version
@@ -46,17 +48,19 @@ jobs:
           try:
             browser.get('http://127.0.0.1:8765/SpartX/?cycle-quick-check='+str(int(time.time())))
             wait.until(lambda d:d.execute_script('return !!document.querySelector("#toolsReplica")?.shadowRoot?.getElementById("quickCreate531Cycle") && !!document.querySelector("#native531Host")?.shadowRoot?.getElementById("oneRm")'))
-            browser.execute_script("""document.querySelector('#trackerNav button[data-screen=workout]').click();
+            browser.execute_script("""startSession();work=[{name:'Bench Press',rest:120,sets:[{type:'Working Set',weight:80,reps:5,done:true}]}];saveDraft();
+              switchScreen('workout',{instant:true});
               document.querySelector('#startWorkout').click();
               document.querySelector('#start531Shortcut').click();""")
             wait.until(lambda d:d.execute_script('return !document.querySelector("#sxQuick531Overlay").hidden'))
             visible=browser.execute_script("""const root=document.querySelector('#toolsReplica').shadowRoot;
               const create=root.getElementById('quickCreate531Cycle'),apply=root.getElementById('apply531');
               return {createVisible:getComputedStyle(create).display!=='none',beneathAdd:create.getBoundingClientRect().top>=apply.getBoundingClientRect().bottom,
-                workout:document.querySelector('.screen.active')?.id==='activeWorkout',
-                locked:document.body.style.position==='fixed'};""")
+                workout:document.querySelector('.screen.active')?.id==='workout',
+                locked:getComputedStyle(document.body).overflow==='hidden'&&getComputedStyle(document.documentElement).overflow==='hidden'};""")
             print('CALCULATOR CREATE BUTTON:',visible)
             assert all(visible.values())
+            assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")
             browser.execute_script("""const r=document.querySelector('#toolsReplica').shadowRoot;
               r.getElementById('applyLift').value='Bench Press';
               r.getElementById('applyLift').dispatchEvent(new Event('change',{bubbles:true}));
@@ -67,12 +71,18 @@ jobs:
             cycle=browser.execute_script("""const shadow=document.querySelector('#native531Host').shadowRoot;
               return {lift:shadow.getElementById('lift').value,rm:shadow.getElementById('oneRm').value,tm:shadow.getElementById('tm').value,
               moved:document.querySelector('#sxQuick531CycleMount').contains(document.querySelector('#native531Host')),
-              workout:document.querySelector('.screen.active')?.id==='activeWorkout',
-              locked:document.body.style.position==='fixed',
+              workout:document.querySelector('.screen.active')?.id==='workout',
+              locked:getComputedStyle(document.body).overflow==='hidden'&&getComputedStyle(document.documentElement).overflow==='hidden',
               calculatorClosed:document.querySelector('#sxQuick531Overlay').hidden,
               weeks:[...shadow.querySelectorAll('#lengthChoices button')].map(x=>x.dataset.weeks)};""")
             print('NATIVE CYCLE MODAL:',cycle)
             assert cycle=={'lift':'Bench Press','rm':'160','tm':'145','moved':True,'workout':True,'locked':True,'calculatorClosed':True,'weeks':['4','8','12']}
+            # Cancel before saving, since creating a second active programme is deliberately guarded.
+            browser.execute_script("document.querySelector('#sxQuick531CycleClose').click()")
+            wait.until(lambda d:d.execute_script("return document.querySelector('#sxQuick531CycleOverlay').hidden && !document.querySelector('#sxQuick531Overlay').hidden"))
+            assert browser.execute_script("return JSON.parse(localStorage.getItem('spartanx_531_saved_cycles_v1')||'[]').length===0 && sessionActive && work[0].sets[0].done===true")
+            browser.execute_script("document.querySelector('#toolsReplica').shadowRoot.getElementById('quickCreate531Cycle').click()")
+            wait.until(lambda d:d.execute_script("return !document.querySelector('#sxQuick531CycleOverlay').hidden"))
             browser.execute_script("""const r=document.querySelector('#native531Host').shadowRoot;
               r.querySelector('#lengthChoices button[data-weeks="8"]').click();
               r.getElementById('generate').click();""")
@@ -92,20 +102,18 @@ jobs:
                 programmeVisible:r.getElementById('programmeCard').classList.contains('visible')};""")
             print('IMMEDIATE CYCLE SAVE RESPONSE:',save_details)
             wait.until(lambda d:d.execute_script("return document.querySelector('#sxQuick531CycleOverlay').hidden"))
+            # The Workout-tab launch returns to its chooser on save. Dismiss it and verify the original session and scroll state.
+            wait.until(lambda d:d.execute_script("return !document.querySelector('#sessionOptionsMenu').hidden"))
+            browser.execute_script("document.querySelector('#sxCloseSessionOptions').click()")
+            wait.until(lambda d:d.execute_script("return getComputedStyle(document.body).overflow!=='hidden' && getComputedStyle(document.documentElement).overflow!=='hidden'"))
+            assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")
             saved=browser.execute_script("""const items=JSON.parse(localStorage.getItem('spartanx_531_saved_cycles_v1')||'[]');
               return {count:items.length,lift:items[0]?.lift,weeks:items[0]?.weeks,tm:items[0]?.startTM,
-                workout:document.querySelector('.screen.active')?.id==='activeWorkout',
-                unlocked:document.body.style.position!=='fixed',
+                workout:document.querySelector('.screen.active')?.id==='workout',
+                unlocked:getComputedStyle(document.body).overflow!=='hidden'&&getComputedStyle(document.documentElement).overflow!=='hidden',
                 restored:document.querySelector('#native531').contains(document.querySelector('#native531Host'))};""")
             print('SAVED AND BACK IN WORKOUT:',saved)
             assert saved=={'count':1,'lift':'Bench Press','weeks':8,'tm':145,'workout':True,'unlocked':True,'restored':True}
-            browser.execute_script("""document.querySelector('#trackerNav button[data-screen=workout]').click();
-              document.querySelector('#startWorkout').click();
-              document.querySelector('#start531Shortcut').click();
-              document.querySelector('#toolsReplica').shadowRoot.getElementById('quickCreate531Cycle').click();""")
-            wait.until(lambda d:d.execute_script('return !document.querySelector("#sxQuick531CycleOverlay").hidden'))
-            browser.execute_script("document.querySelector('#sxQuick531CycleClose').click()")
-            wait.until(lambda d:d.execute_script('return document.querySelector("#sxQuick531CycleOverlay").hidden && !document.querySelector("#sxQuick531Overlay").hidden'))
             print('PASS: Cancel returned to calculator, 4/8/12 cycle saved and active session preserved.')
           finally:
             browser.quit()

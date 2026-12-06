@@ -74,6 +74,8 @@
  const publicLinks=document.createElement('div');publicLinks.id='sxProfilePublicLinks';publicLinks.className='sx-profile-public-links';publicLinks.setAttribute('aria-label','Public profile links');
  byId('profileDisplayBio').insertAdjacentElement('afterend',publicLinks);
  function renderPublicLinks(){
+  const handle=byId('sxProfileHandle');
+  if(handle){handle.textContent=String(profile().username||'');handle.hidden=!handle.textContent;}
   publicLinks.replaceChildren();
   const entries=Array.isArray(profile().links)?profile().links:[];
   for(const item of entries.slice(0,5)){
@@ -210,7 +212,7 @@
  };
  saveButton.addEventListener('click',()=>{
   // Invalid input leaves the editor open; only a completed save navigates.
-  if(profileEditor.classList.contains('hidden'))reopenSettingsAfterEditor();
+  if(!profileEditor.classList.contains('active'))reopenSettingsAfterEditor();
  });
  byId('sxSettingsEditProfile').addEventListener('click',()=>{
   closeSub();

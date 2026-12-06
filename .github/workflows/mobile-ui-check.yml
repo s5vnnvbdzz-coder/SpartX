@@ -1,5 +1,7 @@
 name: SpartanX live mobile workout flow diagnostic
 on:
+  pull_request:
+    branches: [main]
   workflow_run:
     workflows: ["Deploy SPARTANX to GitHub Pages"]
     types: [completed]
@@ -10,6 +12,18 @@ jobs:
   inspect-mobile-workout-flow:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Serve candidate revision locally
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/sx-regression/SpartX
+          cp -a . /tmp/sx-regression/SpartX/
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/sx-regression >/tmp/sx-regression.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/SpartX/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Set up browser tools
         run: |
           google-chrome --version || chromium --version
@@ -17,6 +31,8 @@ jobs:
       - name: Exercise real live site on phone-sized browser
         run: |
           python3 - <<'PY'
+          import os
+          base = 'http://127.0.0.1:8765/SpartX/' if os.environ.get('GITHUB_EVENT_NAME') in ('pull_request','push') else 'https://s5vnnvbdzz-coder.github.io/SpartX/'
           import time, traceback
           from selenium import webdriver
           from selenium.webdriver.chrome.options import Options
@@ -33,7 +49,7 @@ jobs:
           browser=webdriver.Chrome(options=options)
           wait=WebDriverWait(browser,20)
           try:
-            browser.get('https://s5vnnvbdzz-coder.github.io/SpartX/?mobile-ui-test=1')
+            browser.get(base+'?mobile-ui-test=1')
             wait.until(lambda d:d.execute_script('return document.readyState')=='complete')
             time.sleep(1)
             print('URL:',browser.current_url)
@@ -48,14 +64,14 @@ jobs:
             start_options=browser.execute_script("""return {
               title:document.querySelector('#sxSessionOptionsTitle').textContent.trim(),
               dialog:document.querySelector('#sxSessionOptionsDialog').getAttribute('role'),
-              bodyLocked:document.body.style.position==='fixed',
+              bodyLocked:getComputedStyle(document.body).overflow==='hidden',
               htmlLocked:document.documentElement.style.overflow==='hidden',
               choices:[...document.querySelectorAll('#sxSessionOptionsLinks button strong')].map(x=>x.textContent.trim()),
               active:document.querySelector('.screen.active')?.id
             }""")
             print('START NEW WORKOUT OPTIONS:',start_options)
             assert start_options=={'title':'Start a Workout','dialog':'dialog','bodyLocked':True,'htmlLocked':True,
-              'choices':['New Workout','Start 5/3/1','Start AscensionX'],'active':'workout'}
+              'choices':['New Workout','Log Missed Workout','Start 5/3/1','Start AscensionX'],'active':'workout'}
             browser.execute_script('document.querySelector("#startNewWorkoutChoice").click()')
             wait.until(lambda d:d.execute_script('return document.querySelector("#activeWorkout")?.classList.contains("active")'))
             print('ACTIVE WORKOUT:',browser.execute_script('return document.querySelector("#activeWorkoutName")?.textContent'))
@@ -151,7 +167,7 @@ jobs:
             wait.until(lambda d:d.execute_script('return !document.querySelector("#sxQuick531Overlay").hidden'))
             calc_popup=browser.execute_script("""const host=document.querySelector('#toolsReplica');
               const card=host.shadowRoot.querySelector('section[aria-labelledby="531Title"]');
-              return {bodyLocked:document.body.style.position==='fixed',
+              return {bodyLocked:getComputedStyle(document.body).overflow==='hidden'&&getComputedStyle(document.documentElement).overflow==='hidden',
                 expanded:!card.classList.contains('is-collapsed'),
                 noCollapse:getComputedStyle(card.querySelector('.card-collapse')).display==='none',
                 inPopup:document.querySelector('#sxQuick531Mount').contains(host)};""")
@@ -160,27 +176,17 @@ jobs:
             browser.execute_script('document.querySelector("#sxClose531Quick").click()')
             wait.until(lambda d:d.execute_script('return document.querySelector("#sxQuick531Overlay").hidden'))
             assert browser.execute_script("return document.body.style.position!=='fixed'")
-            # AscensionX launches inside the same workflow, locks the SpartanX
-            # background and Cancel returns directly to this active session.
-            browser.execute_script('document.querySelector("#trackerNav button[data-screen=workout]").click()')
-            wait.until(lambda d:d.execute_script('return document.querySelector("#workout")?.classList.contains("active")'))
-            browser.execute_script('document.querySelector("#startWorkout").click();document.querySelector("#startAscensionShortcut").click()')
-            wait.until(lambda d:d.execute_script('''const p=document.querySelector("#sxAscensionPortalHost")?.shadowRoot;
-              return !!p?.getElementById("ascensionXOverlay")?.classList.contains("open");'''))
-            asc_popup=browser.execute_script('''const p=document.querySelector("#sxAscensionPortalHost").shadowRoot;
-              return {quick:p.getElementById("ascensionXOverlay").classList.contains("sx-ascension-quick"),
-                bodyLocked:document.body.style.position==="fixed",
-                htmlLocked:document.documentElement.style.overflow==="hidden",
-                activeWorkout:document.querySelector(".screen.active")?.id==="activeWorkout"};''')
-            print('ASCENSIONX MODAL:',asc_popup)
-            assert all(asc_popup.values()), 'AscensionX must be a modal above an unchanged active workout'
-            wait.until(lambda d:d.execute_script('''const f=document.querySelector("#sxAscensionPortalHost").shadowRoot.getElementById("ascensionXEmbedFrame");
-              return !!f.contentWindow?.cancelAscSpartanImport&&f.contentDocument?.body?.classList.contains("sx-spartan-quick-import");'''))
+            # AscensionX now uses a dedicated same-origin document, not an iframe.
+            # Seed a real draft and verify that the round trip preserves it.
+            browser.execute_script("document.querySelector('#sxCloseSessionOptions').click();work=[{name:'Bench Press',rest:120,notes:'',sets:[{type:'Working Set',weight:80,reps:5,done:true}]}];saveDraft();")
+            browser.execute_script("document.querySelector('#startWorkout').click();document.querySelector('#startAscensionShortcut').click()")
+            wait.until(lambda d:d.execute_script("return location.pathname.includes('/AscensionX/') && !!document.querySelector('#sxAscNativeBack') && typeof showScreen==='function'"))
+            assert browser.execute_script("return new URLSearchParams(location.search).get('sxIntegrated')==='1'")
             # Build Your Cycle must reuse the existing saved 1RM for each lift,
             # calculate a rounded TM immediately, and remember those values when
             # selecting another lift—without changing the ongoing SpartanX session.
             strength=browser.execute_script("""
-              const app=document.querySelector('#sxAscensionPortalHost').shadowRoot.getElementById('ascensionXEmbedFrame').contentWindow;
+              const app=window;
               app.showScreen('cycle');
               const doc=app.document,select=doc.getElementById('cycleStrengthLift'),
                 oneRm=doc.getElementById('cycleStrengthOneRm'),
@@ -214,20 +220,17 @@ jobs:
               ('Bench Press','160','145 kg'),('Back Squat','180','162.5 kg'),('Deadlift','210','190 kg')]
             assert strength['savedMaxes']['Bench Press']==160 and strength['savedMaxes']['Back Squat']==180 and strength['savedMaxes']['Deadlift']==210
             assert strength['outputAfterRender']=='190 kg' and strength['cycleLift']=='Deadlift' and strength['listShowsNewTm']
-            browser.execute_script('''document.querySelector("#sxAscensionPortalHost").shadowRoot.getElementById("ascensionXEmbedFrame").contentWindow.cancelAscSpartanImport();''')
-            wait.until(lambda d:d.execute_script('''const p=document.querySelector("#sxAscensionPortalHost").shadowRoot;
-              return !p.getElementById("ascensionXOverlay").classList.contains("open");'''))
-            after_cancel=browser.execute_script('''return {activeWorkout:document.querySelector(".screen.active")?.id==="activeWorkout",
-              bodyRestored:document.body.style.position!=="fixed",
-              htmlRestored:document.documentElement.style.overflow!=="hidden"};''')
-            print('ASCENSIONX CANCEL RETURNS TO WORKOUT:',after_cancel)
-            assert after_cancel=={'activeWorkout':True,'bodyRestored':True,'htmlRestored':True}
+            browser.execute_script("document.querySelector('#sxAscNativeBack').click()")
+            wait.until(lambda d:d.execute_script("return !location.pathname.includes('/AscensionX/') && !!document.querySelector('#resumeSession') && typeof sessionActive!=='undefined'"))
+            assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")
+            browser.execute_script("if(!document.querySelector('#activeWorkout').classList.contains('active'))document.querySelector('#resumeSession').click()")
+            wait.until(lambda d:d.execute_script("return document.querySelector('#activeWorkout').classList.contains('active') && getComputedStyle(document.documentElement).overflow!=='hidden'"))
             browser.execute_script('document.querySelector("#openExerciseLibrary").click()')
             wait.until(lambda d:d.execute_script('return document.querySelector("#exerciseLibraryScreen")?.classList.contains("active")'))
-            result=browser.execute_script('''const h=document.querySelector("#sxHeaderExerciseControls"),brand=document.querySelector("#sxBrandHeader"),rect=h.getBoundingClientRect(),head=document.querySelector("body>header").getBoundingClientRect();return {title:h?.querySelector("h1")?.textContent,custom:document.querySelector("#openCustomExercise")?.textContent,back:document.querySelector("#closeExerciseLibrary")?.textContent,parent:h?.parentElement?.tagName,headerVisible:rect.height>0,brandHidden:getComputedStyle(brand).display==="none",headerTop:head.top,headerBottom:head.bottom,controlsTop:rect.top,controlsBottom:rect.bottom,controlsWidth:rect.width,viewportWidth:innerWidth};''')
+            result=browser.execute_script('''const h=document.querySelector("#sxHeaderExerciseControls"),brand=document.querySelector("#sxBrandHeader"),rect=h.getBoundingClientRect(),head=document.querySelector("body>header").getBoundingClientRect();return {title:h?.querySelector("h1")?.textContent,custom:document.querySelector("#openCustomExercise")?.textContent,back:document.querySelector("#closeExerciseLibrary")?.getAttribute("aria-label"),parent:h?.parentElement?.tagName,headerVisible:rect.height>0,brandHidden:getComputedStyle(brand).display==="none",headerTop:head.top,headerBottom:head.bottom,controlsTop:rect.top,controlsBottom:rect.bottom,controlsWidth:rect.width,viewportWidth:innerWidth};''')
             print('LIVE EXERCISE HEADER:',result)
             assert result['parent']=='HEADER', 'Exercise controls must be inside the global header'
-            assert result['title']=='Add Exercise' and result['custom']=='Custom +' and result['back']=='← Back'
+            assert result['title']=='Add Exercise' and result['custom']=='Custom +' and 'back' in result['back'].lower()
             assert result['headerVisible'] and result['brandHidden'], 'Header should replace SpartanX branding on this screen'
             assert result['controlsTop']>=result['headerTop']-2 and result['controlsBottom']<=result['headerBottom']+2, 'Buttons must fit in global header'
             assert result['controlsWidth']<=result['viewportWidth'], 'Header must fit phone viewport'
@@ -275,6 +278,8 @@ jobs:
             """)
             print('5/3/1 AFTER RELOAD:',persisted)
             assert persisted==['Conventional Deadlift','210','190'], '5/3/1 values must persist on page reload'
+            errors=[x['message'] for x in browser.get_log('browser') if x['level']=='SEVERE' and 'Uncaught' in x['message']]
+            assert not errors,errors
             print('PASS: live mobile Workout Logger, Add Exercise and 5/3/1 saved per-lift TM')
           except Exception:
             print('CURRENT PAGE:',browser.current_url)

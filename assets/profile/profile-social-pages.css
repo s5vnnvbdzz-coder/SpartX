@@ -145,3 +145,9 @@ body.sx-profile-list-open:has(#profile.screen.active)>header .sx-profile-connect
  #profile .sx-profile-social-links>a.sx-profile-social-link span{font-size:10px!important}
  #profile .sx-profile-social-links>a.sx-profile-social-link{font-size:10px!important}
 }
+
+/* APEX header controls must not expose the social Back action on the main Profile tab. */
+html body:not(.sx-profile-list-open)>header #sxHeaderProfileActions #sxProfileConnectionsBack{display:none!important}
+html body.sx-profile-list-open:has(#profile.screen.active)>header #sxHeaderProfileActions #sxProfileConnectionsBack{display:grid!important;place-items:center!important}
+html body.sx-profile-list-open:has(#profile.screen.active)>header #sxHeaderProfileActions>div:first-child>:is(h1,.eyebrow){display:none!important}
+html body.sx-profile-list-open:has(#profile.screen.active)>header #sxHeaderProfileActions>.sx-main-header-action{display:none!important}

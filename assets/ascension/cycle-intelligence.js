@@ -134,14 +134,35 @@
   }
   return out;
  }
- function techniqueChoice(lift,assessment,recovery='normal'){
+ function techniqueChoice(lift,assessment,recovery='normal',week=1){
   const ids=normaliseAssessment(assessment,[lift])[lift]||[];
   const matches=TECHNIQUE[lift]?.filter(x=>ids.includes(x[0]))||[];
   if(!matches.length)return null;
   const choice=matches.find(x=>x[2])||matches[0];
-  const name=choice[2],working=!!name&&recovery!=='limited';
-  return {name,labels:matches.map(x=>x[1]),cue:choice[3],working,
-   sets:2,reps:3,tmPercent:lift==='Deadlift'?40:50,targetRpe:6,
+  let selected=choice,unilateral=false;
+  const w=Number(week),loading=w>=1&&w<=3&&recovery!=='limited';
+  // Rotate deliberately around the diagnosed limitation, not simply to make
+  // workouts different. A single bench/deadlift priority stays consistent;
+  // multiple distinct selected priorities may alternate compatible variants.
+  if(loading&&choice[2]){
+   if(lift==='Back Squat'){
+    const ids=new Set(matches.map(x=>x[0]));
+    if(w===2){
+     selected=choice[2]==='Tempo Squat'?
+      ['position','Position under load','Pause Squat','Pause at depth; maintain knee and torso position before driving up.']:
+      ['position','Controlled descent','Tempo Squat','Control the descent and maintain the brace and quad tension.'];
+    }else if(w===3&&['hips-first','out-of-hole','midrange','depth'].some(id=>ids.has(id))){
+     selected=['unilateral','Unilateral strength and control','Bulgarian Split Squat','Perform 8 controlled reps per side, matching depth and control; let the weaker side set the load.'];
+     unilateral=true;
+    }
+   }else{
+    const distinct=matches.filter((x,i,a)=>x[2]&&a.findIndex(y=>y[2]===x[2])===i);
+    if(distinct.length>1)selected=distinct[(w-1)%distinct.length];
+   }
+  }
+  const name=selected[2],working=!!name&&recovery!=='limited';
+  return {name,labels:matches.map(x=>x[1]),cue:selected[3],working,unilateral,
+   sets:2,reps:unilateral?8:3,tmPercent:unilateral?null:lift==='Deadlift'?40:50,targetRpe:loading?[7,7.5,8][w-1]:6,
    replacement:lift==='Back Squat'?'Leg Extension or Bulgarian Split Squat':lift==='Bench Press'?'Chest press assistance':lift==='Deadlift'?'Seated Leg Curl':'Lateral Raise'};
  }
  // An already-created successor may be assessed without creating another
@@ -208,10 +229,10 @@
    (!!c.previousCycleId||(state.logs||[]).some(log=>Number(log?.week)===6&&log?.setsComplete===true&&
     (log.cycleId?log.cycleId!==c.created:Date.parse(log.date||'')<Date.parse(c.created))));
  }
- function approvedTechnique(cycleId,lift,storage=root.localStorage){
+ function approvedTechnique(cycleId,lift,storage=root.localStorage,week=1){
   let cycle;try{cycle=JSON.parse(storage.getItem('ascensionx_strength_v1')||'null')?.cycle}catch(_){return null}
   if(cycle?.created!==cycleId||!cycle.optimisation)return null;
-  return techniqueChoice(lift,cycle.optimisation.stickingPoints,cycle.optimisation.recovery);
+  return techniqueChoice(lift,cycle.optimisation.stickingPoints,cycle.optimisation.recovery,week);
  }
  function strengthDevelopment(cycle,logs){
   const matched=cycleLogs(cycle,logs);

@@ -597,9 +597,11 @@ assert.equal(fatigueCase.api.schedule().slots[3].role,'upper');
 fatigueCase.localStorage.setItem('spartx_db',stress(2));
 assert.equal(fatigueCase.api.schedule().slots[3].role,'balanced');
 const adaptiveSource=fs.readFileSync(path.join(__dirname,'adaptive-programming.js'),'utf8');
-assert.ok(adaptiveSource.includes("slot.kind==='support'?slot.title:slot.day+' · '+slot.title"));
+assert.ok(adaptiveSource.includes("heading.textContent=slot.title"));
 assert.ok(adaptiveSource.includes("prescription.textContent=formatPrescription(ex)"));
-assert.ok(adaptiveSource.includes("context.textContent=String(ex.reason"));
+assert.ok(adaptiveSource.includes("Consider increasing weight by "));
+assert.ok(!adaptiveSource.includes("context.textContent=String(ex.reason"));
+assert.ok(!adaptiveSource.includes("OPTIONAL EQUIPMENT LOAD SETTINGS"));
 assert.ok(adaptiveSource.includes("If hanging irritates a shoulder, swap for Cable Crunch"));
 
 assert.ok(ascHtml.includes("title.textContent=sessionName+' - Day '+(index+1)+' Week '+slot.week"));

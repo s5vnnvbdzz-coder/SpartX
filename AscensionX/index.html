@@ -658,7 +658,8 @@ html[data-sx-integrated-cycle-route="manage"] body > main,
 html[data-sx-integrated-cycle-route="view"] body > header,
 html[data-sx-integrated-cycle-route="manage"] body > header,
 html[data-sx-integrated-cycle-route="view"] body > nav,
-html[data-sx-integrated-cycle-route="manage"] body > nav{display:none!important}
+html[data-sx-integrated-cycle-route="manage"] body > nav,
+html[data-sx-integrated-cycle-route="review"] body > :is(header,main,nav){display:none!important}
 </style>
 <script>
 /* Set the route before the first paint, not after the dashboard loads. */
@@ -666,7 +667,7 @@ html[data-sx-integrated-cycle-route="manage"] body > nav{display:none!important}
  const q=new URLSearchParams(location.search);
  // Available to the programme engine before init() or its popstate handler.
  window.__sxAscNative=q.get('sxIntegrated')==='1';
- if(q.get('sxIntegrated')==='1'&&['view','manage'].includes(q.get('mode'))&&
+ if(q.get('sxIntegrated')==='1'&&['view','manage','review'].includes(q.get('mode'))&&
   ['workout','activeWorkout'].includes(q.get('from')))
   document.documentElement.dataset.sxIntegratedCycleRoute=q.get('mode');
 })();
@@ -685,6 +686,10 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
 #cycleReviewBackdrop #cycleReview{font-size:13px;line-height:1.55}
 #cycleReviewBackdrop #cycleReview h3{font-size:18px;margin:14px 0 10px}
 #cycleReviewBackdrop #cycleReview .tiny{font-size:12px;line-height:1.45}
+#cycleReviewBackdrop .sx-compact-assistance{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:normal}
+#cycleReviewBackdrop .sx-compact-assistance strong{font-size:14px;color:var(--text)}
+#cycleReviewBackdrop .sx-compact-assistance span{font-size:13px}
+#cycleReviewBackdrop .sx-compact-assistance small{font-size:11px;color:var(--muted)}
 #cycleReviewBackdrop #ascReviewNavigation{gap:12px}
 #cycleReviewBackdrop button{min-height:44px}
 #cycleReviewBackdrop [hidden]{display:none!important}
@@ -1199,7 +1204,7 @@ document.addEventListener('keydown',event=>{
 });
 
 function openCycleReview(){syncCompletedLiftProgress();renderCycleReview();closeSettings();document.body.classList.add('sx-review-page-active');$('cycleReviewBackdrop').hidden=false;$('cycleReviewBackdrop').classList.add('open');window.scrollTo(0,0)}
-function closeCycleReview(returnToWorkout=true){$('cycleReviewBackdrop').classList.remove('open');$('cycleReviewBackdrop').hidden=true;document.body.classList.remove('sx-review-page-active');if(returnToWorkout)returnFromWorkoutCycle(true)}
+function closeCycleReview(returnToWorkout=true){if(returnToWorkout&&returnFromWorkoutCycle())return;$('cycleReviewBackdrop').classList.remove('open');$('cycleReviewBackdrop').hidden=true;document.body.classList.remove('sx-review-page-active')}
 function openSettings(){$('settingsBackdrop').classList.add('open');renderSettings()}
 function closeSettings(){$('settingsBackdrop').classList.remove('open')}
 function setUnit(u){if(!['kg','lbs'].includes(u))return;state.profile.unit=u;persist(false);renderSettings();renderAll()}
@@ -2292,7 +2297,13 @@ function renderCycleReview(){
  if(available&&analysis){
   const proposals=(ready||prior)?(analysis.suggestions||[]):[];
   const observed=analysis.assistance||[];
-  assistance='<h3 style="margin:16px 0 8px">Assistance performance</h3>'+ (observed.length?observed.map(x=>'<div class="listitem" style="margin:6px 0"><strong>'+safe(x.name)+'</strong><span class="tiny">'+x.sessions+' sessions · '+x.sets+' sets · '+(x.avgRpe===null?'RPE not recorded':'Mean RPE '+x.avgRpe.toFixed(1))+'</span><p class="tiny">'+kg(x.first.weight)+' × '+x.first.bestReps+' → '+kg(x.last.weight)+' × '+x.last.bestReps+' · '+(x.first.avgRpe===null||x.last.avgRpe===null?'RPE trend unavailable':'RPE '+x.first.avgRpe.toFixed(1)+' → '+x.last.avgRpe.toFixed(1))+(x.contextual?' · includes same-session untagged assistance':'')+'</p></div>').join(''):'<p class="tiny">No qualifying assistance records for the reviewed cycle. Unrelated sessions are excluded.</p>')+'<h3>Next-cycle assistance</h3>';
+  assistance='<h3 style="margin:16px 0 8px">Assistance performance</h3>'+
+   (observed.length?observed.map(x=>{
+    const first=kg(x.first.weight)+' × '+x.first.bestReps,last=kg(x.last.weight)+' × '+x.last.bestReps;
+    const progression=x.sessions>1&&first!==last?first+' → '+last:last;
+    const rpe=x.avgRpe===null?'':' · RPE '+x.avgRpe.toFixed(1);
+    return '<div class="sx-compact-assistance"><strong>'+safe(x.name)+'</strong><span>'+safe(progression)+'</span><small>'+x.sessions+' '+(x.sessions===1?'session':'sessions')+' · '+x.sets+' sets'+rpe+'</small></div>';
+   }).join(''):'<p class="tiny">No linked assistance records.</p>')+'<h3>Next-cycle assistance</h3>';
   assistance+=proposals.length?proposals.map((p,i)=>
     '<label style="display:flex;align-items:flex-start;gap:10px;margin:8px 0;padding:10px;border:1px solid #30343e;border-radius:10px">'+
     '<input type="checkbox" data-sx-cycle-adjust="'+i+'"'+(unstarted&&I.adjustment(state.cycle.created,p.name,localStorage)===p.delta?' checked':'')+' style="width:18px;height:18px;margin-top:2px;flex-shrink:0">'+
@@ -2460,7 +2471,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=154').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=155').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2474,7 +2485,7 @@ init();
 <script src="../assets/science/evidence-engine.js?v=443"></script>
 <script src="../assets/science/volume-intelligence.js?v=443"></script>
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
-<script src="../assets/ascension/adaptive-programming.js?v=470"></script>
+<script src="../assets/ascension/adaptive-programming.js?v=471"></script>
 <script src="../assets/bodybuilding/ascension-companion.js?v=470"></script>
 
 <script id="sx-ascension-first-party-route">
@@ -2570,8 +2581,8 @@ init();
      !document.body.classList.contains('sx-asc-workout-manage'))
    delete document.documentElement.dataset.sxIntegratedCycleRoute;
  };
- if(document.readyState==='complete')launch();
- else window.addEventListener('load',launch,{once:true});
+ // All required engines above are already loaded; do not wait for images.
+ launch();
 })();
 </script>
 <script src="../assets/ui/modal-viewport.js?v=419"></script>

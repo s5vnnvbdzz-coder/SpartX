@@ -110,7 +110,7 @@
    if(result){
     kg=w===5||w===8?result.previousKg:result.weight;
     status=kg>result.previousKg?'increase':'hold';
-    reason=status==='increase'?'Earned progression from completed working sets.':'Retain the latest successful working load.';
+    reason=status==='increase'?'Earned progression from completed working sets.':result.increaseSuggested?'Progression earned: choose the next available equipment weight if target effort permits.':'Retain the latest successful working load.';
    }else if(source&&status==='reduce'){
     kg=previous?.weight||Number(ex.startingKg)||0;status='hold';
     reason='Review effort and recovery before progressing.';

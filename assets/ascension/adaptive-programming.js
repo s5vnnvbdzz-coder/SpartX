@@ -260,7 +260,7 @@
    const next=continuous.sessionLoad(ex.name,last.sets,{min,max,target,count,late:week>=4,step:confirmed?explicit:0,offset:confirmed?offset:0});
    if(next)return {suggestedKg:next.weight,targetReps:clamp(next.reps,min,max),confidence:'moderate',
     evidence:{...evidence,previousKg:next.previousKg,previousReps:next.reps,previousRpe:next.rpe,sets:next.sets},
-    reason:next.increased?'Earned increase from last loading session.':'Retain latest successful working load; reassess RPE.'};
+    reason:next.increased?'Earned increase from last loading session.':next.increaseSuggested?'Progression earned: choose the next available equipment weight if technique and RPE permit.':'Retain latest successful working load; reassess RPE.'};
    if(known&&(effort>=9.5||low<min))return manual('No successful working load at the prescribed effort. Review load and recovery before progressing.',evidence);
   }
   const prefix='Last comparable performance: '+comparable.length+' × '+base+' kg × '+low+' reps'+(known?' (highest RPE '+effort+')':' (RPE incomplete)')+'. ';
@@ -368,18 +368,20 @@
    const final=record.sets.at(-1),mixed=record.sets.some(s=>Number(s.weight)!==weight);
    // A successful ramp becomes the next starting load; do not double advance.
    // A homogeneous, fully completed low-effort exposure may earn a new increment.
-   const step=ex.unilateral?.5:2.5;
+   const rule=ex.unilateral?global.SXAdaptiveSetGuidance?.loadRule?.(ex.name,ex):{step:2.5,offset:0};
+   const step=rule?.step||0;
    let proposed=estimated;
    if(doneReps===reps&&rpe<=target+.5&&!cautious){
     proposed=weight;
-    if(!mixed&&final===last&&valid.length>=Number(ex.sets)&&valid.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<target)){
+    if(step>0&&!mixed&&final===last&&valid.length>=Number(ex.sets)&&valid.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<target)){
      const effort=Math.max(...valid.map(s=>Number(s.rpe)));
      proposed=global.SXAdaptiveSetGuidance?.increaseKg(ex.name,weight,reps,effort,reps,reps,target,{ceiling:weight*1.05,step})??weight;
     }
    }
    // Do not increase after a failed or unlogged final attempt.
    if(final!==last)proposed=Math.min(proposed,weight);
-   const cap=weight*(cautious?1:1.05),kg=Math.floor(Math.min(proposed,cap)*(cautious?.95:1)/step+1e-8)*step;
+   const cap=weight*(cautious?1:1.05),kg=step>0?(rule?.offset||0)+Math.floor((Math.min(proposed,cap)*(cautious?.95:1)-(rule?.offset||0))/step+1e-8)*step:weight;
+   if(!step&&(cautious||rpe>target+.5||doneReps<reps))return null;
    if(!(kg>0))continue;
    return {suggestedKg:kg,confidence:'moderate',evidence:{previousKg:weight,previousReps:doneReps,previousRpe:rpe,date:new Date(record.when).toISOString(),sets:valid.length},loadSource:'variation-history'};
   }

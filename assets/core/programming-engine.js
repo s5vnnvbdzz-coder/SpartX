@@ -1,4 +1,4 @@
-/* CORE shared programming intelligence v0.1. Pure functions; no storage writes.
+/* CORE authoritative AscensionX programming intelligence. Pure functions; no storage writes.
  * Counts working sets only. Exposure and fatigue scores are coaching heuristics,
  * not measurements or universal physiological limits. */
 (function(root){
@@ -6,12 +6,38 @@
 if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
-const VERSION='0.3.0';
+const VERSION='0.4.0';
 if(typeof module!=='undefined'&&module.exports){
  if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');
  if(!root.SXAscensionCycleIntelligence)require('../ascension/cycle-intelligence.js');
  if(!root.SXAdaptiveSetGuidance)require('../ascension/adaptive-set-guidance.js');
  if(!root.SXAscensionAdaptive)require('../ascension/adaptive-programming.js');
+ if(!root.SXAscensionLoadGuard)require('../ascension/load-guard.js');
+ if(!root.SXAscensionPrescription)require('../ascension/workout-prescription.js');
+ if(!root.SX2Engine)require('../../AscensionX2/engine.js');
+}
+// The original implementations are the authority; no copied rules.
+// Keep application storage outside this read-only history adapter.
+function isolatedHistory(history=[],equipment={}){
+ const values=new Map([['spartx_db',JSON.stringify({sessions:Array.isArray(history)?history:[]})],['sx_ascension_equipment_v1',JSON.stringify(equipment||{})]]);
+ return Object.freeze({getItem:key=>values.get(key)??null});
+}
+function recommendAssistance(spec,history=[],options={}){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.recommend)throw Error('CORE native recommendation unavailable');
+ const week=Math.max(1,Math.min(5,Number(options.effortWeek)||1));
+ return source.recommend({...spec},null,week,isolatedHistory(history,options.equipment));
+}
+function substituteAssistance(previous,name,history=[],options={}){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.prescribeSubstitution)throw Error('CORE native substitution unavailable');
+ const week=Math.max(1,Math.min(5,Number(options.effortWeek)||1));
+ return source.prescribeSubstitution(previous,name,week,{plannedSets:options.plannedSets,targetRpe:options.targetRpe},null,isolatedHistory(history,options.equipment));
+}
+function warmup(lift,top,options={}){
+ const original=root.SXAscensionPrescription;
+ if(!original?.warmupPlan)throw Error('CORE native warm-up unavailable');
+ return original.warmupPlan(lift,options.recovery?6:Math.max(1,Math.min(5,Number(options.effortWeek)||1)),top,options.step||2.5,options.oneRM??null);
 }
 function inheritedSupport(input,history,equipment){
  const source=root.SXAscensionAdaptive;
@@ -174,6 +200,20 @@ function optimiseWeek(sessions,history=[],options={}){
  }
  return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
 }
-const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
+const api=Object.freeze({VERSION,
+ // Full original implementations are accessible under one CORE namespace.
+ get programme(){return root.SX2Engine;},
+ get powerProgramme(){return root.SXPowerProgramme;},
+ get periodisedProgramme(){return root.SXNextEngine||(typeof require==='function'?require('../../AscensionX2/next-engine.js'):null);},
+ get assistance(){return root.SXAscensionAdaptive;},
+ get loading(){return root.SXAdaptiveSetGuidance;},
+ get selection(){return root.SXAscensionSelection;},
+ get classicPrescription(){return root.SXAscensionPrescription;},
+ get recoveryGuard(){return root.SXAscensionLoadGuard;},
+ get volume(){return volume;},
+ get science(){return root.SXScientificEngine;},
+ // Analytics ownership remains Spartan Intelligence; CORE consumes results.
+ get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
+ profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

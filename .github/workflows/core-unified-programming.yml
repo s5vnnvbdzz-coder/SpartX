@@ -8,6 +8,10 @@ on:
       - 'assets/ascension/**'
       - 'AscensionX2/**'
       - 'tests/core-unified-programming.test.js'
+      - 'tests/core-runtime-parity.test.js'
+      - 'scripts/build-core-runtime.cjs'
+      - 'POWER/**'
+      - 'tests/power-shared-core.test.js'
       - '.github/workflows/core-unified-programming.yml'
   workflow_dispatch:
 permissions:
@@ -21,6 +25,9 @@ jobs:
         with:
           node-version: '22'
       - run: node --check assets/core/programming-engine.js
+      - run: node scripts/build-core-runtime.cjs --check
+      - run: node tests/core-runtime-parity.test.js
+      - run: node tests/power-shared-core.test.js
       - run: node tests/core-unified-programming.test.js
       - run: node assets/bodybuilding/adaptive-blocks.test.js
       - run: node tests/ascensionx2-standalone.test.js

@@ -25,7 +25,7 @@ const restricted=structuredClone(p);restricted.paused=['benchpress'];assert(M.pr
 for(const mode of ['powerlifting','powerbuilding'])for(const days of [3,4,5]){
  const plan=M.create({mode,days,tms});const hist=[];
  for(let w=1;w<=plan.weeks;w++)for(const day of M.template(plan,w)){
- const d=M.prescribe(plan,w,day.id,hist);assert(d.exercises.length);for(const e of d.exercises){assert(e.sets.length);const warm=e.sets.filter(s=>s.type==='Warm-up');assert(warm.every(s=>s.weight%5===0));assert(warm.every((s,i)=>!i||s.weight>warm[i-1].weight));}
+ const d=M.prescribe(plan,w,day.id,hist);assert(d.exercises.length);for(const e of d.exercises){assert(e.sets.length);const warm=e.sets.filter(s=>s.type==='Warm-up');assert(warm.every(s=>s.weight%2.5===0));assert(warm.every((s,i)=>!i||s.weight>warm[i-1].weight));}
  hist.push(record(plan,w,day.id,hist));
  }assert(M.progress(plan,hist).finished);
  if(mode==='powerlifting'){assert.equal(M.template(plan,14).length,3);assert.equal(M.prescribe(plan,14,'bench',hist).exercises[0].sets.filter(s=>s.type!=='Warm-up').length,1);}

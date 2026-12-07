@@ -61,7 +61,7 @@ const increase=core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,day
 assert.equal(increase.delta,1);
 assert.equal(core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,dayId:'upper',goal:'powerbuilding',allowIncrease:true,weeklyExposure:3,lowReadiness:true}).delta,0);
 const inherited=live.create({mode:'powerbuilding',days:4,tms:maxes,trainingDays:['Mon','Tue','Thu','Sat'],weakPoints:{'Back Squat':'hips-first'}});
-assert.equal(inherited.coreVersion,3);
+assert.equal(inherited.coreVersion,4);
 const w1=live.prescribeWeek(inherited,1),get=(w,id)=>live.prescribe(inherited,w,id);
 const dead=get(1,'deadlift');
 assert.deepEqual(dead.exercises.slice(1).map(e=>e.name),['Romanian Deadlift','Lat Pulldown','Seated Leg Curl']);

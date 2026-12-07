@@ -757,9 +757,14 @@
    const tm=Number(link.trainingMaxKg);
    return {...item,suggestedKg:tm>0?Math.round(tm*item.tmPercent/100/2.5)*2.5:null};
   }
+  return prescribeSubstitution(exercise,name,week,link,cycle.id,storage);
+ }
+ // The original movement-specific prescription is now directly reusable
+ // by all CORE programmes, not restricted to a classic-cycle storage link.
+ function prescribeSubstitution(exercise,name,week,link={},cycleId=null,storage=global.localStorage){
   const key=norm(name);
-  if(!key||/static|isometric|hold|plank|carry/.test(key))return null;
-  const prefs=read(cycle.id,storage),V=global.SXVolumeIntelligence;
+  if(!key||/static|isometric|hold|plank|carry/.test(key)||!Number.isInteger(week)||week<1||week>5)return null;
+  const V=global.SXVolumeIntelligence;
   const info=V?.classify?.(name);
   const originalInfo=V?.classify?.(exercise.name);
   let spec=null;
@@ -795,7 +800,7 @@
   const targetRpe=week>=4?Math.min(7,Number.isFinite(priorTarget)&&priorTarget>=6?priorTarget:7):
    Math.min(8,10-Number(spec.rir||3),Number.isFinite(priorTarget)&&priorTarget>=6?Math.max(7,priorTarget):8);
   const item={name,sets,min:spec.min,max:spec.max,rir:10-targetRpe,targetRpe,rest:spec.rest||90,cost:spec.cost||1};
-  const rec=recommend(item,cycle.id,week,storage);
+  const rec=recommend(item,cycleId,week,storage);
   return {...item,...rec,reason:'Substitute-specific prescription; '+(info&&originalInfo&&info.primary!==originalInfo.primary?'Different primary muscle from original; review weekly coverage. ':'')+rec.reason};
  }
  // Dedicated pattern exposure is distinct from compound and fractional
@@ -1336,7 +1341,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,weeklyVolumePlan,coverageAudit,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

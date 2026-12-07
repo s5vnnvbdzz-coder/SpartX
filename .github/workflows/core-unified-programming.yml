@@ -1,0 +1,26 @@
+name: CORE shared programming checks
+on:
+  pull_request:
+    paths:
+      - 'assets/core/**'
+      - 'assets/bodybuilding/adaptive-blocks*'
+      - 'assets/science/**'
+      - 'AscensionX2/**'
+      - 'tests/core-unified-programming.test.js'
+      - '.github/workflows/core-unified-programming.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check assets/core/programming-engine.js
+      - run: node tests/core-unified-programming.test.js
+      - run: node assets/bodybuilding/adaptive-blocks.test.js
+      - run: node tests/ascensionx2-standalone.test.js
+      - run: node science/volume-intelligence.test.js

@@ -1,6 +1,7 @@
 /* Independent adaptive Powerlifting and Powerbuilding. Completed logger history is the source of truth. */
 (function(root){
 'use strict';
+const core=root.SXCore||(typeof require==='function'?require('../core/programming-engine.js'):null);
 const KEY='sx_adaptive_blocks_v1', LIFTS=['Back Squat','Bench Press','Deadlift'];
 const PL=[
 [72.5,6,67.5,3,6,7],[75,6,70,4,6,7],[77.5,5,72.5,4,5,7.5],[80,5,75,4,5,8],[77.5,4,70,2,4,7],
@@ -92,9 +93,9 @@ function trainingMax(p,lift,history,before){
  let tm=p.tms[lift],prior=null,reason='Starting training max retained.',last=null;
  for(const e of evidence(p,lift,history,before)){
  const reps=num(e.top.reps),rpe=num(e.top.rpe),load=num(e.top.weight);
- const hard=reps<e.reps||rpe>=9.5||rpe>e.target+1;
+ const hard=core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).hard;
  const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
- const strong=eligible&&reps>=e.reps+2&&rpe<=e.target-1;
+ const strong=eligible&&core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).strong;
  const moderate=eligible&&prior?.eligible&&prior.week===e.week-1;
  if(hard){tm=Math.max(round(p.tms[lift]*.85),tm-2.5);reason='Difficult exposure: reduced training reference and review recovery.';}
  else if((strong||moderate)&&!(p.mode==='powerlifting'&&e.week>=11)){tm=Math.min(tm+2.5,round(p.tms[lift]*1.10));reason='Earned conservative increase from '+(strong?'extra reps at lower effort.':'two consecutive low-effort exposures.');}
@@ -149,6 +150,11 @@ function prescribe(p,w,dayId,history=[]){
  const blocked=exercises.some(e=>p.paused.includes(norm(e.lift||e.name))||p.paused.includes(norm(e.name))||e.role==='primary'&&p.excluded.includes(norm(e.name)));
  return {...day,week:w,phase:phase(p.mode,w),recovery:rec,blocked,exercises};
 }
+function prescribeWeek(p,w,history=[]){
+ const sessions=template(p,w).map(d=>prescribe(p,w,d.id,history)).filter(Boolean);
+ const audit=core.auditWeek(sessions,{goal:p.mode,recovery:recovery(p.mode,w)||p.mode==='powerlifting'&&w>=11,assessment:p.mode==='powerlifting'&&w===14});
+ return {sessions,audit};
+}
 function logger(p,day){
  if(!day||day.blocked)throw Error('This session contains a restricted movement. Review it before training.');
  const expected=day.exercises.map(e=>({name:e.name,role:e.role,count:e.sets.filter(s=>s.type!=='Warm-up').length}));
@@ -156,5 +162,5 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,PL,PB,create,read,save,active,phase,template,progress,trainingMax,prescribe,logger,sessionComplete});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,PL,PB,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
 })(typeof window!=='undefined'?window:globalThis);

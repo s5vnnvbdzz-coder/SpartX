@@ -84,4 +84,4 @@
    currentPreviousNominal:previousNominal};
  }
  global.SXAscensionLoadGuard=Object.freeze({reconcile});
-})(window);
+})(typeof window!=='undefined'?window:globalThis);

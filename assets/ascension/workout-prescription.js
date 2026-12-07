@@ -226,4 +226,4 @@
    }:null};
  }
  global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
-})(window);
+})(typeof window!=='undefined'?window:globalThis);

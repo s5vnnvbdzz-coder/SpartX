@@ -2,6 +2,11 @@
 'use strict';
 const M=window.SXAdaptiveBlocks,legacy=document.getElementById('sxBodybuildingProgrammeCard'),main=document.querySelector('body > main');
 if(!M||!legacy||!main)return;
+// Release gate: retain the engine and all saved plans, but do not mount
+// either unfinished programme card or its setup screen in production.
+const CORE_PROGRAMMES_RELEASED=false;
+legacy.hidden=true;legacy.style.display='none';
+if(!CORE_PROGRAMMES_RELEASED)return;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label=m=>m==='powerlifting'?'Powerlifting':'Powerbuilding';
 const subtitle=m=>m==='powerlifting'?'14 weeks · Volume / Intensification / Peak / Retest':'12 weeks · Hypertrophy / Strength & size / Hybrid';

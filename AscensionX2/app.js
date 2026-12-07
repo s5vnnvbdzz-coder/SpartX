@@ -3,7 +3,7 @@
 'use strict';
 const KEY='ascensionx2_standalone_workspace_v1';
 const engine=window.SX2Engine;
-if(!engine){document.body.textContent='AscensionX 2.0 engine unavailable. Reload this standalone page while online.';return;}
+if(!engine){document.body.textContent='Legacy development engine unavailable. Reload this standalone page while online.';return;}
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const safeNumber=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
@@ -257,7 +257,7 @@ $('importData').addEventListener('change',async e=>{
   if(file.size>3000000)throw Error('2.0 backup is too large for this development build.');
   const data=JSON.parse(await file.text());
   if(data?.schema!==1||!Array.isArray(data.archives)||!data.active?.plan?.independent||!Array.isArray(data.active?.plan?.weeks)||!Array.isArray(data.active?.logs)||!data.active?.plan?.version?.startsWith('2.0'))
-   throw Error('Only AscensionX 2.0 standalone backups can be imported.');
+   throw Error('Only backups from this legacy workspace can be imported.');
   engine.normalize(data.active.plan.profile);
   if(!confirm('Import this 2.0-only backup and replace the current 2.0 workspace? Classic AscensionX is not affected.'))return;
   const old=state;state=data;if(!persist()){state=old;return;}
@@ -266,7 +266,7 @@ $('importData').addEventListener('change',async e=>{
  finally{e.target.value='';}
 });
 $('resetData').addEventListener('click',()=>{
- if(!confirm('Clear ONLY standalone AscensionX 2.0 programmes and top-set logs on this device? Export a backup first. Classic AscensionX is unaffected.'))return;
+ if(!confirm('Clear ONLY legacy workspace programmes and top-set logs on this device? Export a backup first. Classic AscensionX is unaffected.'))return;
  try{localStorage.removeItem(KEY)}catch(_){}
  state=blank();viewWeek=1;renderAll();tab('builder');toast('Standalone 2.0 workspace reset');
 });

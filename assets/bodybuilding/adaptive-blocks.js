@@ -118,10 +118,10 @@ function accessory(p,e,w,history){
  for(const s of h){const old=(s.exercises||[]).find(x=>norm(x.name)===norm(e.name)&&!x.equipmentId&&!root.SXAdaptiveSetGuidance?.recoveryExercise?.(x,s)&&!(x.programmeLink?.system==='adaptive-block'&&(x.programmeLink.programmeId===p.id&&Number(x.programmeLink.week)>=w||x.programmeLink.recovery)));
  if(!old)continue;
  const done=setsFor(old).filter(validRpe);if(!done.length)continue;
- const good=done.filter(x=>num(x.reps)>=e.min&&num(x.rpe)<=10-rir+.5);if(!good.length)continue;
- const result=root.SXAdaptiveSetGuidance?.sessionLoad?.(e.name,good,{min:e.min,max:e.max,target:10-rir,count:sets,late:rec||!pb&&w>=11});
- kg=rec?num(good.at(-1).weight):result?.weight??num(good.at(-1).weight);
- suggestion=!rec&&result?.increaseSuggested?'Consider the next available equipment weight.':'Retain the latest successful load.';break;}
+ const good=done.filter(x=>num(x.reps)>=e.min&&num(x.rpe)<=8.5);if(!good.length)continue;
+ const result=root.SXAdaptiveSetGuidance?.sessionLoad?.(e.name,done,{min:e.min,max:e.max,target:10-rir,count:sets,late:rec||!pb&&w>=11});
+ kg=rec||!pb&&w>=11?num(good.at(-1).weight):result?.weight??num(good.at(-1).weight);
+ suggestion=rec||!pb&&w>=11?'Choose a lighter available weight if needed to stay at recovery RPE.':result?.increaseSuggested?'Consider the next available equipment weight.':'Retain the latest successful load.';break;}
  return {name:e.name,role:'assistance',targetRpe:10-rir,repsMin:e.min,repsMax:e.max,rest:e.rest||120,reason:suggestion||'Choose a comfortable starting load at target effort.',sets:Array.from({length:sets},()=>({weight:kg||'',reps:e.min,type:'Working Set'}))};
 }
 function prescribe(p,w,dayId,history=[]){

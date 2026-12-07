@@ -6,8 +6,7 @@
 const base=root.SX2Engine||(typeof require==='function'?require('./engine.js'):null);
 const core=root.SXCore||(typeof require==='function'?require('../assets/core/programming-engine.js'):null);
 const LIFTS=base.LIFTS;
-const TECHNIQUE={"Back Squat":[["out-of-hole","Out of the hole","Paused Back Squat","Practise a controlled pause at depth."],["hips-first","Hips rise before chest","Tempo Squat","Practise coordinated hip and chest rise."],["torso","Torso folds forward","Tempo Squat","Maintain bracing and torso position."],["knees","Knees cave inward","Paused Back Squat","Practise controlled knee tracking."],["depth","Inconsistent depth","Paused Back Squat","Use consistent competition depth."],["midpoint","Stalls above parallel","Paused Back Squat","Maintain force and position through the ascent."],["bracing","Lose brace or upper-back tightness","Tempo Squat","Reset brace before each rep."]],"Bench Press":[["off-chest","Off the chest","Paused Bench Press","Maintain tension during the pause."],["midpoint","Mid-range stall","Paused Bench Press","Practise consistent bar path through mid-range."],["lockout","Lockout","Close-Grip Bench Press","Practise controlled elbow extension."],["bar-path","Inconsistent bar path","Paused Bench Press","Practise repeatable touch point and press path."],["tightness","Lose upper-back tightness","Paused Bench Press","Maintain stable upper-back setup."],["leg-drive","Lose leg drive","Paused Bench Press","Practise continuous leg drive without lifting hips."],["touch-point","Inconsistent touch point","Paused Bench Press","Use a repeatable touch point."]],"Deadlift":[["off-floor","Breaking from the floor","Paused Deadlift","Pause briefly just off the floor while maintaining position."],["knees","Stalls around the knees","Paused Deadlift","Pause just below the knees without losing tension."],["lockout","Lockout","Romanian Deadlift","Practise controlled hip extension without leaning back."],["back-position","Lose back position","Paused Deadlift","Practise bracing and position at submaximal effort."],["tension","Lose tension before liftoff","Paused Deadlift","Take slack out before initiating the pull."],["hips-first","Hips shoot up","Paused Deadlift","Maintain coordinated hip and shoulder rise."],["bar-drift","Bar drifts away from body","Paused Deadlift","Keep the bar close throughout the pull."],["grip","Grip gives way",null,"Review grip setup; use appropriate grip practice without forcing failed pulls."]]};
-function priorities(raw){return LIFTS.map(lift=>{const selected=Array.isArray(raw.weakPoints?.[lift])?raw.weakPoints[lift]:[];const items=TECHNIQUE[lift].filter(x=>selected.includes(x[0]));return {lift,items,labels:items.map(x=>x[1])};}).filter(x=>x.items.length);}
+const priorities=core.techniquePriorities;
 
 const E=(phase,pct,reps,backPct,backSets,backReps,rpe)=>({phase,pct,reps,backPct,backSets,backReps,rpe});
 const P={
@@ -92,7 +91,7 @@ function generate(raw){
    while(duration()>p.minutes){let k=d.exercises.findLastIndex((e,j)=>e.role==='accessory'&&j>=3);if(k<0)break;d.exercises.splice(k,1);}
    d.estimatedMinutes=duration();
   }
-  return {week:i+1,phase:cfg.phase,assessment,sessions,topPercent:cfg.pct,coreAudit:core.auditWeek(sessions,{goal:discipline,experience:p.experience,lowReadiness:low,recovery:lean,assessment,trainingDays:p.trainingDays})};
+  return {week:i+1,phase:cfg.phase,assessment,sessions,topPercent:cfg.pct,coreAudit:core.optimiseWeek(sessions,[],{goal:discipline,experience:p.experience,lowReadiness:low,recovery:lean,assessment,trainingDays:p.trainingDays,enabled:false}).audit};
  });
  return {discipline,profile:p,trainingMaxes:tm,weeks,lowReadiness:low,techniquePriorities,independent:true,preview:true};
 }

@@ -51,8 +51,14 @@ function template(p,w){
 function create(o){
  if(!['powerlifting','powerbuilding'].includes(o?.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a training system and 3–5 days.');
  const tms={};for(const lift of LIFTS){const n=num(o.tms?.[lift]);if(!(n>=25&&n<=600))throw Error('Enter a valid training max for '+lift+'.');tms[lift]=round(n);}
- const technique={};for(const lift of LIFTS)if(choices[lift].includes(o.technique?.[lift]))technique[lift]=o.technique[lift];
- return {id:uid(),mode:o.mode,days:Number(o.days),weeks:o.mode==='powerlifting'?14:12,tms,technique,excluded:[],paused:[],createdAt:new Date().toISOString()};
+ const technique={},weakPoints={};for(const lift of LIFTS){
+ const selected=core.selectTechnique(lift,o.weakPoints?.[lift]);
+ if(selected){weakPoints[lift]=selected.id;const mapped=selected.exercise==='Paused Back Squat'?'Pause Squat':selected.exercise;if(mapped&&choices[lift].includes(mapped))technique[lift]=mapped;}
+ if(choices[lift].includes(o.technique?.[lift]))technique[lift]=o.technique[lift];
+ }
+ const trainingDays=Array.isArray(o.trainingDays)?o.trainingDays.filter(x=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(x)):[];
+ if(trainingDays.length&&(trainingDays.length!==Number(o.days)||new Set(trainingDays).size!==trainingDays.length))throw Error('Choose exactly '+Number(o.days)+' distinct training days, or leave the schedule unspecified.');
+ return {id:uid(),mode:o.mode,days:Number(o.days),weeks:o.mode==='powerlifting'?14:12,tms,technique,weakPoints,trainingDays,experience:['beginner','intermediate','advanced'].includes(o.experience)?o.experience:'intermediate',lowReadiness:o.readiness==='limited',coreVersion:2,excluded:[],paused:[],createdAt:new Date().toISOString()};
 }
 function read(storage=root.localStorage){try{const s=JSON.parse(storage.getItem(KEY)||'null');if(s?.version===1&&Array.isArray(s.programmes))return s;}catch(_){}return {version:1,activeId:null,programmes:[]};}
 function save(s,storage=root.localStorage){storage.setItem(KEY,JSON.stringify(s));return s;}
@@ -125,13 +131,14 @@ function accessory(p,e,w,history){
  suggestion=rec||!pb&&w>=11?'Choose a lighter available weight if needed to stay at recovery RPE.':result?.increaseSuggested?'Consider the next available equipment weight.':'Retain the latest successful load.';break;}
  return {name:e.name,role:'assistance',targetRpe:10-rir,repsMin:e.min,repsMax:e.max,rest:e.rest||120,reason:suggestion||'Choose a comfortable starting load at target effort.',sets:Array.from({length:sets},()=>({weight:kg||'',reps:e.min,type:'Working Set'}))};
 }
-function prescribe(p,w,dayId,history=[]){
+function prescribeBase(p,w,dayId,history=[]){
  if(!p||!Number.isInteger(w)||w<1||w>p.weeks)return null;
  const day=template(p,w).find(d=>d.id===dayId);if(!day)return null;
  const rec=recovery(p.mode,w),row=(p.mode==='powerlifting'?PL:PB)[w-1];
  const exercises=day.exercises.map(e=>{
  if(!e.role)return accessory(p,e,w,history);
  const t=trainingMax(p,e.lift,history,w),tm=t.tm;
+ const focus=core.selectTechnique(e.lift,p.weakPoints?.[e.lift]);
  if(e.role==='secondary'){
  const kg=round(tm*(rec ? .55 : p.mode==='powerbuilding' ? .65 : w<=5 ? .65 : .70));
  return {...e,targetRpe:rec?6:7,repsMin:rec?4:5,repsMax:rec?4:5,rest:180,reason:'Submaximal technique exposure; no primary TM feedback.',sets:[...warmups(kg),...Array.from({length:rec?1:2},()=>({weight:kg,reps:rec?4:5,type:'Working Set'}))]};
@@ -144,16 +151,19 @@ function prescribe(p,w,dayId,history=[]){
  // An unusually hard prior set must not lead to a larger upcoming load.
  if(t.last&&t.last.week===w-1&&(num(t.last.top.rpe)>t.last.target+1||num(t.last.top.reps)<t.last.reps))kg=Math.min(kg,round(num(t.last.top.weight)*.975));
  const back=bpct?Math.min(round(tm*bpct/100),kg):0;
- return {...e,tm,reason:t.reason,targetRpe:rpe,repsMin:reps,repsMax:reps,rest:180,prescribedKg:kg,prescribedReps:reps,
+ return {...e,tm,reason:t.reason+(focus?' Technique focus: '+focus.cue:''),targetRpe:rpe,repsMin:reps,repsMax:reps,rest:180,prescribedKg:kg,prescribedReps:reps,
  sets:[...warmups(kg),{weight:kg,reps,type:'Top Set'},...Array.from({length:count},()=>({weight:back,reps:breps,type:'Backdown Set'}))]};
  });
  const blocked=exercises.some(e=>p.paused.includes(norm(e.lift||e.name))||p.paused.includes(norm(e.name))||e.role==='primary'&&p.excluded.includes(norm(e.name)));
  return {...day,week:w,phase:phase(p.mode,w),recovery:rec,blocked,exercises};
 }
 function prescribeWeek(p,w,history=[]){
- const sessions=template(p,w).map(d=>prescribe(p,w,d.id,history)).filter(Boolean);
- const audit=core.auditWeek(sessions,{goal:p.mode,recovery:recovery(p.mode,w)||p.mode==='powerlifting'&&w>=11,assessment:p.mode==='powerlifting'&&w===14});
- return {sessions,audit};
+ const sessions=template(p,w).map(d=>prescribeBase(p,w,d.id,history)).filter(Boolean);
+ return core.optimiseWeek(sessions,history,{goal:p.mode,programmeId:p.id,week:w,experience:p.experience,trainingDays:p.trainingDays,lowReadiness:p.lowReadiness,recovery:recovery(p.mode,w)||p.mode==='powerlifting'&&w>=11,assessment:p.mode==='powerlifting'&&w===14,enabled:p.coreVersion===2,allowIncrease:p.mode==='powerbuilding'||w<=4,maxSets:4});
+}
+function prescribe(p,w,dayId,history=[]){
+ if(!p||!Number.isInteger(w)||w<1||w>p.weeks)return null;
+ return prescribeWeek(p,w,history).sessions.find(d=>d.id===dayId)||null;
 }
 function logger(p,day){
  if(!day||day.blocked)throw Error('This session contains a restricted movement. Review it before training.');
@@ -162,5 +172,5 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,PL,PB,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PB,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
 })(typeof window!=='undefined'?window:globalThis);

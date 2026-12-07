@@ -32,4 +32,30 @@ for(const mode of ['powerlifting','powerbuilding'])for(const n of [3,4,5]){
   assert(p2.weeks.every(w=>w.coreAudit.version===core.VERSION));
  }
 }
+assert.equal(core.selectTechnique('Back Squat','hips-first').exercise,'Tempo Squat');
+assert.equal(core.profile('Lat Pulldown').pattern,'verticalPull');
+assert.equal(core.profile('Machine Chest Fly').pattern,'chestIsolation');
+const plan=live.create({mode:'powerbuilding',days:4,tms:maxes,trainingDays:['Mon','Tue','Thu','Sat'],weakPoints:{'Back Squat':'hips-first'}});
+assert.equal(plan.technique['Back Squat'],'Tempo Squat');
+assert(live.prescribeWeek(plan,1).audit.scheduleKnown);
+assert.throws(()=>live.create({mode:'powerbuilding',days:4,tms:maxes,trainingDays:['Mon','Tue']}));
+const record=(p,w,day,hard=false)=>{
+ const es=live.logger(p,live.prescribe(p,w,day));
+ for(const e of es)for(const s of e.sets){s.done=true;s.rpe=e.programmeLink.targetRpe;s.weight=s.weight||'20';if(e.name==='Lateral Raise'&&s.type==='Working Set')s.rpe=hard?9.5:7;}
+ return {date:new Date(Date.UTC(2026,0,w)).toISOString(),exercises:es};
+};
+const h=[record(plan,1,'upper',true),record(plan,2,'upper',true)];
+const model=core.athleteModel([...h,h[0]],{programmeId:plan.id,beforeWeek:3});
+assert.equal(model.byExercise.lateralraise.length,2);
+const changed=live.prescribeWeek(plan,3,h);
+assert(changed.changes.some(x=>x.name==='Lateral Raise'&&x.delta===-1));
+assert.equal(live.prescribe(plan,3,'upper',h).exercises.find(e=>e.name==='Lateral Raise').sets.length,2);
+const old={...plan};delete old.coreVersion;
+assert.equal(live.prescribeWeek(old,3,h).changes.length,0);
+assert.equal(live.prescribeWeek(plan,4,h).changes.length,0);
+const testEx={name:'Lateral Raise',role:'assistance',sets:[{type:'Working Set'},{type:'Working Set'},{type:'Working Set'}]};
+const stable=core.athleteModel([record(plan,1,'upper'),record(plan,2,'upper')],{programmeId:plan.id,beforeWeek:3});
+const increase=core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,dayId:'upper',goal:'powerbuilding',experience:'intermediate',allowIncrease:true,weeklyExposure:3,maxSets:4});
+assert.equal(increase.delta,1);
+assert.equal(core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,dayId:'upper',goal:'powerbuilding',allowIncrease:true,weeklyExposure:3,lowReadiness:true}).delta,0);
 console.log('CORE shared engine checks passed');

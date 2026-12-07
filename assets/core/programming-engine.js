@@ -6,7 +6,7 @@
 if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
-const VERSION='0.1.0';
+const VERSION='0.2.0';
 const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const num=v=>v==null||v===''?NaN:Number(v);
 const variants={
@@ -14,7 +14,25 @@ const variants={
  pausedbenchpress:'Bench Press',closegripbenchpress:'Bench Press',pauseddeadlift:'Deadlift',tempodeadlift:'Deadlift',
  conventionaldeadlift:'Deadlift',romaniandeadlift:'Romanian Deadlift'
 };
-function profile(name){return volume.classify(variants[norm(name)]||name);}
+function profile(name){
+ const k=norm(name),info=volume.classify(variants[k]||name);
+ if(!info)return null;
+ let pattern=info.pattern;
+ if(/latpulldown|pullup|chinup/.test(k))pattern='verticalPull';
+ else if(/row/.test(k))pattern='row';
+ else if(/reardelt|reversefly|reversepecdeck|facepull/.test(k))pattern='rearDelts';
+ else if(/lateralraise/.test(k))pattern='lateral';
+ else if(/chestfly|cablefly|crossover|pecdeck/.test(k))pattern='chestIsolation';
+ else if(/legextension/.test(k))pattern='quadIsolation';
+ return {...info,pattern};
+}
+const TECHNIQUE={"Back Squat":[["out-of-hole","Out of the hole","Paused Back Squat","Practise a controlled pause at depth."],["hips-first","Hips rise before chest","Tempo Squat","Practise coordinated hip and chest rise."],["torso","Torso folds forward","Tempo Squat","Maintain bracing and torso position."],["knees","Knees cave inward","Paused Back Squat","Practise controlled knee tracking."],["depth","Inconsistent depth","Paused Back Squat","Use consistent competition depth."],["midpoint","Stalls above parallel","Paused Back Squat","Maintain force and position through the ascent."],["bracing","Lose brace or upper-back tightness","Tempo Squat","Reset brace before each rep."]],"Bench Press":[["off-chest","Off the chest","Paused Bench Press","Maintain tension during the pause."],["midpoint","Mid-range stall","Paused Bench Press","Practise consistent bar path through mid-range."],["lockout","Lockout","Close-Grip Bench Press","Practise controlled elbow extension."],["bar-path","Inconsistent bar path","Paused Bench Press","Practise repeatable touch point and press path."],["tightness","Lose upper-back tightness","Paused Bench Press","Maintain stable upper-back setup."],["leg-drive","Lose leg drive","Paused Bench Press","Practise continuous leg drive without lifting hips."],["touch-point","Inconsistent touch point","Paused Bench Press","Use a repeatable touch point."]],"Deadlift":[["off-floor","Breaking from the floor","Paused Deadlift","Pause briefly just off the floor while maintaining position."],["knees","Stalls around the knees","Paused Deadlift","Pause just below the knees without losing tension."],["lockout","Lockout","Romanian Deadlift","Practise controlled hip extension without leaning back."],["back-position","Lose back position","Paused Deadlift","Practise bracing and position at submaximal effort."],["tension","Lose tension before liftoff","Paused Deadlift","Take slack out before initiating the pull."],["hips-first","Hips shoot up","Paused Deadlift","Maintain coordinated hip and shoulder rise."],["bar-drift","Bar drifts away from body","Paused Deadlift","Keep the bar close throughout the pull."],["grip","Grip gives way",null,"Review grip setup; use appropriate grip practice without forcing failed pulls."]]};
+const techniqueOptions=lift=>(TECHNIQUE[lift]||[]).map(([id,label,exercise,cue])=>({id,label,exercise,cue}));
+function techniquePriorities(raw={}){
+ return Object.keys(TECHNIQUE).map(lift=>{const selected=Array.isArray(raw.weakPoints?.[lift])?raw.weakPoints[lift]:[];const items=TECHNIQUE[lift].filter(x=>selected.includes(x[0]));return {lift,items,labels:items.map(x=>x[1])};}).filter(x=>x.items.length);
+}
+function selectTechnique(lift,id){return techniqueOptions(lift).find(x=>x.id===id)||null;}
+
 function workingCount(ex){
  if(Array.isArray(ex?.sets))return ex.sets.filter(s=>s&&!/^warm[\s-]*up$/i.test(String(s.type||''))).length;
  return Number.isInteger(ex?.sets)&&ex.sets>0?ex.sets:0;
@@ -68,6 +86,74 @@ function auditWeek(sessions,options={}){
  }).filter(x=>x.currentSets!==x.suggestedSets);
  return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,advisory:true};
 }
-const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek});root.SXCore=api;
+// Derived only from completed, linked, comparable logger records. No writes.
+function athleteModel(history=[],options={}){
+ const before=Number(options.beforeWeek),id=options.programmeId,records=new Map();
+ for(const session of Array.isArray(history)?history:[]){
+  const date=Date.parse(session?.date||'');if(!Number.isFinite(date))continue;
+  for(const ex of session.exercises||[]){
+   const l=ex.programmeLink||{},week=Number(l.week),target=num(l.targetRpe),min=num(l.repsMin),count=num(l.plannedSets);
+   if(l.system!=='adaptive-block'||!l.programmeId||!Number.isInteger(week)||week<1||l.recovery||!['assistance','primary','secondary'].includes(l.role)||norm(l.exerciseName)!==norm(ex.name))continue;
+   if(id&&l.programmeId===id&&Number.isFinite(before)&&week>=before)continue;
+   if(!Number.isInteger(count)||count<1||!Number.isFinite(target)||target<6||target>9||!Number.isInteger(min)||min<1)continue;
+   const work=(ex.sets||[]).filter(s=>s?.done===true&&!/^warm[\s-]*up$/i.test(s.type||''));
+   if(work.length!==count||work.some(s=>!Number.isFinite(num(s.weight))||num(s.weight)<0||!Number.isInteger(num(s.reps))||num(s.reps)<1||!Number.isFinite(num(s.rpe))||num(s.rpe)<6||num(s.rpe)>10))continue;
+   const key=[l.programmeId,week,l.dayId,norm(ex.name),ex.equipmentId||''].join('|'),old=records.get(key);
+   if(old&&old.date>=date)continue;
+   const average=field=>work.reduce((a,s)=>a+num(s[field]),0)/work.length;
+   records.set(key,{programmeId:l.programmeId,week,dayId:l.dayId,name:ex.name,equipmentId:ex.equipmentId||'',role:l.role,date,count,target,min,meanKg:average('weight'),meanReps:average('reps'),meanRpe:average('rpe'),hard:work.some(s=>num(s.reps)<min||num(s.rpe)>=9.5||num(s.rpe)>target+1),onTarget:work.every(s=>num(s.reps)>=min&&num(s.rpe)<=target)});
+  }
+ }
+ const exposures=[...records.values()].sort((a,b)=>a.date-b.date||a.week-b.week);
+ const byExercise=Object.create(null);for(const x of exposures){const key=norm(x.name);(byExercise[key]??=[]).push(x);}
+ return {version:VERSION,programmeCount:new Set(exposures.map(x=>x.programmeId)).size,exposureCount:exposures.length,byExercise};
+}
+function volumeDecision(ex,model,options={}){
+ const count=workingCount(ex),hold=reason=>({sets:count,delta:0,reason});
+ if(!['accessory','assistance'].includes(ex.role)||count<2||options.recovery||options.assessment||options.protected)return hold('Preserve current prescription.');
+ if(!options.programmeId||!Number.isInteger(options.week))return hold('Insufficient linked performance history.');
+ const info=profile(ex.name);if(!info||info.main)return hold('Preserve primary or unclassified exercise.');
+ const history=(model.byExercise[norm(ex.name)]||[]).filter(x=>x.role==='assistance'&&x.programmeId===options.programmeId&&x.week<options.week&&x.dayId===options.dayId&&x.equipmentId===(ex.equipmentId||''));
+ const unique=new Map();for(const x of history)unique.set(x.week,x);
+ const recent=[...unique.values()].sort((a,b)=>b.week-a.week).slice(0,2);
+ if(recent.length!==2||recent[0].week!==options.week-1||recent[1].week!==options.week-2)return hold('Require two recent comparable completed exposures.');
+ const [last,prior]=recent;
+ if(last.count!==prior.count||last.count!==count)return hold('Volume recently changed; collect comparable evidence.');
+ if(last.hard&&prior.hard&&count>2)return {sets:count-1,delta:-1,reason:'Two consecutive difficult exposures at comparable volume; trial one fewer assistance set.'};
+ const stable=last.meanKg>0&&Math.abs(last.meanKg-prior.meanKg)<=.01&&Math.abs(last.meanReps-prior.meanReps)<=.01;
+ const band=volume.bandFor(info.primary,{goal:options.goal,experience:options.experience});
+ const max=Number.isInteger(options.maxSets)?options.maxSets:4;
+ if(options.allowIncrease&&options.lowReadiness!==true&&last.onTarget&&prior.onTarget&&stable&&count<max&&Number.isFinite(options.weeklyExposure)&&options.weeklyExposure+1<=band.max&&options.weeklyExposure<band.min&&info.axial<2){
+  return {sets:count+1,delta:1,reason:'Two stable, manageable exposures and low weekly stimulus estimate; trial one additional assistance set.'};
+ }
+ return hold('Maintain baseline volume while collecting performance evidence.');
+}
+function optimiseWeek(sessions,history=[],options={}){
+ const copy=(sessions||[]).map(d=>({...d,exercises:(d.exercises||[]).map(e=>({...e,sets:Array.isArray(e.sets)?e.sets.map(s=>({...s})):e.sets}))}));
+ const model=athleteModel(history,{programmeId:options.programmeId,beforeWeek:options.week});
+ const changes=[],touched=new Set();let additions=0;
+ if(options.enabled&&!options.recovery&&!options.assessment){
+  for(const d of copy){
+   if(d.blocked)continue;
+   let dayAddition=false;
+   for(const e of d.exercises){
+    if(!Array.isArray(e.sets)||!['accessory','assistance'].includes(e.role))continue;
+    const info=profile(e.name);if(!info||touched.has(info.primary))continue;
+    const audit=auditWeek(copy,options);
+    const decision=volumeDecision(e,model,{...options,dayId:d.id,weeklyExposure:audit.exposure[info.primary]?.effective,allowIncrease:options.allowIncrease&&!dayAddition&&additions<2});
+    if(!decision.delta)continue;
+    const work=e.sets.filter(s=>!/^warm[\s-]*up$/i.test(s.type||''));
+    if(decision.delta<0){const index=e.sets.findLastIndex(s=>!/^warm[\s-]*up$/i.test(s.type||''));if(index<0)continue;e.sets.splice(index,1);}
+    else{const sample=work.at(-1);if(!sample)continue;e.sets.push({...sample});dayAddition=true;additions++;}
+    touched.add(info.primary);
+    const field=Object.hasOwn(e,'rationale')?'rationale':'reason';
+    e[field]=[e[field],decision.reason].filter(Boolean).join(' ');
+    changes.push({day:d.id,name:e.name,...decision});
+   }
+  }
+ }
+ return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
+}
+const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

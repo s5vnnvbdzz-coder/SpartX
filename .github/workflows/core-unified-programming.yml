@@ -5,6 +5,7 @@ on:
       - 'assets/core/**'
       - 'assets/bodybuilding/adaptive-blocks*'
       - 'assets/science/**'
+      - 'assets/ascension/**'
       - 'AscensionX2/**'
       - 'tests/core-unified-programming.test.js'
       - '.github/workflows/core-unified-programming.yml'
@@ -24,3 +25,5 @@ jobs:
       - run: node assets/bodybuilding/adaptive-blocks.test.js
       - run: node tests/ascensionx2-standalone.test.js
       - run: node science/volume-intelligence.test.js
+      - run: node assets/ascension/selection-quality.test.js
+      - run: node assets/ascension/adaptive-programming.test.js

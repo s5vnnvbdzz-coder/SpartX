@@ -18,6 +18,12 @@ function inheritedSupport(input,history,equipment){
  if(!source?.coreSupportPlan)throw Error('Original AscensionX intelligence is unavailable.');
  return source.coreSupportPlan(input,history,equipment);
 }
+function inheritedCoverage(sessions,effortWeek){
+ const source=root.SXAscensionAdaptive;
+ const slots=sessions.map(d=>({lift:d.exercises.find(e=>e.role==='primary')?.lift||null,exercises:d.exercises.filter(e=>e.role!=='primary').map(e=>({...e,sets:workingCount(e)}))}));
+ const result=source.coverageAudit(slots,['Back Squat','Bench Press','Deadlift'],effortWeek);
+ return {...result,exposure:null}; // actual working-set exposure is audited separately
+}
 function inheritedLoadAdvice(name,sets,options){
  return root.SXAdaptiveSetGuidance?.sessionLoad(name,sets,options)||null;
 }
@@ -168,6 +174,6 @@ function optimiseWeek(sessions,history=[],options={}){
  }
  return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
 }
-const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedLoadAdvice,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
+const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

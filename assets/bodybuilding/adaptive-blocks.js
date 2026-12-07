@@ -13,8 +13,8 @@ const PB=[
 const round=n=>Math.max(20,Math.round(n/2.5)*2.5);
 const num=v=>v==null||v===''?NaN:Number(v);
 const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const valid=s=>s?.done===true&&num(s.weight)>0&&Number.isInteger(num(s.reps))&&num(s.reps)>0;
-const validRpe=s=>valid(s)&&num(s.rpe)>=6&&num(s.rpe)<=10;
+const valid=s=>s?.done===true&&num(s.weight)>=0&&Number.isInteger(num(s.reps))&&num(s.reps)>0;
+const validRpe=s=>valid(s)&&num(s.weight)>0&&num(s.rpe)>=6&&num(s.rpe)<=10;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 const phase=(mode,w)=>mode==='powerlifting'?(w<=5?'Volume':w<=10?'Intensification':w<=12?'Peak':w===13?'Taper':'Retest'):(w<=3?'Hypertrophy foundation':w===4?'Recovery':w<=7?'Strength & size':w===8?'Recovery':w<=11?'Hybrid progression':'Recovery & review');
@@ -93,7 +93,7 @@ function trainingMax(p,lift,history,before){
  for(const e of evidence(p,lift,history,before)){
  const reps=num(e.top.reps),rpe=num(e.top.rpe),load=num(e.top.weight);
  const hard=reps<e.reps||rpe>=9.5||rpe>e.target+1;
- const eligible=load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
+ const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
  const strong=eligible&&reps>=e.reps+2&&rpe<=e.target-1;
  const moderate=eligible&&prior?.eligible&&prior.week===e.week-1;
  if(hard){tm=Math.max(round(p.tms[lift]*.85),tm-2.5);reason='Difficult exposure: reduced training reference and review recovery.';}
@@ -132,7 +132,7 @@ function prescribe(p,w,dayId,history=[]){
  if(!e.role)return accessory(p,e,w,history);
  const t=trainingMax(p,e.lift,history,w),tm=t.tm;
  if(e.role==='secondary'){
- const kg=round(tm*(rec?.55:p.mode==='powerbuilding'?.65:w<=5?.65:.70));
+ const kg=round(tm*(rec ? .55 : p.mode==='powerbuilding' ? .65 : w<=5 ? .65 : .70));
  return {...e,targetRpe:rec?6:7,repsMin:rec?4:5,repsMax:rec?4:5,rest:180,reason:'Submaximal technique exposure; no primary TM feedback.',sets:[...warmups(kg),...Array.from({length:rec?1:2},()=>({weight:kg,reps:rec?4:5,type:'Working Set'}))]};
  }
  const [pct,reps,bpct,count,breps,rpe]=row;

@@ -203,6 +203,7 @@ function optimiseWeek(sessions,history=[],options={}){
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
  get programme(){return root.SX2Engine;},
+ get powerProgramme(){return root.SXPowerProgramme;},
  get periodisedProgramme(){return root.SXNextEngine||(typeof require==='function'?require('../../AscensionX2/next-engine.js'):null);},
  get assistance(){return root.SXAscensionAdaptive;},
  get loading(){return root.SXAdaptiveSetGuidance;},

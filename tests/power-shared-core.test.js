@@ -13,7 +13,7 @@ vm.runInContext(bundle,context);
 const body=script.slice(0,script.lastIndexOf('\nmigrateSplitConfig();'));
 assert(body.length>10000);
 const app=vm.runInContext(body+'\n({makeConfig,generate,validatePlan,CORE,sharedCORE,LIFTS,accessoryPrescription,sharedWeekAudit})',context);
-assert.equal(app.CORE.version,'0.4.0');assert.equal(app.CORE.native,window.SXCore.loading);assert.equal(app.CORE.selection,window.SXCore.selection);assert.equal(app.CORE.engine,window.SXCore);
+assert.equal(app.CORE.version,'0.4.0');assert.equal(app.CORE.native,window.SXCore.loading);assert.equal(app.CORE.selection,window.SXCore.selection);assert.equal(app.CORE.engine,window.SXCore);assert.equal(app.generate,window.SXCore.powerProgramme.generate);assert.equal(app.validatePlan,window.SXCore.powerProgramme.validatePlan);
 let checks=0;
 for(const days of [3,4,5])for(const experience of ['beginner','intermediate','experienced','advanced'])for(let mask=0;mask<16;mask++){
  const cfg=app.makeConfig();cfg.days=days;cfg.experience=experience;app.LIFTS.forEach((name,i)=>{cfg.lifts[name].active=Boolean(mask&(1<<i));cfg.lifts[name].max=100+i*25;});

@@ -45,6 +45,10 @@ const sources=[
   [
     "AscensionX2/next-engine.js",
     "SXNextEngine"
+  ],
+  [
+    "assets/core/power-programming.js",
+    "SXPowerProgramme"
   ]
 ];
 const banner="/* CORE 0.4.0 browser runtime. Generated from authoritative source modules; do not edit. */\n";

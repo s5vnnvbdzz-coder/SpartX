@@ -6,7 +6,21 @@
 if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
-const VERSION='0.2.0';
+const VERSION='0.3.0';
+if(typeof module!=='undefined'&&module.exports){
+ if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');
+ if(!root.SXAscensionCycleIntelligence)require('../ascension/cycle-intelligence.js');
+ if(!root.SXAdaptiveSetGuidance)require('../ascension/adaptive-set-guidance.js');
+ if(!root.SXAscensionAdaptive)require('../ascension/adaptive-programming.js');
+}
+function inheritedSupport(input,history,equipment){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.coreSupportPlan)throw Error('Original AscensionX intelligence is unavailable.');
+ return source.coreSupportPlan(input,history,equipment);
+}
+function inheritedLoadAdvice(name,sets,options){
+ return root.SXAdaptiveSetGuidance?.sessionLoad(name,sets,options)||null;
+}
 const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const num=v=>v==null||v===''?NaN:Number(v);
 const variants={
@@ -110,7 +124,7 @@ function athleteModel(history=[],options={}){
 }
 function volumeDecision(ex,model,options={}){
  const count=workingCount(ex),hold=reason=>({sets:count,delta:0,reason});
- if(!['accessory','assistance'].includes(ex.role)||count<2||options.recovery||options.assessment||options.protected)return hold('Preserve current prescription.');
+ if(!['accessory','assistance'].includes(ex.role)||count<2||options.recovery||options.assessment||options.protected||ex.protectedPrescription)return hold('Preserve current prescription.');
  if(!options.programmeId||!Number.isInteger(options.week))return hold('Insufficient linked performance history.');
  const info=profile(ex.name);if(!info||info.main)return hold('Preserve primary or unclassified exercise.');
  const history=(model.byExercise[norm(ex.name)]||[]).filter(x=>x.role==='assistance'&&x.programmeId===options.programmeId&&x.week<options.week&&x.dayId===options.dayId&&x.equipmentId===(ex.equipmentId||''));
@@ -154,6 +168,6 @@ function optimiseWeek(sessions,history=[],options={}){
  }
  return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
 }
-const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
+const api=Object.freeze({VERSION,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedLoadAdvice,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

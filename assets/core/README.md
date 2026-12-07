@@ -9,3 +9,6 @@ CORE retains the newer 14-week/12-week main-lift phase tables and retest guard, 
 The shared module also includes an advisory exposure audit, schedule-aware workload flags, completed-history athlete model, and the earlier v0.2 accessory volume policy (retained for existing v0.2 plans). The original planner owns assistance volume for new inherited prescriptions to prevent two policies competing.
 
 Remaining: comprehensive muscle subdivisions and whole-programme conflict repair, explicit exercise substitution/weak-point override parity, original warm-up parity, persistent multi-cycle learning and integration of standalone POWER. Run regression and browser validation before release.
+
+## Naming and release
+CORE is the programming engine; Spartan Intelligence is athlete analytics; AscensionX is the original signature six-week powerlifting programme. Legacy development routes retain their storage keys and are clearly marked as legacy or preview, not a second production engine. Build 478 synchronises shared adaptive script revisions across root and AscensionX PWA shells.

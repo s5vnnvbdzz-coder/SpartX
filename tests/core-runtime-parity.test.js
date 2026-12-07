@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.join(__dirname,'..'),window={};
+vm.runInNewContext(fs.readFileSync(path.join(root,'assets/core/core-runtime-0.4.0.js'),'utf8'),{window});
+const C=window.SXCore;
+assert.equal(C.VERSION,'0.4.0');
+assert.equal(C.programme,window.SX2Engine);assert.equal(C.periodisedProgramme,window.SXNextEngine);assert.equal(C.assistance,window.SXAscensionAdaptive);assert.equal(C.loading,window.SXAdaptiveSetGuidance);assert.equal(C.selection,window.SXAscensionSelection);assert.equal(C.athleteFeedback,window.SXAscensionCycleIntelligence);
+const spec={name:'Iso-Lateral Row',min:8,max:12,sets:3,targetRpe:7};
+const history=[{date:'2026-12-01T14:00:00Z',exercises:[{name:'Iso-Lateral Row',sets:[1,2,3].map(()=>({type:'Working Set',done:true,weight:100,reps:13,rpe:7}))}]}];
+const before=JSON.stringify(history);assert.equal(C.recommendAssistance(spec,history).suggestedKg,100);assert.equal(JSON.stringify(history),before);
+assert.deepEqual(C.warmup('Bench Press',140,{effortWeek:5,oneRM:160}),window.SXAscensionPrescription.warmupPlan('Bench Press',5,140,2.5,160));
+const r=C.substituteAssistance({name:'Cable Crossover'},'Machine Chest Fly',history,{plannedSets:3,targetRpe:7});assert.equal(r.sets,3);assert.equal(r.min,12);assert.equal(r.max,15);assert.equal(r.suggestedKg,null);
+console.log('CORE original engine identity, history, warm-up and substitution parity passed');

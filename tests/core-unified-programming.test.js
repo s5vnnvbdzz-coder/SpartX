@@ -44,6 +44,8 @@ const record=(p,w,day,hard=false)=>{
  for(const e of es)for(const s of e.sets){s.done=true;s.rpe=e.programmeLink.targetRpe;s.weight=s.weight||'20';if(e.name==='Lateral Raise'&&s.type==='Working Set')s.rpe=hard?9.5:7;}
  return {date:new Date(Date.UTC(2026,0,w)).toISOString(),exercises:es};
 };
+// Compatibility tests for the earlier CORE v0.2 policy; new plans use AX's own volume rules.
+plan.coreVersion=2;
 const h=[record(plan,1,'upper',true),record(plan,2,'upper',true)];
 const model=core.athleteModel([...h,h[0]],{programmeId:plan.id,beforeWeek:3});
 assert.equal(model.byExercise.lateralraise.length,2);
@@ -58,4 +60,25 @@ const stable=core.athleteModel([record(plan,1,'upper'),record(plan,2,'upper')],{
 const increase=core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,dayId:'upper',goal:'powerbuilding',experience:'intermediate',allowIncrease:true,weeklyExposure:3,maxSets:4});
 assert.equal(increase.delta,1);
 assert.equal(core.volumeDecision(testEx,stable,{programmeId:plan.id,week:3,dayId:'upper',goal:'powerbuilding',allowIncrease:true,weeklyExposure:3,lowReadiness:true}).delta,0);
-console.log('CORE shared engine checks passed');
+const inherited=live.create({mode:'powerbuilding',days:4,tms:maxes,trainingDays:['Mon','Tue','Thu','Sat'],weakPoints:{'Back Squat':'hips-first'}});
+assert.equal(inherited.coreVersion,3);
+const w1=live.prescribeWeek(inherited,1),get=(w,id)=>live.prescribe(inherited,w,id);
+const dead=get(1,'deadlift');
+assert.deepEqual(dead.exercises.slice(1).map(e=>e.name),['Romanian Deadlift','Lat Pulldown','Seated Leg Curl']);
+const rdl=dead.exercises[1];
+assert.equal(rdl.sets.length,3);assert.equal(rdl.sets[0].weight,90);assert.equal(rdl.sets[0].reps,8);assert.equal(rdl.targetRpe,7);
+assert.equal(live.logger(inherited,dead)[1].programmeLink.adaptive,false);
+assert.equal(get(1,'bench').exercises[1].name,'Iso-Lateral Row');
+assert.equal(w1.inherited.coverage.complete,true);
+assert(get(1,'squat').exercises.some(e=>e.name==='Tempo Squat'));
+assert(get(2,'squat').exercises.some(e=>e.name==='Pause Squat'));
+assert(get(3,'squat').exercises.some(e=>e.name==='Bulgarian Split Squat'));
+for(const id of ['bench','squat','deadlift'])assert(get(4,id).exercises.some(e=>e.deloadSupport&&e.targetRpe===6));
+assert.deepEqual(w1.sessions.map(d=>d.id),['bench','squat','deadlift','upper']);
+const excluded={...inherited,excluded:['cablecrossover']};
+assert.equal(live.prescribeWeek(excluded,1).inherited.coverage.complete,false,'report real coverage after user exclusions');
+const classicApi=globalThis.SXAscensionAdaptive;
+assert.equal(typeof classicApi.coreSupportPlan,'function');
+const base={goal:'powerlifting',days:4,week:1,effortWeek:1,tms:maxes,primaryCounts:{'Back Squat':4,'Bench Press':4,Deadlift:4}};
+assert.deepEqual(core.inheritedSupport(base,[],{}),classicApi.coreSupportPlan(base,[],{}),'CORE calls the original planner directly');
+console.log('CORE shared engine and AscensionX inheritance checks passed');

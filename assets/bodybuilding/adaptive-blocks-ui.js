@@ -70,5 +70,7 @@ screen.addEventListener('change',event=>{
 });
 window.addEventListener('spartx:adaptiveBlockSessionSaved',()=>{previewWeek=null;render();});
 window.addEventListener('storage',()=>{if(screen.classList.contains('active'))render();else refreshCards();});
+const workout=document.getElementById('workout');
+if(workout)new MutationObserver(()=>{if(workout.classList.contains('active'))refreshCards();}).observe(workout,{attributes:true,attributeFilter:['class']});
 window.SXAdaptiveBlockUI=Object.freeze({open,refresh:refreshCards});refreshCards();
 })();

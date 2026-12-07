@@ -30,5 +30,9 @@ jobs:
           node --check assets/bodybuilding/adaptive-engine.js
           node --check assets/bodybuilding/ascension-companion.js
           node --check assets/bodybuilding/programme-builder.js
+          node --check assets/bodybuilding/adaptive-blocks.js
+          node --check assets/bodybuilding/adaptive-blocks-ui.js
       - name: Run training programme regression tests
-        run: node assets/bodybuilding/adaptive-engine.test.js
+        run: |
+          node assets/bodybuilding/adaptive-engine.test.js
+          node assets/bodybuilding/adaptive-blocks.test.js

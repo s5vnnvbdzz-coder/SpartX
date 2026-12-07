@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({headless:true});try{
+const page=await browser.newPage({viewport:{width:390,height:844}});
+page.on('dialog',d=>d.accept());
+await page.goto('http://127.0.0.1:4173/index.html',{waitUntil:'domcontentloaded'});
+await page.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXStartAdaptiveBlockSession);
+await page.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
+assert(await page.locator('#sxAdaptivePowerliftingCard').isVisible());
+assert(await page.locator('#sxAdaptivePowerbuildingCard').isVisible());
+assert(!(await page.locator('#sxBodybuildingProgrammeCard').isVisible()));
+await page.locator('#sxAdaptivePowerliftingCard button').click();
+await page.waitForSelector('#sxAdaptiveBlockScreen.active');
+for(const [name,value] of [['Back Squat','175'],['Bench Press','155'],['Deadlift','200']])await page.locator('input[name="'+name+'"]').fill(value);
+await page.locator('#sxBlockSetup button[type=submit]').click();
+await page.waitForSelector('[data-action=start]');
+assert.match(await page.locator('#sxAdaptiveBlockScreen').innerText(),/112\.5 kg/);
+assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+await page.locator('[data-action=start]').click();
+await page.waitForSelector('#activeWorkout.active');
+assert.match(await page.locator('#activeWorkoutName').innerText(),/Powerlifting.*Bench.*Week 1/);
+assert(await page.locator('#exerciseList').innerText().then(x=>x.includes('Bench Press')));
+console.log('PASS mobile programme setup and native logger handoff');
+}finally{await browser.close();}})().catch(e=>{console.error(e.stack);process.exitCode=1;});

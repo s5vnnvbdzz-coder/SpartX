@@ -767,3 +767,22 @@ function testSelectableSupport(api,store,assert){
  api.save({enabled:false},store);assert(api.selectableSupportDay(null,store)===null,"disabled adaptive has no selectable support");
 }
 {const fixture=boot({});testSelectableSupport(fixture.api,fixture.localStorage,(value,message)=>assert.ok(value,message));}
+
+// A machine chest fly is a separate chest isolation movement with its own history.
+{
+ const fixture=boot({'ascensionx_strength_v1':cycle(['Bench Press'],1)});
+ const a=fixture.api,store=fixture.localStorage;
+ a.save({enabled:true,days:3,focus:'strength'},store);
+ const source={name:'Cable Crossover',sxStrengthSizeCompanion:{cycleId:id,lift:'Bench Press',week:1,plannedSets:3,targetRpe:7}};
+ const initial=a.substitutePrescription(source,'Machine Chest Fly',store);
+ assert(initial,'Machine Chest Fly receives its own adaptive prescription');
+ assert.equal(initial.sets,3);assert.equal(initial.min,12);assert.equal(initial.max,15);assert.equal(initial.targetRpe,7);assert.equal(initial.rest,90);
+ const row=(name,weight)=>({name,sets:Array.from({length:3},()=>({done:true,weight,reps:12,rpe:7,type:'Working Set'}))});
+ store.setItem('spartx_db',JSON.stringify({sessions:[{date:'2026-10-25T12:00:00Z',exercises:[row('Cable Crossover',30)]}]}));
+ assert.equal(a.substitutePrescription(source,'Machine Chest Fly',store).suggestedKg,null,'Cable loads are not transferred');
+ store.setItem('spartx_db',JSON.stringify({sessions:[{date:'2026-10-25T12:00:00Z',exercises:[row('Cable Crossover',30),row('Machine Chest Fly',50)]}]}));
+ assert.equal(a.substitutePrescription(source,'Machine Chest Fly',store).suggestedKg,50,'Use the machine fly history');
+ const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
+ assert.equal(html.split("'Chest Fly','Machine Chest Fly','Dumbbell Fly'").length,3,'Library and Chest group both contain the new movement');
+ assert(html.includes('["Machine Chest Fly","chest","shoulders"]'),'Correct muscle profile');
+}

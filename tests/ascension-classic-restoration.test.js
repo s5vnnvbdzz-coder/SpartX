@@ -45,7 +45,7 @@ ok(adaptive.includes('SXAscensionAdaptive'),'Six-week adaptive assistance engine
 ok(quality.includes('SXAscensionSelection'),'Upgraded exercise-choice engine preserved');
 ok(oldBeta.includes('../AscensionX2/'),'Old beta bookmark points to independent development app');
 ok(!oldBeta.includes('APPLY REDESIGN TO CURRENT CYCLE'),'Retired beta cannot alter live cycle');
-ok(standalone.includes('ASCENSION')&&standalone.includes('2.0'),'Standalone 2.0 still present');
+ok(standalone.includes('CORE LEGACY')||standalone.includes('CORE <span>LEGACY</span>'),'Legacy workspace still accessible under CORE naming');
 ok(standalone.includes('id="builderForm"'),'Standalone developer cycle builder unaffected');
 const classicCache=classicSW.match(/ascensionx-shell-v(\d+)/)?.[1];
 const rootCache=spartanSW.match(/spartanx-v(\d+)/)?.[1];

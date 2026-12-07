@@ -877,12 +877,12 @@
   const active=activeCycle(scratch),prefs=read(id,scratch),slots=weeklyVolumePlan(active,prefs,1,scratch);
   return {slots,coverage:coverageAudit(slots,lifts,1)};
  }
- function weeklyVolumePlan(c,prefs,week,storage=global.localStorage){
+ function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
   const V=global.SXVolumeIntelligence;
-  const primary=global.SXAscensionPrescription?.PLAN?.[w-1];
+  const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
   if(!V||!primary||w<1||w>=6)return repairMuscularCoverage(slots,c,prefs,w,storage);
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
@@ -899,7 +899,7 @@
    e.sets=approved?clamp(3+approved,2,4):guarded?Math.min(2,e.sets):w>=4&&e.cost>=2?2:3;
   }
   const exposure=()=>V.countExposure(slots.map(slot=>({exercises:[
-    ...(slot.lift?[{name:slot.lift,sets:count}]:[]),...slot.exercises]})));
+    ...(slot.lift?[{name:slot.lift,sets:context?.primaryCounts?.[slot.lift]??count}]:[]),...slot.exercises]})));
   for(const {slot,e,info} of entries){
    if(!info||protectedSet(e,slot))continue;
    const approved=w<=3&&c.id?global.SXAscensionCycleIntelligence?.adjustment?.(c.id,e.name,storage)||0:0;
@@ -925,6 +925,47 @@
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
   return repairMuscularCoverage(slots,c,prefs,w,storage);
+ }
+ // CORE inherits the actual tested planner. Its phase is mapped explicitly
+ // onto a classic assistance effort tier; the classic cycle is never read
+ // or written. Main-lift counts/TMs are supplied by the caller.
+ function coreSupportPlan(input={},history=[],equipment={}){
+  const lifts=['Back Squat','Bench Press','Deadlift'];
+  const w=Number(input.effortWeek),days=Number(input.days);
+  if(!Number.isInteger(w)||w<1||w>6||![3,4,5].includes(days)||lifts.some(l=>!(Number(input.tms?.[l])>0)))throw Error('Invalid CORE assistance context.');
+  const id='2000-01-01T00:00:00.000Z';
+  const aliases={'midpoint':'midrange','midrange':'midrange','torso':'bracing','knees':'depth','bar-path':'bar-path','tightness':'stability','leg-drive':'stability','touch-point':'bar-path','off-floor':'off-floor','lockout':'above-knee','back-position':'position','tension':'position','hips-first':'position','bar-drift':'position'};
+  const stickingPoints={};
+  for(const lift of lifts){
+   const raw=input.weakPoints?.[lift],ids=Array.isArray(raw)?raw:raw?[raw]:[];
+   const catalogue=global.SXAscensionCycleIntelligence?.TECHNIQUE?.[lift]||[];
+   stickingPoints[lift]=ids.map(v=>catalogue.some(x=>x[0]===v)?v:aliases[v]||v).filter(v=>catalogue.some(x=>x[0]===v));
+   if(lift==='Deadlift'&&ids.includes('knees'))stickingPoints[lift]=['below-knee'];
+   if(lift==='Back Squat'&&ids.includes('hips-first'))stickingPoints[lift]=['hips-first'];
+   if(lift==='Back Squat'&&ids.includes('midpoint'))stickingPoints[lift]=['midrange'];
+  }
+  // Strip future/current CORE exposures, recovery sessions, and uncompleted
+  // rows before original history/recommendation functions see the data.
+  const sessions=(Array.isArray(history)?history:[]).map(s=>({...s,exercises:(s.exercises||[]).flatMap(ex=>{
+   const l=ex.programmeLink;
+   if(l?.system==='adaptive-block'){
+    if(l.recovery||l.programmeId===input.programmeId&&Number(l.week)>=Number(input.week)||norm(l.exerciseName)!==norm(ex.name))return [];
+    const copy={...ex,sets:(ex.sets||[]).filter(z=>z.done===true)};
+    if(l.programmeId===input.programmeId&&l.role==='primary'){
+     copy.ascensionLink={cycleId:id,lift:l.lift,week:0};
+     copy.sets=copy.sets.map(z=>/^(?:top set|backdown set)$/i.test(z.type||'')?{...z,type:'Working Set'}:z);
+    }else if(l.role==='secondary')copy.sxStrengthSizeCompanion={cycleId:id,week:0,weakPointTechnique:true};
+    return [copy];
+   }
+   return [ex];
+  })})).filter(s=>s.exercises.length);
+  const state={profile:{max:{...input.tms},rounding:2.5},cycle:{created:id,exercises:lifts,trainingMaxes:{...input.tms},weeks:Object.fromEntries(lifts.map(l=>[l,w])),currentWeek:w,optimisation:{stickingPoints,recovery:input.lowReadiness?'limited':'normal'}},logs:[]};
+  const prefs={enabled:true,focus:input.goal==='powerbuilding'?'balanced':'strength',days};
+  const values=new Map([[CYCLE_KEY,JSON.stringify(state)],[KEY,JSON.stringify({[id]:prefs})],['spartx_db',JSON.stringify({sessions})],[EQUIPMENT_KEY,JSON.stringify(equipment||{})]]);
+  const scratch={getItem:key=>values.get(key)??null};
+  const c=activeCycle(scratch);
+  const slots=weeklyVolumePlan(c,prefs,w,scratch,{primaryCounts:input.primaryCounts||{}});
+  return {slots,coverage:coverageAudit(slots,lifts,w),source:'AscensionX adaptive programming',effortWeek:w};
  }
  function buildLiftPlan(lift,week,focus,cycleId,storage=global.localStorage,context=null){
   const active=context||activeCycle(storage);
@@ -1267,7 +1308,7 @@
  }
  // Verified same-origin message from the embedded AscensionX Continue Training dialog.
  // Only the host can create the support workout; no historical workout is ever modified.
- global.addEventListener('message',event=>{
+ global.addEventListener?.('message',event=>{
   if(event?.data?.type!=='spartx:ascensionAdaptiveSupport')return;
   // SpartanX mounts the AscensionX iframe inside an *open shadow root*
   // (#sxAscensionPortalHost). document.getElementById cannot see it there.
@@ -1295,7 +1336,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,weeklyVolumePlan,coverageAudit,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,weeklyVolumePlan,coverageAudit,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
-})(window);
+})(typeof window!=='undefined'?window:globalThis);

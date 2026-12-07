@@ -12,7 +12,7 @@ async function run(browserType,device){
   page.on('dialog',dialog=>dialog.accept());
   await page.goto(BASE,{waitUntil:'load'});
   await page.waitForFunction(()=>window.SX2Engine&&document.getElementById('builderForm'));
-  assert.match(await page.title(),/AscensionX 2.0/);
+  assert.match(await page.title(),/CORE legacy workspace/i);
   await page.evaluate(()=>{
    localStorage.setItem('ascensionx_strength_v1','classic-sentinel');
    localStorage.setItem('spartx_db','history-sentinel');

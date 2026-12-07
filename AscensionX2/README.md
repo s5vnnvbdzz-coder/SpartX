@@ -1,4 +1,6 @@
-# AscensionX 2.0 — standalone development lab
+# CORE — legacy development workspace
+
+This is the preserved former AscensionX 2.0 lab, not a second production programming engine. Use SpartanX for new live CORE programmes. Its old path and local data keys are deliberately retained for compatibility.
 
 **Status: dev build 0.3 (assessment UI, not yet a finished coaching product)**
 

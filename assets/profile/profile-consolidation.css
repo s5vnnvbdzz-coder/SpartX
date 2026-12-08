@@ -1,4 +1,4 @@
-/* Profile consolidation — Build 488. Scope is deliberately restricted to
+/* Profile consolidation — Build 489. Scope is deliberately restricted to
    Profile; the approved dashboard tiles, data, and shared app shell stay intact. */
 html body #profile{--sx-profile-section-gap:16px;--sx-profile-panel-pad:14px;--sx-profile-panel-radius:14px}
 html body #profile .profile-identity{margin-bottom:var(--sx-profile-section-gap)!important}

@@ -45,3 +45,14 @@ html body :is(#trainingStatsOverlay.sx-statistics-page.active,#exerciseStatsScre
 html body :is(#trainingStatsOverlay .sx-statistics-heading,#exerciseStatsScreen>.row.between:first-child,#measuresOverlay .sx-measure-page-head,#sxMeasureLogPage .sx-measure-page-head) .sx-page-back{
  width:var(--sx-shell-action)!important;height:var(--sx-shell-action)!important;min-width:var(--sx-shell-action)!important;min-height:var(--sx-shell-action)!important;max-width:var(--sx-shell-action)!important;max-height:var(--sx-shell-action)!important;border-radius:50%!important;box-shadow:none!important;background:var(--panel2)!important;border:1px solid var(--line)!important;color:var(--txt)!important
 }
+
+/* Dedicated Tools detail: same pinned app shell, no main-tab navigation. */
+html body #sxToolDetailBack{display:none!important}
+html body:has(>main>#sxToolDetail.screen.active)>header{position:fixed!important;inset:0 0 auto!important;z-index:12!important;box-sizing:border-box!important;height:var(--sx-main-header-height)!important;min-height:var(--sx-main-header-height)!important;max-height:var(--sx-main-header-height)!important;padding:var(--sx-shell-safe-top) 18px 0!important;display:flex!important;align-items:center!important;justify-content:space-between!important}
+html body:has(>main>#sxToolDetail.screen.active)>header #sxBrandHeader{display:block!important}
+html body:has(>main>#sxToolDetail.screen.active)>#sxMainHeaderSpacer{display:block!important;height:var(--sx-main-header-height)!important}
+html body:has(>main>#sxToolDetail.screen.active)>header #sxToolDetailBack{display:grid!important;place-items:center!important;width:var(--sx-shell-action)!important;height:var(--sx-shell-action)!important;min-width:var(--sx-shell-action)!important;min-height:var(--sx-shell-action)!important;max-width:var(--sx-shell-action)!important;max-height:var(--sx-shell-action)!important;padding:0!important;margin:0!important;border-radius:50%!important;background:var(--panel2)!important;border:1px solid var(--line)!important;color:var(--txt)!important;box-shadow:none!important}
+html body #sxToolDetailBack svg{width:var(--sx-shell-icon)!important;height:var(--sx-shell-icon)!important;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+html body:has(>main>#sxToolDetail.screen.active) #trackerNav{display:none!important}
+html body:has(>main>#sxToolDetail.screen.active){padding-top:0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:390px){html body:has(>main>#sxToolDetail.screen.active)>header{padding-inline:10px!important}}

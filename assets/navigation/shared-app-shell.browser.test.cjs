@@ -14,14 +14,25 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(tiles.motion,true);assert.equal(tiles.split,false);assert.equal(tiles.footerLast,true);assert.ok(tiles.dashboard<=tiles.first);
   const [a,b,c,d]=tiles.rects;assert.ok(Math.abs(a.y-b.y)<2&&Math.abs(c.y-d.y)<2&&c.y>a.y&&b.x>a.x&&d.x>c.x);assert.ok(Math.abs(a.w-b.w)<2&&Math.abs(a.w-c.w)<2);
 
-  const plate=page.locator('#toolsReplica section[aria-labelledby="plateTitle"]');
-  await plate.locator('.card-collapse').click();
-  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),false);
-  await page.reload({waitUntil:'load'});
-  await page.evaluate(()=>window.spartanxNavigateScreen('tools',{instant:true}));
-  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),false,'Expanded tool persists after reload');
-  await plate.locator('.card-collapse').click();
-  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),true);
+  const geometry=await page.evaluate(()=>[...document.querySelector('#toolsReplica').shadowRoot.querySelectorAll('.sx-apex-utility-card')].map(c=>{const s=getComputedStyle(c),i=getComputedStyle(c.querySelector('.tool-icon'));return {b:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],r:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius],bg:i.backgroundColor,h:c.getBoundingClientRect().height};}));
+  for(const g of geometry){assert.deepEqual(g.b,['1px','1px','1px','1px']);assert.deepEqual(g.r,['13px','13px','13px','13px']);assert.equal(g.bg,'rgba(0, 0, 0, 0)');assert.equal(g.h,geometry[0].h);}
+  for(const [id,title] of [['ormTitle','1RM Calculator'],['plateTitle','Plate Calculator'],['531Title','5/3/1 Calculator']]){
+   const tile=page.locator('#toolsReplica section[aria-labelledby="'+id+'"]');
+   await tile.locator('.card-collapse').click();
+   await page.locator('#sxToolDetail.screen.active').waitFor();
+   assert.equal(await page.locator('#sxToolDetailTitle').textContent(),title);
+   assert.equal(await page.locator('#trackerNav').isVisible(),false);
+   assert.equal(await tile.locator('.card-content').isVisible(),true);
+   assert.equal(await page.locator('#toolsReplica .sx-apex-utility-card:visible').count(),1);
+   const back=page.locator('#sxToolDetailBack');assert.equal(await back.isVisible(),true);
+   assert.equal(await back.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
+   assert.ok(Math.abs((await page.locator('body>header').boundingBox()).height-home.header)<1);
+   await back.click();await page.locator('#tools.screen.active').waitFor();
+   assert.equal(await page.locator('#toolsReplica .sx-apex-utility-card:visible').count(),4);
+  }
+  await page.locator('#toolsReplica section[aria-labelledby="cyclePlannerTitle"] .card-collapse').click();
+  await page.locator('#native531.screen.active').waitFor();await page.locator('#native531Host #plannerBack').click();
+  await page.locator('#tools.screen.active').waitFor();
   await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
   assert.equal(await page.locator('#sxBrandHeader').isVisible(),true);
   const profile=await measure();assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);

@@ -107,8 +107,6 @@ main:not(.reorder-mode)>.sx-apex-utility-card{padding:0 11px!important;backgroun
 .sx-apex-tool-copy{flex:1;min-width:0}.sx-apex-tool-copy h2{font-size:13px!important;line-height:1.3;letter-spacing:0!important;margin:0!important}.sx-apex-tool-copy small{display:block;font-size:11px;color:var(--muted);margin-top:4px;font-weight:400;line-height:1.35}
 .sx-apex-utility-card .card-collapse{border:0!important;background:transparent!important;color:var(--lime)!important;box-shadow:none!important;width:44px!important;height:44px!important;flex-basis:44px!important}
 .sx-apex-utility-card:not(.is-collapsed) .card-content{border-top:1px solid var(--line);padding:12px 0}
-main:not(.reorder-mode)>.sx-apex-utility-card.is-collapsed:has(+.sx-apex-utility-card.is-collapsed:not([hidden])){border-bottom:0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;margin-bottom:0!important}
-main:not(.reorder-mode)>.sx-apex-utility-card.is-collapsed:not([hidden])+.sx-apex-utility-card.is-collapsed{border-top-left-radius:0!important;border-top-right-radius:0!important;margin-top:0!important}
 `;
 shadow.appendChild(apexStyle);
 
@@ -217,8 +215,18 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
    states[key]=collapsed;
    try{localStorage.setItem(spec?'spartxToolsGridCardStates_v1':'spartxToolsCardStates',JSON.stringify(states));}catch(e){}
   };
-  setCollapsed(spec?gridSaved[key]!==false:saved[key]===true);
-  button.addEventListener('click',()=>setCollapsed(!card.classList.contains('is-collapsed')));
+  if(spec){
+   // Utility tiles are navigation, not disclosure controls. The legacy
+   // collapsed class is retained only for the active-workout quick calculator.
+   card.classList.add('is-collapsed');
+   button.textContent='';button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+   button.removeAttribute('aria-expanded');button.removeAttribute('aria-controls');
+   button.setAttribute('aria-label','Open '+head.querySelector('h2').textContent);button.title='Open tool';
+   button.addEventListener('click',()=>openUtility(card));
+  }else{
+   setCollapsed(saved[key]===true);
+   button.addEventListener('click',()=>setCollapsed(!card.classList.contains('is-collapsed')));
+  }
  });
 })();
 
@@ -258,6 +266,50 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  :host(.sx-531-quick-mode) main.sx-tools-grid{display:block!important}
  `;
  shadow.appendChild(gridStyle);
+ // One native detail screen reuses the original calculator controls and state.
+ // Move the single shadow host, never clone inputs or calculator logic.
+ const detailScreen=document.getElementById('sxToolDetail');
+ const toolsScreen=document.getElementById('tools');
+ const back=document.getElementById('sxToolDetailBack');
+ const detailTitle=document.getElementById('sxToolDetailTitle');
+ let selectedTool=null;
+ function openUtility(card){
+  if(card.hidden||host.classList.contains('sx-531-quick-mode'))return;
+  if(card.getAttribute('aria-labelledby')==='cyclePlannerTitle'){
+   window.spartanxOpenPlanner();return;
+  }
+  selectedTool=card;
+  host.dataset.sxToolDetail=card.getAttribute('aria-labelledby');
+  detailTitle.textContent=card.querySelector('h2').textContent;
+  window.spartanxNavigateScreen('sxToolDetail',{instant:true});
+  detailScreen.querySelector('.sx-tool-detail-mount').appendChild(host);
+  card.classList.remove('is-collapsed');
+  back.focus({preventScroll:true});
+ }
+ function restoreLanding(){
+  if(!selectedTool||detailScreen.classList.contains('active'))return;
+  selectedTool.classList.add('is-collapsed');
+  delete host.dataset.sxToolDetail;
+  if(!host.classList.contains('sx-531-quick-mode'))toolsScreen.prepend(host);
+  selectedTool=null;
+ }
+ back.addEventListener('click',()=>{const card=selectedTool;window.spartanxReturnToScreen('tools');restoreLanding();card?.querySelector('.card-collapse')?.focus({preventScroll:true});});
+ new MutationObserver(restoreLanding).observe(detailScreen,{attributes:true,attributeFilter:['class']});
+ const detailStyle=document.createElement('style');
+ detailStyle.textContent=`
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{border:1px solid var(--line)!important;border-radius:13px!important;box-sizing:border-box!important;overflow:hidden!important;min-height:124px!important;height:124px!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .tool-icon{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;width:24px!important;height:24px!important;font-size:21px!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .card-collapse{border:0!important;background:transparent!important;box-shadow:none!important;outline-offset:1px!important}
+ :host(:not(.sx-531-quick-mode)) .card-collapse svg{width:19px;height:19px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+ :host([data-sx-tool-detail]:not(.sx-531-quick-mode)) main.sx-tools-grid{display:block!important}
+ :host([data-sx-tool-detail]:not(.sx-531-quick-mode)) main.sx-tools-grid>*{display:none!important}
+ :host([data-sx-tool-detail="ormTitle"]:not(.sx-531-quick-mode)) main.sx-tools-grid>section[aria-labelledby="ormTitle"],
+ :host([data-sx-tool-detail="plateTitle"]:not(.sx-531-quick-mode)) main.sx-tools-grid>section[aria-labelledby="plateTitle"],
+ :host([data-sx-tool-detail="531Title"]:not(.sx-531-quick-mode)) main.sx-tools-grid>section[aria-labelledby="531Title"]{display:block!important;padding:14px!important;margin:0!important;width:100%!important;border:1px solid var(--line)!important;border-radius:13px!important}
+ :host([data-sx-tool-detail]:not(.sx-531-quick-mode)) .sx-apex-tool-row{display:none!important}
+ :host([data-sx-tool-detail]:not(.sx-531-quick-mode)) .sx-apex-utility-card .card-content{padding:0!important;border:0!important}
+ `;
+ shadow.appendChild(detailStyle);
 
 $('ormResult').textContent='—';$('plateTotal').textContent='—';$('plates').replaceChildren();$('plateHint').textContent='Enter a target weight and bar weight to calculate the plates.';$('applyLift').value='Back Squat';if(!$('bar').value)$('bar').value='20';
 

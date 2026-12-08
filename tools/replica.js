@@ -54,17 +54,7 @@ window.addEventListener('message',e=>{
  * The cycle engine retains the existing AscensionX localStorage key.
  * There is deliberately no iframe, shadow portal, or duplicate programme engine.
  */
-const ascensionToolCard=document.createElement('section');
-ascensionToolCard.className='card';
-ascensionToolCard.id='ascensionXToolCard';
-ascensionToolCard.setAttribute('aria-labelledby','ascensionXToolTitle');
-ascensionToolCard.innerHTML=
- '<div class="card-head"><h2 id="ascensionXToolTitle">AscensionX</h2></div>'+
- '<p class="hint" style="margin:0 0 13px;line-height:1.55">Full six-week strength programming, adaptive training, training history and progression.</p>'+
- '<a id="openAscensionX" href="./AscensionX/?sxIntegrated=1&from=tools&mode=home" class="ascension-launch">OPEN ASCENSIONX</a>'+
- '<a id="openAscensionXNext" href="./AscensionX2/next.html?from=tools&amp;v=437" class="ascension-launch">OPEN ASCENSIONX 2.0</a>'+ 
- '<p class="hint" style="margin:11px 0 0">Original six-week cycle or the new independent powerlifting and powerbuilding programme preview.</p>';
-shadow.querySelector('main').appendChild(ascensionToolCard);
+// AscensionX now lives in the Workout Training Hub; no duplicate Tools launcher.
 
 // Save the exact origin scroll position before navigating to the native
 // AscensionX programme page. The SPA's in-memory scroll map is lost during
@@ -83,11 +73,7 @@ function rememberAscensionReturnScroll(source,kind='ascension'){
   }));
  }catch(_){}
 }
-ascensionToolCard.querySelectorAll('#openAscensionX,#openAscensionXNext').forEach(link=>link.addEventListener('click',event=>{
- if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||
-    event.shiftKey||event.altKey)return;
- rememberAscensionReturnScroll('tools');
-}));
+
 
 // Intelligence launches from Tools, including when the link is clicked
 // inside this shadow root (ordinary document click handlers do not see it).

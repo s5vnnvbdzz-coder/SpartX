@@ -16,7 +16,7 @@ async function run(){
   assert.equal(await page.locator('#home .sx-apex-strength, #home .sx-apex-trend').count(),0,'Strength is on Profile only');
   assert.equal(await page.locator('#profile #sxApexStrengthHeading').count(),1);
   assert.equal(await page.locator('#profile #sxApexTrendPlot').count(),1);
-  assert.equal(await page.locator('#profile #sxApexStrengthHeading').textContent(),'Strength profile');
+  assert.equal(await page.locator('#profile #sxApexStrengthHeading').textContent(),'Strength performance');
   assert.equal(await page.locator('#profile #sxApexSquat').textContent(),'—','No fabricated strength records');
   const action=header.locator('#sxSocialToggle');
   assert.equal(await action.locator('svg').count(),1,'Search icon integrated with text');

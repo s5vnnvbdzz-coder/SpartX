@@ -380,10 +380,11 @@ assert(hostHtml.includes("['intelligence','ascension'].includes(query.get('sxRet
 
 // Native AscensionX navigation must preserve source scroll position across a
 // full-page round trip, and use the shared back-arrow element, not bare text.
-assert.ok(rootHost.includes("rememberAscensionReturnScroll('tools')")&&
- rootHost.includes('rememberAscensionReturnScroll(from)')&&
+assert.ok(!rootHost.includes("const ascensionToolCard=document.createElement")&&!rootHost.includes("OPEN ASCENSIONX 2.0"),
+ 'Retired duplicate Tools launcher must not render');
+assert.ok(rootHost.includes('rememberAscensionReturnScroll(from)')&&
  rootHost.includes("source,top,inner,toolsMain,at:Date.now()"),
- 'Both the Tools link and Workout quick-access preserve their launch position');
+ 'Workout quick-access preserves its launch position');
 assert.ok(hostHtml.includes("sxPageScrollPositions.set(source,{top:modulePosition.top,inner:modulePosition.inner})")&&
  hostHtml.includes("window.addEventListener('load',afterLayout"),
  'Return to AscensionX source tab restores position after page layout');

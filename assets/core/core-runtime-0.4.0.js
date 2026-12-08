@@ -3222,7 +3222,7 @@ function optimisePowerWeek(sessions,options={}){
  const legal=plan=>plan.every(s=>total(s)<=cap&&s.exercises.length&&new Set(s.exercises.map(e=>norm(e.name))).size===s.exercises.length);
  const floorOk=m=>groups.every(g=>m.coverage[g].direct>=directFloor[g]);
  let current=before;const touched=new Set(),changedMuscle=new Set();
- const alternatives={'Barbell Row':'Chest-Supported Row','Pendlay Row':'Chest-Supported Row','Single-Arm Dumbbell Row':'Chest-Supported Row','Lying Leg Curl':'Seated Leg Curl','Dumbbell Shoulder Press':'Machine Shoulder Press'};
+ const alternatives={'Barbell Row':'Chest-Supported Row','Pendlay Row':'Chest-Supported Row','Single-Arm Dumbbell Row':'Chest-Supported Row','Lying Leg Curl':'Seated Leg Curl','Dumbbell Shoulder Press':'Machine Shoulder Press','Triceps Pushdown':'Overhead Triceps Extension'};
  const comparableHistory=name=>logs.some(l=>!l.skipped&&(l.exercises||[]).some(e=>norm(e.name)===norm(name)&&(e.actual||[]).some(valid)));
  // A bounded local search. No automatic reduction of productive work simply to erase an advisory.
  for(let iteration=0;iteration<4;iteration++){
@@ -3247,9 +3247,10 @@ function optimisePowerWeek(sessions,options={}){
     if(alt&&allowedNames.includes(alt)&&!s.exercises.some(x=>x.name===alt)&&!comparableHistory(e.name)){
      const seated=e.name==='Lying Leg Curl',hasSeated=work.some(d=>d.exercises.some(x=>x.name==='Seated Leg Curl'));
      const axial=current.issues.some(x=>x.code==='axial-overlap'&&x.day===s.id&&x.exercises.includes(e.name));
-     if((seated&&!hasSeated&&goal!=='powerlifting')||axial){
+     const overhead=e.name==='Triceps Pushdown'&&goal!=='powerlifting'&&experience!=='beginner'&&!work.some(d=>d.exercises.some(x=>x.name==='Overhead Triceps Extension'));
+     if((seated&&!hasSeated&&goal!=='powerlifting')||axial||overhead){
       const fresh=prescribe({...e,name:alt,weight:null},week,logs);
-      tryCandidate(si,ei,fresh,'substitution',seated?'Prefer seated knee flexion where suitable; retain variation when already covered.':'Retain movement stimulus with lower unsupported trunk demand.',seated?['CURL','VARIATION']:['ROW','MACHINE','OREB'],seated?.25:0);
+      tryCandidate(si,ei,fresh,'substitution',seated?'Prefer seated knee flexion where suitable; retain variation when already covered.':overhead?'Include overhead elbow extension where suitable; preserve established alternatives.':'Retain movement stimulus with lower unsupported trunk demand.',seated?['CURL','VARIATION']:overhead?['TRICEPS','VARIATION']:['ROW','MACHINE','OREB'],seated||overhead?.25:0);
      }
     }
     if(e.sets>2&&v.effective>v.range.max&&r?.status!=='improving')tryCandidate(si,ei,{...e,sets:e.sets-1},'volume-reduce','Reduce an above-range accessory dose while retaining direct coverage.',['DOSE','HEURISTIC']);

@@ -167,3 +167,14 @@ html body.sx-intel-obsidian .sx-strength-toolbar .select-row select{display:bloc
 .sx-strength-record-details summary{cursor:pointer;font-size:12px;font-weight:700;padding:8px 0}
 .sx-strength-record{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr);align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line,#303238);font-size:11px;overflow-wrap:anywhere}
 @media(max-width:600px){html body.sx-intel-obsidian:has(.topbar.sx-shell-topbar) .main-content{padding-top:10px!important}}
+
+/* Keep the live status and explicit resume target in the toolbar, not over the chart. */
+html body.sx-intel-obsidian .sx-strength-toolbar #modePill{inset:auto!important;transform:none!important;float:none!important;z-index:auto!important;display:inline-flex!important;align-items:center}
+html body.sx-intel-obsidian .sx-strength-toolbar #sxIntelResume{min-height:44px;justify-content:center;white-space:nowrap}
+@media(max-width:600px){html body.sx-intel-obsidian .sx-strength-toolbar{align-items:stretch}html body.sx-intel-obsidian .sx-strength-connection{flex:1 1 100%;justify-content:space-between}html body.sx-intel-obsidian .sx-strength-toolbar .select-row{flex:1 1 100%;justify-content:space-between}}
+.sx-coverage-row{padding:10px 0;border-bottom:1px solid var(--line,#303238);font-size:11px}
+.sx-coverage-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:7px}
+.sx-coverage-slots span{border:1px solid var(--line,#303238);padding:5px;border-radius:6px;text-align:center;color:var(--muted,#aaa)}
+.sx-coverage-slots .is-saved{color:var(--txt,#eee);background:var(--panel2,#202126)}
+.sx-coverage-live{display:grid;gap:5px;padding:10px;margin:10px 0;border:1px solid var(--line,#303238);border-radius:8px;font-size:11px}
+.sx-coverage-live small{color:var(--muted,#aaa)}

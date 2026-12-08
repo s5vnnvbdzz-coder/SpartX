@@ -15,7 +15,7 @@ assert(start>=0&&end>start);
 const page=html.slice(start,end);
 let checks=0;
 const test=(name,fn)=>{fn();checks++;console.log('PASS',name)};
-test('one compact overview leads with real cycle strength and contains workload and findings',()=>{
+test('one compact overview leads with historical strength and contains workload and findings',()=>{
  assert.equal((page.match(/<article class="panel /g)||[]).length,1);
  const order=['id="sxOverviewAscensionInsights"','id="sxAthleteTotals"','id="sxAthleteLifts"','id="sxAthleteBodyMap"','id="sxAthleteMuscles"','id="sxAthleteSignals"'].map(id=>page.indexOf(id));
  assert(order.every((n,i)=>n>=0&&(!i||n>order[i-1])));
@@ -83,11 +83,48 @@ test('no active cycle produces a clear non-fabricated state',()=>{
  assert(view.includes('Activate an AscensionX cycle'));
  assert(!view.includes('WEEK 3 / 6'));
 });
-test('Overview uses linked cycle snapshot instead of demo/general records',()=>{
+test('Overview preserves real historical strength while keeping cycle completion separate',()=>{
  assert(app.includes('const snapshot=window.SXDecisionPanels?.load?.()'));
- assert(app.includes('const rows=active?(cycle?linkedRows:'));
  assert(app.includes('renderOverview(snapshot)'));
  assert(app.includes("cycleReview?.('sxCycleTrendHost',snapshot)"));
- assert(app.includes('Mean of linked lift estimates'));
+ const engineWindow={};
+ vm.runInNewContext(fs.readFileSync('intelligence/engine.js','utf8'),{window:engineWindow});
+ const E=engineWindow.SXEngine;
+ const session=(id,date,cycleId,week,weight,extra=[])=>({id,date,exercises:[{
+  name:'Deadlift',ascensionLink:{cycleId,week,lift:'Deadlift',plannedSets:[{weight,reps:6}]},
+  sets:[{weight,reps:6,done:true,type:'Working Set'},...extra]
+ }]});
+ const c1='2025-01-01T00:00:00Z',c2='2025-02-01T00:00:00Z';
+ const logs=[session('a','2025-01-29',c1,5,145),session('deload','2025-01-31',c1,6,90),
+  session('b','2025-02-05',c2,1,150,[{weight:140,reps:12,type:'Working Set'},
+  {weight:180,reps:6,done:false},{weight:170,reps:6,completed:false},{weight:200,reps:2,type:'Warm Up'}])];
+ const analysis=E.analyse(logs,0,Date.parse('2025-02-06'));
+ const records=analysis.strength.Deadlift.trendRecords;
+ assert.equal(records.length,2);
+ assert.equal(records[0].max,174);
+ assert.equal(records[1].max,180);
+ assert.equal(analysis.strength.Deadlift.delta,3.4);
+ const begin=app.indexOf('  function renderAthleteOverview(snapshot){');
+ const finish=app.indexOf('\n  function ',begin+5);
+ assert(begin>=0&&finish>begin);
+ const pct=n=>n==null?'—':n.toFixed(1)+'%';
+ const fmt=n=>n==null?'—':String(n);
+ const state={analysis,range:0,source:'spartanx'};
+ const context={state,$:fakeNode,E,core:E.CORE,formatPct:pct,format:fmt,fmtKg:fmt,escapeHtml:String,
+  kpi:(a,b,c)=>[a,b,c].join(' ')};
+ const snapshot={ascension:{status:'active',lifts:[{lift:'Deadlift',week:1,recordedWeeks:1}],
+  cycleTrend:{lifts:[{lift:'Deadlift',points:[{week:1,estimatedMax:180}],changePct:null}],weeks:[{supportSessions:0}]}}};
+ context.snapshot=snapshot;
+ vm.runInNewContext(app.slice(begin,finish)+'\nrenderAthleteOverview(snapshot);',context);
+ assert(fakeNode('sxAthleteLifts').innerHTML.includes('3.4%'));
+ assert(fakeNode('sxAthleteTotals').innerHTML.includes('Strength trend 3.4%'));
+ assert(fakeNode('sxAthleteTotals').innerHTML.includes('Programme completion 1/5'));
+ assert(fakeNode('sxAthletePeriod').textContent.includes('All time'));
+ // An empty new cycle must retain earlier saved strength, not create fake points.
+ snapshot.ascension.lifts[0].recordedWeeks=0;
+ snapshot.ascension.cycleTrend={lifts:[],weeks:[]};
+ vm.runInNewContext(app.slice(begin,finish)+'\nrenderAthleteOverview(snapshot);',context);
+ assert(fakeNode('sxAthleteTotals').innerHTML.includes('Strength trend 3.4%'));
+ assert(fakeNode('sxAthleteTotals').innerHTML.includes('Programme completion 0/5'));
 });
 console.log('Passed '+checks+' Powerlifting-first Overview regression checks.');

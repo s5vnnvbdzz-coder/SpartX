@@ -5986,19 +5986,22 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  const active=card=>available(card)&&!card.classList.contains('sx-programme-empty');
  const put=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value};
  function compact(card){
-  if(!card||card.classList.contains('sx-programme-empty'))return;
+  if(!card)return;
+  const kicker=card.querySelector('.sx-programme-kicker');
+  if(kicker&&/POWERLIFTING/i.test(kicker.textContent))put(kicker,'POWERLIFTING');
+  if(card.classList.contains('sx-programme-empty'))return;
   const meta=card.querySelector('.sx-programme-meta'),footer=card.querySelector('.sx-programme-footer'),next=meta?.querySelector('.sx-programme-next');
   if(meta&&footer&&next){
    for(const node of [...meta.childNodes]){
     if(node.nodeType===3){
-     const value=node.textContent.replace(/^(?:5\/3\/1|AscensionX)\s*·\s*/i,'').replace(/\s*·\s*$/,'');
+     const value=node.textContent.replace(/^(?:5\/3\/1|AscensionX)\s*·\s*/i,'').replace(/^Powerlifting\s*·\s*/i,'').replace(/\s*·\s*$/,'');
      if(value!==node.textContent)node.textContent=value;
     }
    }
    footer.prepend(next);
   }
   const summary=card.querySelector('#sxAscensionSummary');
-  if(summary)put(summary,summary.textContent.replace(/^AscensionX\s*·\s*/i,''));
+  if(summary)put(summary,summary.textContent.replace(/^AscensionX\s*·\s*/i,'').replace(/^Powerlifting\s*·\s*/i,''));
   const button=footer?.querySelector('.sx-programme-continue');
   if(button&&button.textContent.trim()==='Continue training')put(button,'Continue');
   const nextLabel=footer?.querySelector('.sx-programme-next');

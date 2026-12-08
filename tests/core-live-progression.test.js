@@ -31,6 +31,16 @@ assert.deepEqual(weights(ex),[190,195,200],'Completed records are immutable');
 assert.equal(G.sessionLoad(ex.name,ex.sets,{min:8,max:10,target:8,count:3}).weight,200);
 storage.setItem('spartx_db',JSON.stringify({sessions:[{date:'2026-12-08T19:30:00Z',exercises:[ex]}]}));
 assert.equal(A.recommend({name:'Leg Press',min:8,max:10,sets:3,targetRpe:8},'2026-12-01T00:00:00Z',3,storage).suggestedKg,200,'Next loading week starts at final successful load');
+// Same available plate increment, different earned increases.
+for(const [rpe,expected] of [[7.5,195],[7,200],[6.5,205],[6,205],[8,190],[8.5,190]]){
+ const scaled=fixture();complete(scaled,0,rpe);
+ assert.deepEqual(weights(scaled),[190,expected,expected],'Effort-scaled Leg Press at RPE '+rpe);
+}
+assert.equal(G.increaseKg('Leg Press',100,10,7,8,10,8,{step:5}),105,'Relative load matters');
+assert.equal(G.increaseKg('Leg Press',300,10,7,8,10,8,{step:5}),315,'Relative load matters at heavier weights');
+assert.equal(G.increaseKg('Leg Press',190,10,7,8,10,8,{step:5,late:true}),195,'Late loading stays conservative');
+assert.equal(G.increaseKg('Leg Press',190,8,7,8,10,8,{step:5}),190,'Do not force heavier weight if upper rep target has not been reached');
+assert.equal(G.increaseKg('Leg Press',190,10,7,8,10,8,{step:5,ceiling:195}),195,'Session ceiling still enforced');
 const hold=fixture();
 complete(hold,0,7.5);complete(hold,1,8.5);
 assert.deepEqual(weights(hold),[190,195,195],'Above target holds the last load; no automatic reduction');

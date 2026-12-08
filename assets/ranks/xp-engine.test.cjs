@@ -207,8 +207,8 @@ const profile=fs.readFileSync(path.join(__dirname,'../profile/profile-preview-pa
 const style=fs.readFileSync(path.join(__dirname,'prestige-visuals.css'),'utf8');
 assert(root.includes('unlocked:i<=state.badgeHighWater'),
  'Badge gallery uses lifetime ownership rather than current rank');
-assert(root.includes('i<=state.badgeHighWater')&&root.includes('rank>state.badgeHighWater'),
- 'Feed badge choices remain selectable after prestige');
+assert(root.includes('i<=state.badgeHighWater')&&root.includes('availableFlexBadges().find(b=>b.id===button.dataset.selectFlexBadge&&b.unlocked)'),
+ 'Feed badge choices remain selectable after prestige and locked milestone badges cannot be equipped');
 assert(root.includes('spartanx_badge_high_water_v1'), 'Lifetime badge high-water persists locally');
 assert(root.includes('sx-prestige-earned')&&root.includes('sx-prestige-laurel'),
  'Prestige adds visible insignia without replacing the current rank frame');

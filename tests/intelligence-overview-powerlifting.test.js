@@ -127,4 +127,30 @@ test('Overview preserves real historical strength while keeping cycle completion
  assert(fakeNode('sxAthleteTotals').innerHTML.includes('Strength trend 3.4%'));
  assert(fakeNode('sxAthleteTotals').innerHTML.includes('Programme completion 0/5'));
 });
+test('five loading weeks plus second-cycle top set yields six points per lift with two saved stores',()=>{
+ const win={};
+ vm.runInNewContext(fs.readFileSync('intelligence/engine.js','utf8'),{window:win});
+ const E=win.SXEngine, c1='2025-01-01T00:00:00Z',c2='2025-02-12T00:00:00Z';
+ const lifts=['Squat','Bench Press','Deadlift'],logs=[],sessions=[];
+ for(const [i,lift] of lifts.entries())for(let w=1;w<=7;w++){
+  const cycleId=w===7?c2:c1,week=w===7?1:w,date=new Date(Date.UTC(2025,0,1+(w-1)*7+i)).toISOString();
+  const weight=w===6?70:100+20*i+2.5*w,reps=6;
+  const sets=[{weight,reps,done:true,type:'Working Set'}];
+  logs.push({id:lift+w,cycleId,week,lift,date,sets,setsComplete:true});
+  if(w!==1)sessions.push({id:lift+w,date,exercises:[{name:lift,sets,ascensionLink:{cycleId,week,lift,plannedSets:[{weight,reps}]}}]});
+ }
+ // A duplicate log in a covered week must not add a point or overwrite tracker data.
+ logs.push({...logs[6],id:'duplicate',sets:[{weight:999,reps:3,done:true}]});
+ const a=E.analyse(sessions,0,Date.parse('2025-03-01'),logs);
+ for(const lift of lifts){
+  const s=a.strength[lift];
+  assert.equal(s.trendRecords.length,6);
+  assert.equal(s.tracks.deload.length,1);
+  assert.equal(s.trendRecords.filter(r=>r.source==='AscensionX log').length,1);
+  assert.equal(s.latest.week,1);
+  assert.equal(s.latest.cycleId,c2);
+  assert(s.best<999);
+ }
+ assert.equal(a.sourceCount,sessions.length,'fallback logs must not inflate workout count');
+});
 console.log('Passed '+checks+' Powerlifting-first Overview regression checks.');

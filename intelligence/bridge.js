@@ -5,6 +5,15 @@
   'use strict';
   const KEY='spartx_db';
   const MAX_SESSIONS=5000;
+  function readAscensionHistory(storage){
+    try{
+      const store=storage===undefined?global.localStorage:storage;
+      const raw=store?.getItem('ascensionx_strength_v1');
+      if(!raw||raw.length>4*1024*1024)return [];
+      const value=JSON.parse(raw);
+      return Array.isArray(value?.logs)?value.logs.slice(-2000):[];
+    }catch(_){return []}
+  }
   function read(storage){
     const E=global.SXEngine;
     if(!E || typeof E.normalizeSessions!=='function'){
@@ -96,5 +105,5 @@
       return {status:'unavailable',reason:'Live workout draft could not be read.',exercises:[],sets:0};
     }
   }
-  global.SXBridge=Object.freeze({read,readLive,storageKey:KEY,draftKey:DRAFT_KEY});
+  global.SXBridge=Object.freeze({read,readLive,readAscensionHistory,storageKey:KEY,draftKey:DRAFT_KEY});
 })(window);

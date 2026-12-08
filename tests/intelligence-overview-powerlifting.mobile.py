@@ -47,6 +47,9 @@ try:
  assert 'WEEK 3 OF 6' in text,text
  assert '6/15' in text,text
  assert '999' not in text,'Standalone Bench Press contaminates AscensionX insights'
+ assert run("return document.getElementById('sxIntelResume').hidden") is True
+ assert run("return document.getElementById('sxIntelResume').getAttribute('href')==='../#activeWorkout'")
+ assert text.count('2 saved top sets')==3,text
  assert run("return JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs.length")==6
  assert run("""const page=document.getElementById('overviewPage');
   return page.firstElementChild.id==='sxAthleteOverview' &&
@@ -57,7 +60,9 @@ try:
   driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
   assert run("""const g=document.getElementById('sxAthleteLifts'),cards=[...g.children];
     return cards[1].getBoundingClientRect().top>=cards[0].getBoundingClientRect().bottom-2 &&
-    document.documentElement.scrollWidth<=document.documentElement.clientWidth+2;""")
+    document.documentElement.scrollWidth<=document.documentElement.clientWidth+2 &&
+    document.querySelector('.sx-strength-toolbar').getBoundingClientRect().bottom<=pageTop();
+    function pageTop(){return document.getElementById('sxAthleteOverview').getBoundingClientRect().top+1}""")
  print('PASS compact cycle-first overview and mobile geometry',flush=True)
  run("document.querySelector('#sxAthleteLifts [data-overview-lift=\"Bench Press\"]').click()")
  wait.until(lambda _:run("return !document.getElementById('performancePage').hidden"))
@@ -70,15 +75,16 @@ try:
  print('PASS strength drilldown, full cycle analysis and expandable accessory history',flush=True)
  run("document.querySelector('.bottom-nav [data-tab=overview]').click()")
 
- # An AscensionX-only user must still see real strength evidence on the
- # Overview while the general charts may remain in demo mode.
+ # An AscensionX-only user must still see real saved strength evidence.
+ # Missing tracker history is not demo data.
  run("localStorage.removeItem('spartx_db')")
  driver.refresh()
  wait.until(lambda _:run("return document.querySelectorAll('#sxOverviewAscensionInsights .sx-overview-lift-card').length===3"))
  raw=run("return document.getElementById('sxOverviewAscensionInsights').textContent")
  assert 'Squat' in raw and 'Deadlift' in raw and 'Bench Press' in raw,raw
  assert 'NO ACTIVE CYCLE' not in raw,raw
- print('PASS AscensionX-only saved logs remain visible despite demo-mode general charts',flush=True)
+ assert raw.count('2 saved top sets')==3,raw
+ print('PASS AscensionX-only saved logs remain visible without duplicate or demo records',flush=True)
  # Verify the rendered chart with actual prescribed, support and independent sets.
  run("""
    const cycleId='2026-11-01T09:00:00.000Z';

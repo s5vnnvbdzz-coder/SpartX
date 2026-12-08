@@ -19,7 +19,7 @@
   const CORE = ['Squat','Bench Press','Deadlift','Overhead Press'];
   const ALIASES = {
     'barbell bench press':'Bench Press','flat bench press':'Bench Press',
-    'barbell back squat':'Squat','back squat':'Squat',
+    'barbell back squat':'Squat','back squat':'Squat','squats':'Squat','back squats':'Squat',
     'paused back squat':'Squat','high bar back squat':'Squat','low bar squat':'Squat',
     'conventional deadlift':'Deadlift','barbell deadlift':'Deadlift',
     'ohp':'Overhead Press','shoulder press':'Overhead Press',
@@ -170,7 +170,7 @@
     }
     return {name:cfg.name,label:cfg.label,goals:cfg.goal,sessions:normalizeSessions(sessions),isDemo:true};
   }
-  function analyse(sessions,days=90,now=Date.now()){
+  function analyse(sessions,days=90,now=Date.now(),ascensionLogs=[]){
     const valid=normalizeSessions(sessions).filter(s=>dayStamp(s.date)<=now);
     const from=days===0?-Infinity:now-days*timeDay;
     const scoped=valid.filter(s=>dayStamp(s.date)>=from);
@@ -183,11 +183,36 @@
       if(!set)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,set,max:estimatedMax(set),id:s.id,
+        cycleId:ex.ascensionLink?.cycleId,week:ex.ascensionLink?.week,
         programme:normalisedProgramme(ex),
         track:ex.ascensionLink?(ex.ascensionLink.week===6?'deload':'primary'):
           ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
+    // Historical AscensionX logs are a second saved source, not extra workout
+    // sessions. Only fill missing cycle/lift/week slots; a valid tracker set wins.
+    const linkedKey=(name,cycleId,week)=>[name,cycleId,week].join('|');
+    const covered=new Set();
+    for(const name of CORE)for(const r of moves[name]||[])if(r.cycleId)covered.add(linkedKey(name,r.cycleId,r.week));
+    const fallback=new Map();
+    for(const log of (Array.isArray(ascensionLogs)?ascensionLogs:[]).slice(-2000)){
+      const name=canonical(log?.lift),cycleId=String(log?.cycleId||''),week=Number(log?.week);
+      const date=dayStamp(log?.savedAt||log?.date||log?.createdAt);
+      if(!CORE.includes(name)||!Number.isFinite(Date.parse(cycleId))||!Number.isInteger(week)||week<1||week>6||
+        !Number.isFinite(date)||date>now||log.setsComplete!==true||!Array.isArray(log.sets))continue;
+      const key=linkedKey(name,cycleId,week);
+      if(covered.has(key))continue;
+      const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&isWorking({type:s.type||s.label||'Working Set'}))
+        .map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe==null?null:Number(s.rpe),type:String(s.type||s.label||'Working Set'),done:true}))
+        .filter(s=>Number.isFinite(s.weight)&&s.weight>0&&s.weight<=1500&&Number.isInteger(s.reps)&&estimatedMax(s)!=null);
+      const set=topSet({sets});
+      if(!set)continue;
+      const previous=fallback.get(key);
+      if(!previous||date>=dayStamp(previous.date))fallback.set(key,{name,date:new Date(date).toISOString(),set,max:estimatedMax(set),
+        id:'ascension:'+String(log.id??key),cycleId,week,programme:null,source:'AscensionX log',track:week===6?'deload':'primary'});
+    }
+    for(const r of fallback.values())(moves[r.name] ||= []).push(r);
+    for(const list of Object.values(moves))list.sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
     const strength={};
     for(const name of CORE){
       const history=moves[name]||[],allRecords=history.filter(x=>dayStamp(x.date)>=from);
@@ -199,7 +224,7 @@
       const trendRecords=hasPrimary?tracks.primary:tracks.independent;
       // Keep deload evidence for the prescription-completion recommendation,
       // not for strength estimates, target progress or trend warnings.
-      const records=hasPrimary?allRecords.filter(r=>r.track==='primary'||r.track==='deload'):tracks.independent;
+      const records=hasPrimary?allRecords.filter(r=>(r.track==='primary'||r.track==='deload')&&r.source!=='AscensionX log'):tracks.independent;
       const latest=trendRecords.at(-1)||null,first=trendRecords[0]||null;
       const best=trendRecords.length?Math.max(...trendRecords.map(r=>r.max)):null;
       const delta=(first&&latest&&first!==latest)?+(100*(latest.max-first.max)/first.max).toFixed(1):null;

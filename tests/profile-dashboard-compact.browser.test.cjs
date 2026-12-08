@@ -1,5 +1,5 @@
 'use strict';
-/* Real browser regression test for smaller, centred 2×2 Profile Dashboard.
+/* Real browser regression test for smaller, centred 1×4 Profile Dashboard.
  * Run from a local server at http://127.0.0.1:4173.
  */
 const assert=require('node:assert/strict');
@@ -70,17 +70,8 @@ const {chromium}=require('playwright');
    });
    assert.deepEqual(m.buttons.map(x=>x.id),originalIds,'All four original Dashboard actions remain');
    assert.equal(m.buttons.length,4,'Exactly four Profile Dashboard tiles remain');
-   assert(Math.abs(m.buttons[0].button.y-m.buttons[1].button.y)<2,
-    'Statistics and Exercises remain the top grid row: '+JSON.stringify(m));
-   assert(Math.abs(m.buttons[2].button.y-m.buttons[3].button.y)<2,
-    'Measures and Calendar remain the second grid row: '+JSON.stringify(m));
-   assert(m.buttons[2].button.y>m.buttons[0].button.bottom,
-    'Rows must be distinct: '+JSON.stringify(m));
-   assert(m.buttons[0].button.right<m.buttons[1].button.x,
-    'Two columns should not overlap: '+JSON.stringify(m));
-   assert(m.buttons[2].button.right<m.buttons[3].button.x,
-    'Second row remains two-column: '+JSON.stringify(m));
-   assert(m.grid.h<196,'Grid must shrink compared with the original >216px: '+JSON.stringify(m));
+   for(let i=1;i<m.buttons.length;i++){assert(Math.abs(m.buttons[i].button.y-m.buttons[0].button.y)<2,'One row at '+width);assert(Math.abs(m.buttons[i].button.w-m.buttons[0].button.w)<2,'Equal widths');assert(m.buttons[i-1].button.right<m.buttons[i].button.x,'No overlapping columns');}
+   assert(m.grid.h<100,'Single compact dashboard row');
    for(const item of m.buttons){
     assert(item.button.h>=65&&item.button.h<=93,
      'Compact but easy-to-tap buttons: '+JSON.stringify(item));

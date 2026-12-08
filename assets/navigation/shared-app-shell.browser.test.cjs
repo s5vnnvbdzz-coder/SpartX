@@ -14,6 +14,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(tiles.motion,true);assert.equal(tiles.split,false);assert.equal(tiles.footerLast,true);assert.ok(tiles.dashboard<=tiles.first);
   const [a,b,c,d]=tiles.rects;assert.ok(Math.abs(a.y-b.y)<2&&Math.abs(c.y-d.y)<2&&c.y>a.y&&b.x>a.x&&d.x>c.x);assert.ok(Math.abs(a.w-b.w)<2&&Math.abs(a.w-c.w)<2);
 
+  const plate=page.locator('#toolsReplica section[aria-labelledby="plateTitle"]');
+  await plate.locator('.card-collapse').click();
+  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),false);
+  await page.reload({waitUntil:'load'});
+  await page.evaluate(()=>window.spartanxNavigateScreen('tools',{instant:true}));
+  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),false,'Expanded tool persists after reload');
+  await plate.locator('.card-collapse').click();
+  assert.equal(await plate.evaluate(el=>el.classList.contains('is-collapsed')),true);
   await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
   assert.equal(await page.locator('#sxBrandHeader').isVisible(),true);
   const profile=await measure();assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);

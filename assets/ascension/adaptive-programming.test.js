@@ -392,9 +392,10 @@ assert.ok(ascHtml.includes(`a.innerHTML=\'<span class="sx-page-back-arrow"`)&&
  ascHtml.includes("history.scrollRestoration='manual'")&&
  ascHtml.includes("window.addEventListener('pageshow',afterNativeLayout"),
  'Native AscensionX uses visible back-arrow component and starts at the top');
-assert.ok(rootHost.includes('class="ascension-launch">OPEN ASCENSIONX</a>')&&
- !rootHost.includes('OPEN ASCENSIONX <span'),
- 'Tools AscensionX launch button has no decorative arrow');
+assert.ok(!rootHost.includes('class="ascension-launch">OPEN ASCENSIONX</a>')&&
+ hostHtml.includes('id="sxAscensionProgrammeSlot"')&&
+ rootHost.includes("window.spartanxOpenEmbeddedAscensionX="),
+ 'Retired Tools launcher stays absent; Workout retains its AscensionX route');
 
 // Intelligence now uses the same first-party return navigation as AscensionX.
 assert.ok(hostHtml.includes("'sx_intelligence_return_scroll_v1'")&&
@@ -402,7 +403,7 @@ assert.ok(hostHtml.includes("'sx_intelligence_return_scroll_v1'")&&
  hostHtml.includes("['intelligence','ascension'].includes(query.get('sxReturn'))"),
  'Returning from Intelligence restores the original Tools/Workout scroll position');
 assert.ok(rootHost.includes("rememberAscensionReturnScroll('tools','intelligence')")&&
- rootHost.includes('#ascensionXToolCard .ascension-launch,.sx-tools-intelligence-card a.sx-intelligence-entry-link')&&
+ rootHost.includes('.sx-tools-intelligence-card a.sx-intelligence-entry-link')&&
  rootHost.includes('sxIntegrated=1'),
  'Intelligence Tools button saves its source and uses an integrated module route');
 assert.ok(rootHost.includes("prefetchTrainingModules()")&&

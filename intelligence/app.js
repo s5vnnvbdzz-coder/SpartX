@@ -163,11 +163,13 @@
     const result=Bridge?.read();
     const status=result?.status||'unavailable';
     const connected=status==='connected';
+    const ascensionHistory=Bridge?.readAscensionHistory?.()||[];
     // Intentionally show an empty dashboard, never switch silently to fictional data.
     state.profile={
       name:connected?(result.profile?.name||'SpartanX Athlete'):'SpartanX Athlete',
       label:connected?'Your completed workouts':'No saved workouts available',
       sessions:connected?result.sessions:[],
+      ascensionHistory,
       isDemo:false
     };
     state.source=connected?'spartanx':'spartanx-'+status;
@@ -287,7 +289,8 @@
     });
     // Athlete strength is chronological across cycles. The separate cycle review
     // owns the current programme's week-specific metrics and missing weeks.
-    const rows=generalRows();
+    const selected=new Set((active?report.lifts:[]).map(l=>E.canonical(l.lift)));
+    const rows=generalRows().filter(row=>!active||selected.has(row.name)||row.points.length>0);
     const weekNumbers=active?[...new Set(report.lifts.map(l=>l.week))]:[];
     const status=active?(weekNumbers.length===1?'WEEK '+weekNumbers[0]+' OF 6':'MIXED LIFT WEEKS · '+weekNumbers.sort().join(' / ')):'';
     $('sxAthletePeriod').textContent=source+' · '+period+(active?' · ASCENSIONX '+status:'');
@@ -357,7 +360,8 @@
       const dateLabel=value=>new Date(value).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
       history.innerHTML=s.allRecords.slice().reverse().map(r=>{
         const p=r.programme;
-        const label=p?'Cycle '+dateLabel(p.cycleId)+' · W'+p.week:r.track==='support'?'Support':'Independent';
+        const cycleId=r.cycleId||p?.cycleId,week=r.week||p?.week;
+        const label=cycleId?'Cycle '+dateLabel(cycleId)+' · W'+week+(r.source==='AscensionX log'?' · AscensionX log':''):r.track==='support'?'Support':'Independent';
         const reason=included.has(r)?'Included':r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded';
         return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM</small></span><small>'+escapeHtml(reason)+'</small></div>';
       }).join('')||'<p class="small-copy">No saved eligible working sets in this range.</p>';
@@ -468,7 +472,7 @@
   }
   function renderAll(){
     if(!state.profile)return;
-    state.analysis=E.analyse(state.profile.sessions,state.range);
+    state.analysis=E.analyse(state.profile.sessions,state.range,Date.now(),state.profile.ascensionHistory||[]);
     const snapshot=window.SXDecisionPanels?.load?.();
     renderOverview(snapshot);renderPerformance();renderMuscles();renderIntelligence();renderLivePanel();
     window.SXDecisionPanels?.cycleReview?.('sxCycleTrendHost',snapshot);
@@ -547,7 +551,7 @@
   // No timer polling: re-read after another tab edits the DB or when app regains focus.
   window.addEventListener('storage',event=>{
     if(!state.source.startsWith('spartanx'))return;
-    if(event.key===Bridge?.storageKey)loadSpartanX(true);
+    if(event.key===Bridge?.storageKey||event.key==='ascensionx_strength_v1')loadSpartanX(true);
     else if(event.key===Bridge?.draftKey){
       refreshLiveOnly(true);
       syncResumeLink(['live','waiting'].includes(state.live?.status));

@@ -11,12 +11,7 @@
  const compact=n=>n>=1000000?(n/1000000).toFixed(n%1000000?1:0)+'M':
   n>=1000?(n/1000).toFixed(n%1000?1:0)+'k':number(n);
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&quot;',"'":'&#39;'}[c]));
- const icons={
-  shield:'<path d="M12 2 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="M8 12l3 3 5-6"/>',
-  anvil:'<path d="M5 4h14v5l-4 3v3h5v4H4v-4h5v-3L5 9z"/><path d="M9 12h6"/>',
-  swords:'<path d="m4 3 14 14m-2 1 3 3m-4-5 5-5M20 3 6 17m2 1-3 3m4-5-5-5"/>',
-  flame:'<path d="M12 22c5 0 8-4 8-8 0-3-2-5-3-6 .1 3-2 4-3 4 1-5-2-8-5-10 .2 4-1 6-3 9-4 6-1 11 6 11Z"/><path d="M12 22c2 0 4-2 4-5s-2-4-3-5c0 2-1 3-2 4-2 2-2 6 1 6Z"/>'
- };
+
  let overlay,opener=null;
  function loadSaved(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return v&&typeof v==='object'?v:{}}catch(_){return {}}}
  function getSnapshot(){
@@ -41,7 +36,7 @@
    '<div class="sx-milestone-tier'+(t.unlocked?' is-earned':'')+'"><span class="sx-milestone-tier-gem" aria-hidden="true">✦</span>'+
    '<span>'+esc(t.name)+'</span><small>'+compact(t.goal)+'</small></div>').join('');
   return '<section class="sx-milestone-card" data-milestone-id="'+esc(c.id)+'">'+
-   '<div class="sx-milestone-top"><div class="sx-milestone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[c.icon]+'</svg></div>'+
+   '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+engine.emblem(c.icon)+'</div>'+
    '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+(c.currentBadge?esc(c.currentTier+' · '+c.currentBadge):'First achievement pending')+'</small></div>'+
    '<span class="sx-milestone-step">'+c.unlocked+' / 3</span></div>'+
    '<div class="sx-milestone-next">'+esc(next)+'</div>'+
@@ -60,7 +55,8 @@
   entry.textContent='✦ VIEW MILESTONE PROGRESSION';
   entry.setAttribute('aria-haspopup','dialog');
   entry.setAttribute('aria-controls','sxMilestoneOverlay');
-  grid.insertAdjacentElement('beforebegin',entry);
+  const hint=$('sxBadgeSwipeHint');
+  if(hint)hint.insertAdjacentElement('afterend',entry);else grid.insertAdjacentElement('afterend',entry);
   entry.addEventListener('click',()=>open(entry));
   overlay=document.createElement('div');
   overlay.id='sxMilestoneOverlay';

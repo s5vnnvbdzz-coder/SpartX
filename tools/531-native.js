@@ -300,11 +300,17 @@ window.addEventListener('spartx:cycleSaved',()=>{
 })();
 ;(function(){
  const host=document.getElementById('native531Host');if(!host?.shadowRoot)return;
+ const copy=host.shadowRoot.querySelector('.page-top-copy');
+ if(copy){const brand=document.createElement('div');brand.className='sx-tool-planner-brand';brand.innerHTML='SPARTAN<span>X</span>';copy.prepend(brand);}
  const style=document.createElement('style');
  style.textContent=`
+ .sx-tool-planner-brand{display:none}
+ :host(:not(.sx-531-cycle-quick-mode)) .sx-tool-planner-brand{display:block;font-size:21px;line-height:1.1;font-weight:950;letter-spacing:3px;color:var(--txt)}
+ :host(:not(.sx-531-cycle-quick-mode)) .sx-tool-planner-brand span{color:var(--lime)}
+ :host(:not(.sx-531-cycle-quick-mode)) .page-top .eyebrow{display:none!important}
  :host(:not(.sx-531-cycle-quick-mode)) main{padding-top:calc(var(--sx-main-header-height,70px) + 16px)!important}
  :host(:not(.sx-531-cycle-quick-mode)) .page-top{position:fixed!important;inset:0 0 auto!important;z-index:12!important;height:var(--sx-main-header-height,70px)!important;min-height:var(--sx-main-header-height,70px)!important;box-sizing:border-box!important;padding:env(safe-area-inset-top,0px) 18px 0!important;margin:0!important;background:var(--bg)!important;border-bottom:1px solid var(--line)!important}
- :host(:not(.sx-531-cycle-quick-mode)) .page-top h1{font-size:18px!important;margin:3px 0 0!important;line-height:1.15!important}
+ :host(:not(.sx-531-cycle-quick-mode)) .page-top h1{font-size:9px!important;margin:3px 0 0!important;line-height:1.2!important;letter-spacing:1px!important;text-transform:uppercase;font-weight:600!important;color:var(--muted)!important}
  :host(:not(.sx-531-cycle-quick-mode)) .page-top .eyebrow{font-size:9px!important;letter-spacing:1px!important}
  :host(:not(.sx-531-cycle-quick-mode)) .page-top button#plannerBack{width:var(--sx-shell-action,40px)!important;height:var(--sx-shell-action,40px)!important;min-width:var(--sx-shell-action,40px)!important;min-height:var(--sx-shell-action,40px)!important;max-width:var(--sx-shell-action,40px)!important;max-height:var(--sx-shell-action,40px)!important;border-radius:50%!important;padding:0!important;margin:0!important;background:var(--panel2)!important;border:1px solid var(--line)!important;box-shadow:none!important;color:var(--txt)!important;-webkit-text-fill-color:var(--txt)!important}
  `;host.shadowRoot.appendChild(style);

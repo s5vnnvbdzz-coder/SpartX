@@ -281,9 +281,9 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
   selectedTool=card;
   host.dataset.sxToolDetail=card.getAttribute('aria-labelledby');
   detailTitle.textContent=card.querySelector('h2').textContent;
+  window.spartanxNavigateScreen('sxToolDetail',{instant:true});
   detailScreen.querySelector('.sx-tool-detail-mount').appendChild(host);
   card.classList.remove('is-collapsed');
-  window.spartanxNavigateScreen('sxToolDetail',{instant:true});
   back.focus({preventScroll:true});
  }
  function restoreLanding(){

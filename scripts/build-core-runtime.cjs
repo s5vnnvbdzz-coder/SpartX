@@ -39,6 +39,10 @@ const sources=[
     "SX2Engine"
   ],
   [
+    "assets/core/exercise-intelligence.js",
+    "SXExerciseIntelligence"
+  ],
+  [
     "assets/core/programming-engine.js",
     "SXCore"
   ],

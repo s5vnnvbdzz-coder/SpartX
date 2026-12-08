@@ -2210,6 +2210,19 @@ body:has(#minimizedSession:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-h
 body:has(#floatingRestTimer:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-height,100px) + 100px)!important}
 </style>
 <link rel="stylesheet" href="./assets/profile/compact-home-badges.css?v=493">
+<style id="sx-completed-exercise-v494">
+/* Only a completed active-workout exercise folds; its original header stays. */
+html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-collapsed>:not(.exercise-title-row){display:none!important}
+html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-collapsed{padding:10px 11px!important;margin:8px 0!important;min-height:0!important}
+html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-collapsed>.exercise-title-row{margin:0!important;min-height:36px;align-items:center}
+html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-complete>.exercise-title-row{gap:6px!important}
+html body #activeWorkout #exerciseList .sx-completed-exercise-toggle{display:inline-flex!important;align-items:center;justify-content:center;gap:3px;flex:0 0 auto;min-width:48px;min-height:34px;padding:3px 6px!important;margin:0!important;background:var(--panel2)!important;border:1px solid var(--line)!important;border-radius:8px!important;color:var(--txt)!important;white-space:nowrap;font-size:10px!important;font-weight:750;box-shadow:none!important}
+html body #activeWorkout #exerciseList .sx-completed-exercise-count{color:#70c995;font-variant-numeric:tabular-nums}
+html body #activeWorkout #exerciseList .sx-completed-exercise-toggle svg{width:13px;height:13px;flex:none;transform:rotate(180deg)}
+html body #activeWorkout #exerciseList .sx-exercise-collapsed .sx-completed-exercise-toggle svg{transform:none}
+html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+@media(max-width:390px){html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-complete>.exercise-title-row{gap:4px!important}html body #activeWorkout #exerciseList .sx-completed-exercise-toggle{padding:3px 4px!important;min-width:43px}}
+</style>
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -3368,6 +3381,41 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&!$('prOverlay').classList.contains('hidden'))
   $('prOverlay').classList.add('hidden');
 });
+function sxExerciseCompletion(exercise,active,editing,validSet){
+ const sets=Array.isArray(exercise?.sets)?exercise.sets:[];
+ const completed=sets.filter(s=>s?.done===true&&validSet(s,exercise.name)).length;
+ const complete=active&&!editing&&sets.length>0&&completed===sets.length;
+ if(!complete&&exercise)delete exercise.sxCompletedCardExpanded;
+ return {completed,total:sets.length,complete,collapsed:complete&&exercise.sxCompletedCardExpanded!==true};
+}
+function syncCompletedExerciseCards(){
+ const list=$('exerciseList');if(!list)return;
+ work.forEach((exercise,i)=>{
+  const state=sxExerciseCompletion(exercise,sessionActive,editingSessionId!==null,isValidTrackedSet);
+  const card=list.children[i],header=card?.querySelector('.exercise-title-row');if(!header)return;
+  let toggle=header.querySelector('[data-sx-completed-toggle]');
+  if(!state.complete){
+   card.classList.remove('sx-exercise-collapsed','sx-exercise-complete');
+   toggle?.remove();return;
+  }
+  if(!toggle){
+   toggle=document.createElement('button');toggle.type='button';
+   toggle.className='sx-completed-exercise-toggle';
+   toggle.setAttribute('data-sx-completed-toggle','');
+   toggle.innerHTML='<span class="sx-completed-exercise-count"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+   header.appendChild(toggle);
+  }
+  toggle.dataset.exerciseIndex=String(i);
+  toggle.querySelector('.sx-completed-exercise-count').textContent='✓ '+state.completed+'/'+state.total;
+  toggle.setAttribute('aria-expanded',String(!state.collapsed));
+  toggle.setAttribute('aria-label',(state.collapsed?'Expand ':'Collapse ')+exercise.name+' · '+state.completed+' of '+state.total+' sets complete');
+  const moveFocus=state.collapsed&&card.contains(document.activeElement)&&!header.contains(document.activeElement);
+  card.classList.add('sx-exercise-complete');
+  card.classList.toggle('sx-exercise-collapsed',state.collapsed);
+  if(moveFocus)toggle.focus({preventScroll:true});
+ });
+}
+
 function renderWork(){
  // An indexed snapshot keeps per-set comparisons quick even with long workout histories.
  const rpeHistory=window.SpartanXRpeTrend?.historyIndex(db.sessions||[]);
@@ -4540,7 +4588,7 @@ function refreshAdaptiveSetGuidance(){
   }
  }
 }
-function updateLiveStats(){let completed=work.flatMap(e=>e.sets.filter(s=>s.done&&isValidTrackedSet(s,e.name)).map(s=>({weight:+s.weight||0,reps:+s.reps})));$('liveVolume').textContent=kg(completed.reduce((a,s)=>a+s.weight*s.reps,0));$('liveSets').textContent=completed.length;renderMuscles();refreshAdaptiveSetGuidance();}
+function updateLiveStats(){let completed=work.flatMap(e=>e.sets.filter(s=>s.done&&isValidTrackedSet(s,e.name)).map(s=>({weight:+s.weight||0,reps:+s.reps})));$('liveVolume').textContent=kg(completed.reduce((a,s)=>a+s.weight*s.reps,0));$('liveSets').textContent=completed.length;renderMuscles();refreshAdaptiveSetGuidance();syncCompletedExerciseCards();}
 function renderMuscles(){
  const trained=work.filter(ex=>(ex.sets||[]).some(set=>set.done&&isValidTrackedSet(set,ex.name))).map(ex=>exerciseMuscles(ex.name));
  const primary=new Set(trained.flatMap(x=>x.primary));
@@ -4833,6 +4881,8 @@ window.pickExercise=name=>{
  beginSessionClock();updateMinimizedSession();saveDraft();
 };
 $('exerciseList').addEventListener('click',e=>{
+ const collapse=e.target.closest('[data-sx-completed-toggle]');
+ if(collapse){const i=Number(collapse.dataset.exerciseIndex),exercise=work[i];if(!exercise)return;const state=sxExerciseCompletion(exercise,sessionActive,editingSessionId!==null,isValidTrackedSet);if(!state.complete)return;exercise.sxCompletedCardExpanded=state.collapsed;syncCompletedExerciseCards();saveDraft();return;}
  const link=e.target.closest('[data-live-exercise-link]');if(!link)return;
  e.preventDefault();e.stopPropagation();window.showExercisePR(link.dataset.liveExerciseLink);
 });
@@ -5775,7 +5825,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=493;
+ const BUILD=494;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};

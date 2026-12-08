@@ -152,3 +152,18 @@ body.sx-intel-obsidian #performancePage .sx-overview-supporting-training>summary
 body.sx-intel-obsidian #performancePage .sx-overview-supporting-training>summary small{display:block;color:var(--muted);font-size:10px}
 body.sx-intel-obsidian #performancePage .sx-overview-support-toggle{font-size:10px}
 @media(max-width:390px){body.sx-intel-obsidian #overviewPage .sx-athlete-overview{padding:12px;gap:10px}body.sx-intel-obsidian .sx-athlete-overview .sx-athlete-body{gap:8px}body.sx-intel-obsidian .sx-athlete-lifts .sx-athlete-lift{gap:6px;font-size:12px}}
+
+/* Keep connection/resume and range in normal document flow; never overlay the overview. */
+html body.sx-intel-obsidian .sx-strength-toolbar{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#303238);border-radius:10px;background:var(--panel,#101113)}
+html body.sx-intel-obsidian .sx-strength-connection{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 120px}
+html body.sx-intel-obsidian .sx-strength-toolbar #modePill{position:static!important;max-width:100%;margin:0!important;white-space:normal;pointer-events:auto}
+html body.sx-intel-obsidian .sx-strength-toolbar #sxIntelResume{display:inline-flex;align-items:center;min-height:36px;padding:5px 8px;border:1px solid var(--line,#303238);border-radius:8px;color:var(--txt,#eee);font-size:11px;font-weight:750;text-decoration:none}
+html body.sx-intel-obsidian .sx-strength-toolbar #sxIntelResume[hidden]{display:none!important}
+html body.sx-intel-obsidian .sx-strength-toolbar .select-row{display:flex!important;flex:0 0 auto;min-width:108px;max-width:100%;margin:0}
+html body.sx-intel-obsidian .sx-strength-toolbar .select-row select{display:block!important;min-height:36px;max-width:100%}
+.sx-strength-name small,.sx-strength-record small{display:block;color:var(--muted,#aaa);font-size:10px;line-height:1.4;font-weight:500;margin-top:3px}
+.sx-strength-evidence-note{font-size:10px;line-height:1.45;color:var(--muted,#aaa);margin:8px 0 0}
+.sx-strength-record-details{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line,#303238)}
+.sx-strength-record-details summary{cursor:pointer;font-size:12px;font-weight:700;padding:8px 0}
+.sx-strength-record{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr);align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line,#303238);font-size:11px;overflow-wrap:anywhere}
+@media(max-width:600px){html body.sx-intel-obsidian:has(.topbar.sx-shell-topbar) .main-content{padding-top:10px!important}}

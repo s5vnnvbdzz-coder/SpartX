@@ -6,7 +6,7 @@
 if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
-const VERSION='0.4.1';
+const VERSION='0.4.0';
 const exerciseIntelligence=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
 if(typeof module!=='undefined'&&module.exports){
  if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');

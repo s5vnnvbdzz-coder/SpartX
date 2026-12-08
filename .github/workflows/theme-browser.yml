@@ -5,6 +5,7 @@ on:
       - 'assets/themes/**'
       - 'assets/profile/feed-gaming-card-compact.css'
       - 'assets/profile/profile-layout-hevy.css'
+      - 'assets/profile/profile-consolidation.css'
       - 'tests/profile-dashboard-compact.browser.test.cjs'
       - 'assets/profile/profile-preview-parity.js'
       - 'assets/ranks/milestone-engine.js'
@@ -64,6 +65,8 @@ jobs:
             gaming-profile-compact-390.png
             gaming-profile-compact-failure.png
             profile-dashboard-compact-390.png
+            profile-consolidated-390.png
+            profile-consolidated-desktop.png
             profile-dashboard-compact-failure.png
             profile-volume-axis-390.png
             profile-volume-axis-failure.png

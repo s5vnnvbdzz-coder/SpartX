@@ -1,0 +1,74 @@
+/* Profile consolidation — Build 489. Scope is deliberately restricted to
+   Profile; the approved dashboard tiles, data, and shared app shell stay intact. */
+html body #profile{--sx-profile-section-gap:16px;--sx-profile-panel-pad:14px;--sx-profile-panel-radius:14px}
+html body #profile .profile-identity{margin-bottom:var(--sx-profile-section-gap)!important}
+html body #profile .profile-bio{margin-top:14px!important}
+html body #profile :is(#performanceCard,#sxApexProfileStrength,#sxApexAchievements){
+ box-sizing:border-box!important;min-width:0;margin:0 0 var(--sx-profile-section-gap)!important;
+ padding:var(--sx-profile-panel-pad)!important;border:1px solid var(--sx-p-line,var(--line))!important;
+ border-radius:var(--sx-profile-panel-radius)!important;background:var(--panel)!important;
+ box-shadow:none!important;overflow:visible!important;
+}
+html body #profile #performanceCard .sx-profile-panel-heading,
+html body #profile #sxApexAchievementsTitle{font-size:17px;line-height:1.3;letter-spacing:-.25px;margin:0 0 12px;font-weight:800}
+html body #profile #performanceCard .sx-profile-chart-header{margin:0 0 10px}
+html body #profile #performanceCard .sx-profile-chart-card{
+ padding:6px 0 0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;
+}
+html body #profile #performanceCard #performanceTabs{margin-top:12px}
+html body #profile #sxApexProfileStrength .sx-apex-strength{margin:0!important;padding:0!important}
+html body #profile #sxApexProfileStrength .sx-apex-metrics .stat{
+ background:var(--panel2)!important;border:1px solid var(--line)!important;box-shadow:none!important;
+}
+html body #profile #sxApexProfileStrength .sx-apex-trend{
+ margin:12px 0 0!important;padding:12px 0 0!important;
+ border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;
+}
+html body #profile #sxApexProfileStrength .sx-apex-trend::before,
+html body #profile #sxApexProfileStrength .sx-apex-trend::after,
+html body #profile #sxApexAchievements .sx-apex-profile-detail::before,
+html body #profile #sxApexAchievements .sx-apex-profile-detail::after{content:none!important;display:none!important}
+html body #profile #sxApexAchievementsTitle{margin-bottom:4px}
+html body #profile #sxApexAchievements .sx-apex-profile-detail{
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;overflow:visible!important;
+}
+html body #profile #sxApexAchievements .sx-apex-profile-detail+.sx-apex-profile-detail{border-top:1px solid var(--line)!important}
+html body #profile #sxApexAchievements .sx-apex-profile-detail>summary{min-height:48px;padding:11px 0!important}
+html body #profile #sxApexAchievements .sx-apex-profile-detail>summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:4px}
+html body #profile #sxProfileHistory{min-width:0;margin:0 0 var(--sx-profile-section-gap)}
+html body #profile .sx-profile-history-heading{gap:8px;flex-wrap:wrap;margin-bottom:10px}
+html body #profile .sx-profile-history-heading h2{font-size:17px}
+html body #profile .sx-profile-history-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+html body #profile #sxProfileHistoryToggle{
+ padding:0 3px!important;margin:0!important;min-height:36px!important;min-width:0!important;width:auto!important;
+ background:none!important;border:0!important;border-radius:4px!important;box-shadow:none!important;
+ color:var(--lime)!important;text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:750!important;
+}
+html body #profile #sxProfileHistoryToggle[hidden]{display:none!important}
+html body #profile #sxProfileHistoryToggle:focus-visible{outline:2px solid var(--lime)!important;outline-offset:2px}
+html body #profile .sx-profile-history-empty{padding:14px;border-radius:12px}
+@media(min-width:1000px){
+ html body:has(>main>#profile.screen.active)>main{width:100%!important;max-width:1160px!important;padding-inline:28px!important}
+ html body #profile.screen.active{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:18px;row-gap:0;align-items:start}
+ html body #profile.screen.active>*{min-width:0;grid-column:1/-1}
+ html body #profile.screen.active>.profile-identity{grid-row:1}
+ html body #profile.screen.active>#sxProfileXP{grid-row:2}
+ html body #profile.screen.active>#performanceCard{grid-column:1;grid-row:3}
+ html body #profile.screen.active>#sxApexProfileStrength{grid-column:2;grid-row:3}
+ html body #profile.screen.active>.sx-profile-dashboard-kicker{grid-row:4}
+ html body #profile.screen.active>.sx-profile-dashboard-title{grid-row:5}
+ html body #profile.screen.active>.sx-profile-dashboard-grid{grid-row:6}
+ html body #profile.screen.active>#sxApexAchievements{grid-column:1;grid-row:7}
+ html body #profile.screen.active>#sxProfileHistory{grid-column:2;grid-row:7}
+ html body #profile.screen.active>.spartanx-page-footer{grid-row:8}
+ html body #profile.screen.active>:is(#performanceCard,#sxApexProfileStrength){align-self:stretch}
+ html body #profile #performanceCard .sx-profile-chart-body{height:210px}
+ html body #profile #sxApexProfileStrength .sx-apex-trend svg{max-height:195px}
+}
+@media(max-width:390px){
+ html body #profile{--sx-profile-panel-pad:11px;--sx-profile-section-gap:13px;--sx-profile-panel-radius:12px}
+ html body #profile .sx-profile-history-actions{gap:7px}
+}

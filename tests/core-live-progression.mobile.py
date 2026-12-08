@@ -42,6 +42,15 @@ try:
    const memory={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[{date:'2026-12-08T19:30:00Z',exercises:work}]}):null};
    return window.SXAscensionAdaptive.recommend({name:'Leg Press',sets:3,min:8,max:10,targetRpe:8},'2026-12-01T00:00:00Z',3,memory).suggestedKg
  """)==200
- print('PASS: actual mobile RPE sheet, checked sets, visible load updates, collapse and next-week carryover',flush=True)
+ # Verify a greater RPE margin earns two 5 kg increments, not one.
+ run("""
+   work=[{name:'Leg Press',rest:120,notes:'AscensionX Adaptive Programming · Back Squat · Week 2 · 3 × 8–10 reps · Target RPE 8',
+     sets:Array.from({length:3},()=>({type:'Working Set',weight:'190',reps:'10',rpe:'',done:false}))}];
+   renderWork();
+ """)
+ complete(0,7)
+ assert weights()==[190,200,200],weights()
+ assert displayed()==[190,200,200],displayed()
+ print('PASS: actual mobile RPE sheet, effort-scaled load updates, collapse and next-week carryover',flush=True)
 finally:
  driver.quit()

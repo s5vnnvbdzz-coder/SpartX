@@ -3753,7 +3753,7 @@ function scoreCandidate(plan,cfg,start){
  return score;
 }
 function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
- const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);return {split,plan,issues,score:scoreCandidate(plan,c,start)};});
+ const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
  candidates.sort((a,b)=>a.issues.length-b.issues.length||a.score-b.score);
  const best=candidates[0];config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length};return best;
 }

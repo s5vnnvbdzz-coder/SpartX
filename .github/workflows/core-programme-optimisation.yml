@@ -1,0 +1,23 @@
+name: CORE 0.5 programme optimisation
+on:
+  push:
+    paths:
+      - 'assets/core/**'
+      - 'assets/bodybuilding/physique-programmes.js'
+      - 'tests/core-programme-optimisation.test.js'
+      - '.github/workflows/core-programme-optimisation.yml'
+  pull_request:
+    paths:
+      - 'assets/core/**'
+      - 'assets/bodybuilding/physique-programmes.js'
+      - 'tests/core-programme-optimisation.test.js'
+      - '.github/workflows/core-programme-optimisation.yml'
+jobs:
+  optimise:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/core-programme-optimisation.test.js

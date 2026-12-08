@@ -627,9 +627,14 @@ if(!window.SXAdaptiveSetGuidance){
  // These are conservative editable targets, not verified equipment increments.
  function increaseKg(name,weight,reps,rpe,min,max,target,{late=false,ceiling=Infinity,step=0,offset=0}={}){
   if(!(weight>0&&reps>=min&&rpe>=6&&rpe<target&&target<=9))return weight;
-  const gap=target-rpe,large=/^(?:leg press|hack squat|machine hack squat)$/i.test(String(name).trim());
+  const gap=target-rpe,large=/^(?:leg press|hack squat|machine hack squat|plate.loaded leg press|plate.loaded hack squat)$/i.test(String(name).trim());
   if(reps<max&&gap<1.5)return weight;
-  let pct=large?(gap>=2?.09:gap>=1?.075:.025):(gap>=2?.05:gap>=1?.04:.025);
+  // Effort determines the size of the proposed increase; the equipment
+  // increment only determines which loads can actually be selected.
+  // Large leg machines: +2.5%, +5%, +7.5% for 0.5/1/1.5 RPE below target,
+  // capped at 9%. Other lifts keep a more conservative effort response.
+  // These are bounded coaching heuristics, not exact RPE predictions.
+  let pct=large?Math.min(.09,.05*gap):gap<=.5?.05*gap:gap<=1?.025+.03*(gap-.5):Math.min(.05,.04+.01*(gap-1));
   if(late)pct=Math.min(pct,.035);
   const maxKg=Math.min(ceiling,weight*(large&&!late?1.10:late?1.05:1.06));
   const increment=step>0?step:loadRule(name)?.step;

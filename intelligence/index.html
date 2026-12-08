@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=457" defer></script>
-  <script src="./engine.js?v=491" defer></script>
+  <script src="./engine.js?v=492" defer></script>
   <script src="./bridge.js?v=491" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -28,15 +28,15 @@
   <script src="../assets/science/volume-intelligence.js?v=443" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="./app.js?v=491" defer></script>
-  <script src="./return-navigation.js?v=404" defer></script>
+  <script src="./app.js?v=492" defer></script>
+  <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
 
 <script defer src="../assets/themes/shared-theme.js?v=462"></script>
 <link rel="stylesheet" href="../assets/ui/page-navigation.css?v=318">
 <link rel="stylesheet" href="../assets/themes/uniform-surfaces.css?v=464">
-<link rel="stylesheet" href="./powerlifting-obsidian.css?v=491">
+<link rel="stylesheet" href="./powerlifting-obsidian.css?v=492">
 <script defer src="../assets/charts/touch-scrub.js?v=344"></script>
 
 <link rel="stylesheet" href="../assets/ui/compact-layout.css?v=441">
@@ -74,7 +74,7 @@
 
       </div>
       <div class="sx-strength-toolbar" aria-label="Training connection and history range">
-        <div class="sx-strength-connection"><span class="mode-pill" id="modePill">● CHECKING CONNECTION</span><a id="sxIntelResume" href="../#activeWorkout" hidden>Resume workout ↗</a></div>
+        <div class="sx-strength-connection"><span class="mode-pill" id="modePill">● CHECKING CONNECTION</span><a id="sxIntelResume" href="../?sxReturn=intelligence&amp;sxFrom=activeWorkout&amp;sxResume=1#activeWorkout" hidden>Resume workout ↗</a></div>
         <div class="select-row">
           <label for="rangeSelect">TIME RANGE</label>
           <select id="rangeSelect" aria-label="Analysis time range"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All time</option></select>
@@ -140,7 +140,7 @@
             <div class="panel-head"><div><div class="eyebrow">ESTIMATED STRENGTH</div><h3 id="performanceTitle">Bench Press trend</h3></div><span class="micro-tag">KG</span></div>
             <div class="large-chart" id="performanceChart"></div>
             <div class="panel-foot">Actual working sets · 1–12 reps. Main-lift trends exclude assistance and deloads.</div>
-            <details class="sx-strength-record-details"><summary>Strength records · <span id="sxStrengthRecordSummary"></span></summary><div id="sxStrengthRecordList"></div></details>
+            <details class="sx-strength-record-details" id="sxStrengthRecordDetails"><summary>Strength records · <span id="sxStrengthRecordSummary"></span></summary><div id="sxStrengthCoverage"></div><div id="sxStrengthRecordList"></div></details>
           </article>
           <article class="panel goal-panel">
             <div class="eyebrow">YOUR STRENGTH TARGET</div>

@@ -86,6 +86,14 @@
       plannedSets:validCount&&Number.isInteger(reps)&&reps>0&&reps<=100&&kg>0&&kg<=1500?
         Array.from({length:validCount},()=>({weight:kg,reps})):null};
   }
+  // A historic link can prove a lift/week even when an older logger did not
+  // retain the full prescription. Keep it separate from recommendation evidence.
+  function historyLink(raw,name){
+    if(!raw||!CORE.includes(name)||canonical(raw.lift)!==name||
+      !Number.isFinite(Date.parse(raw.cycleId))||!Number.isInteger(Number(raw.week))||
+      Number(raw.week)<1||Number(raw.week)>6)return null;
+    return {cycleId:String(raw.cycleId),week:Number(raw.week),lift:name};
+  }
   function normalisedProgramme(ex){
     const link=ex.ascensionLink;
     if(!link)return null;
@@ -115,7 +123,7 @@
           const rpe=set.rpe==null||set.rpe===''?null:safeNumber(set.rpe,NaN);
           return [{weight,reps,rpe:Number.isFinite(rpe)&&rpe>=6&&rpe<=10?rpe:null,type:String(set.type||'Working Set'),done:true,isTopSet:index===firstTop}];
         });
-        return sets.length?{name,sets,ascensionLink:ascensionLink(ex.ascensionLink,name),programmeLink:programmeLink(ex,name),sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
+        return sets.length?{name,sets,ascensionLink:ascensionLink(ex.ascensionLink,name),historyLink:historyLink(ex.ascensionLink||ex.historyLink,name),programmeLink:programmeLink(ex,name),sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
       }).filter(Boolean):[];
       return exercises.length?[{id:String(s.id??'import-'+idx),name:String(s.name||'Workout').slice(0,100),date:new Date(time).toISOString(),duration:clamp(safeNumber(s.duration,0),0,86400),exercises}]:[];
     }).sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
@@ -183,9 +191,9 @@
       if(!set)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,set,max:estimatedMax(set),id:s.id,
-        cycleId:ex.ascensionLink?.cycleId,week:ex.ascensionLink?.week,
-        programme:normalisedProgramme(ex),
-        track:ex.ascensionLink?(ex.ascensionLink.week===6?'deload':'primary'):
+        cycleId:ex.historyLink?.cycleId,week:ex.historyLink?.week,
+        programme:normalisedProgramme(ex),source:'Workout history',
+        track:ex.historyLink?(ex.historyLink.week===6?'deload':'primary'):
           ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
@@ -216,19 +224,34 @@
     const strength={};
     for(const name of CORE){
       const history=moves[name]||[],allRecords=history.filter(x=>dayStamp(x.date)>=from);
+      // One progression point per verified cycle/lift/week. A repeated week
+      // remains auditable but is not an extra week or a cherry-picked PR.
+      const latestBySlot=new Map();
+      for(const r of history)if(r.cycleId){
+        latestBySlot.set(linkedKey(name,r.cycleId,r.week),r);
+      }
       const tracks={primary:[],support:[],independent:[],deload:[]};
-      for(const r of allRecords)tracks[r.track].push(r);
+      for(const r of allRecords){
+        if(r.cycleId&&latestBySlot.get(linkedKey(name,r.cycleId,r.week))!==r){
+          r.excludedReason='Repeated week · excluded';continue;
+        }
+        tracks[r.track].push(r);
+      }
       // Never substitute assistance/independent sessions when a programmed
       // lift has evidence outside the selected range or only a deload in range.
       const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload');
       const trendRecords=hasPrimary?tracks.primary:tracks.independent;
       // Keep deload evidence for the prescription-completion recommendation,
       // not for strength estimates, target progress or trend warnings.
-      const records=hasPrimary?allRecords.filter(r=>(r.track==='primary'||r.track==='deload')&&r.source!=='AscensionX log'):tracks.independent;
+      const records=hasPrimary?allRecords.filter(r=>!r.excludedReason&&(r.track==='primary'||r.track==='deload')&&r.programme):tracks.independent;
       const latest=trendRecords.at(-1)||null,first=trendRecords[0]||null;
       const best=trendRecords.length?Math.max(...trendRecords.map(r=>r.max)):null;
       const delta=(first&&latest&&first!==latest)?+(100*(latest.max-first.max)/first.max).toFixed(1):null;
-      strength[name]={records,trendRecords,allRecords,tracks,hasPrimary,latest,best,delta};
+      const cycleCoverage=[...new Set(history.filter(r=>r.cycleId).map(r=>r.cycleId))].sort((a,b)=>Date.parse(a)-Date.parse(b)).map(cycleId=>{
+        const rows=[...latestBySlot.values()].filter(r=>r.cycleId===cycleId);
+        return {cycleId,weeks:rows.filter(r=>r.week!==6).map(r=>r.week).sort((a,b)=>a-b),deload:rows.some(r=>r.week===6)};
+      });
+      strength[name]={records,trendRecords,allRecords,tracks,hasPrimary,latest,best,delta,cycleCoverage};
     }
     // Exercise-specific dashboard statistics. Workouts containing multiple sets
     // of a lift count as ONE session/day; volume is always measured in kg.

@@ -2200,6 +2200,15 @@ html.sx-asc-return-loading #workout{visibility:hidden!important}
 </style>
 <link rel="stylesheet" href="./assets/navigation/shared-app-shell.css?v=488">
 <link rel="stylesheet" href="./assets/profile/profile-consolidation.css?v=489">
+<style id="sx-session-resume-layout-v492">
+#activeWorkout .session-summary-sticky,#activeWorkout .session-summary-sticky.is-floating{position:relative!important;top:auto!important;height:auto!important;min-height:0!important}
+#activeWorkout .session-summary-sticky .session-summary-bar,#activeWorkout .session-summary-sticky.is-floating .session-summary-bar{position:relative!important;inset:auto!important;width:100%!important;max-width:none!important;margin:8px 0 16px!important;transform:none!important;background:var(--panel)!important;border-color:var(--line)!important;box-shadow:none!important}
+#minimizedSession:not(.hidden){left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(calc(100% - 24px),736px)!important;bottom:calc(var(--sx-nav-live-height,100px) + 8px)!important;background:var(--panel)!important;border-color:var(--line)!important;min-height:52px;padding:8px 12px!important}
+#minimizedSession #resumeSession{min-height:40px;white-space:nowrap}
+body:has(#minimizedSession:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-height,100px) + 84px)!important}
+#floatingRestTimer:not(.hidden){bottom:calc(var(--sx-nav-live-height,100px) + 8px)!important}
+body:has(#floatingRestTimer:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-height,100px) + 100px)!important}
+</style>
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -4808,22 +4817,9 @@ function syncSessionSummaryFloat(){
   if(scrollY<=8)bar.classList.remove('is-dismissed');
   else{bar.classList.remove('is-floating');return;}
  }
- const header=document.querySelector('body > header');
- const headerBottom=Math.max(0,header?.getBoundingClientRect().bottom||0);
- const margin=8;
- const screenRect=screen.getBoundingClientRect();
- const card=bar.querySelector('.session-summary-bar');
- // Position/width are taken from Active Session, not the full viewport.
- // Keeps the card aligned to other workout cards on desktop and iPhone.
- bar.style.setProperty('--sx-summary-left',Math.max(0,screenRect.left)+'px');
- bar.style.setProperty('--sx-summary-width',Math.min(window.innerWidth,screenRect.width)+'px');
- if(card&&!bar.classList.contains('is-floating')){
-  bar.style.setProperty('--sx-summary-placeholder',Math.ceil(card.getBoundingClientRect().height+24)+'px');
- }
- // The wrapper remains at its original document position while the card
- // floats. It is the stable scroll sentinel and prevents flicker.
- const float=scrollY>0 && bar.getBoundingClientRect().top<=headerBottom+margin;
- bar.classList.toggle('is-floating',float);
+ // In an active workout, keep statistics in flow so no exercise row is covered.
+ // The separate minimized resume bar remains available on other screens.
+ bar.classList.remove('is-floating');
 }
 function scheduleSessionSummaryFloat(){
  if(sessionSummaryScrollTick)return;
@@ -5036,7 +5032,7 @@ restoreDraft();if(recoverAscensionWorkoutTitle())saveDraft();
  }catch(_){}
  const fromModule=['intelligence','ascension'].includes(query.get('sxReturn'))||
   freshAscensionReturn==='workout';
- const sourceHint=query.get('sxFrom')||freshAscensionReturn;
+ const sourceHint=query.get('sxResume')==='1'?(sessionActive?'activeWorkout':'workout'):(query.get('sxFrom')||freshAscensionReturn);
  const source=fromModule&&['home','workout','activeWorkout','profile','tools'].includes(sourceHint)?sourceHint:null;
  if(!fromModule&&!context)return;
  // The launching tab and its scroll position survive navigation to either

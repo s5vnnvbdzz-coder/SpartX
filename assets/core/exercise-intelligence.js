@@ -10,7 +10,11 @@ const EVIDENCE=Object.freeze({
  cuff:{type:'clinical exercise reference',url:'https://www.orthoinfo.org/bodypart/shoulder/rotator-cuff-and-shoulder-conditioning-program/',scope:'Shoulder internal and external rotation anatomy and conditioning; not a diagnosis or rehabilitation prescription.'},
  rows:{type:'biomechanical study',url:'https://pubmed.ncbi.nlm.nih.gov/19197209/',scope:'Lumbar loading differences among the row variations tested.'},
  curls:{type:'longitudinal study',url:'https://pubmed.ncbi.nlm.nih.gov/33009197/',scope:'Seated versus prone leg curls, not universal exercise superiority.'},
- length:{type:'review',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12951042/',scope:'Muscle length and exercise selection including knee flexion and elbow extension.'}
+ length:{type:'review',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12951042/',scope:'Muscle length and exercise selection including knee flexion and elbow extension.'},
+ rp:{type:'coaching guidance',url:'https://help.rpstrength.com/hc/en-us/articles/43549578923415-Exercise-Order',scope:'Exercise order by priority and stimulus-to-fatigue ratio.'},
+ nippard:{type:'coaching guidance',url:'https://jeffnippard.com/blogs/news/how-to-get-your-gains-back-after-a-training-break',scope:'Exercise selection and fatigue trade-offs in return-to-training context.'},
+ wolf:{type:'coaching guidance',url:'https://wolfcoaching.com/articles/best-exercises',scope:'Individual exercise suitability for hypertrophy.'},
+ teo:{type:'coaching guidance',url:'https://ganbarumethod.com/blogs/hybrid-bodybuilding/strength-training-with-mobility',scope:'Integrating warm-ups, movement selection and mobility with resistance training.'}
 });
 const BAND=['Band Pull-Apart','Band External Rotation','Band Internal Rotation','Band Face Pull','Band Lateral Raise','Band Lateral Walk','Band Pallof Press','Band Row','Band Chest Press','Band Biceps Curl','Band Triceps Pushdown','Band Good Morning','Band Glute Bridge','Band Squat'];
 const normal=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -139,6 +143,6 @@ function audit(sessions=[],options={}){
  if(known&&!options.recovery)for(let i=0;i<demand.length;i++)for(let j=0;j<demand.length;j++)if((dow[days[j]]-dow[days[i]]+7)%7===1&&demand[i].axial>=15&&demand[j].axial>=15)issues.push({code:'adjacent-axial',day:demand[i].day+' / '+demand[j].day,message:'Review adjacent demanding trunk workloads.',advisory:true});
  return {version:VERSION,goal:options.goal||'unspecified',issues,unknown:[...unknown],demand,scheduleKnown:known,heuristic:true};
 }
-const api=Object.freeze({VERSION,EVIDENCE,BAND:Object.freeze(BAND),get,isBand,register,relationship,audit,list:()=>[...registry.values()],coverage:names=>({missing:names.filter(n=>!get(n)),covered:names.filter(n=>!!get(n)).length})});
+const api=Object.freeze({VERSION,EVIDENCE,coachingPrinciples:Object.freeze(['rp','nippard','wolf','teo']),BAND:Object.freeze(BAND),get,isBand,register,relationship,audit,list:()=>[...registry.values()],coverage:names=>({missing:names.filter(n=>!get(n)),covered:names.filter(n=>!!get(n)).length})});
 root.SXExerciseIntelligence=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

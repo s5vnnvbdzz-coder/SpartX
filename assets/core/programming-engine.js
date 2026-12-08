@@ -6,7 +6,8 @@
 if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
-const VERSION='0.4.0';
+const VERSION='0.4.1';
+const exerciseIntelligence=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
 if(typeof module!=='undefined'&&module.exports){
  if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');
  if(!root.SXAscensionCycleIntelligence)require('../ascension/cycle-intelligence.js');
@@ -130,7 +131,7 @@ function auditWeek(sessions,options={}){
   const suggestion=volume.recommendWorkingSets({name:variants[norm(x.name)]||x.name,goal,experience:options.experience,priority:options.priority,existingSets:x.sets,weeklyExposure:Math.max(0,(exposure[x.info.primary]?.effective||0)-x.sets),remainingSlots:candidates.filter(y=>y.info.primary===x.info.primary).length,lowReadiness:options.lowReadiness===true,afterHeavyLift:dayDemand[x.dayIndex].axial>=6});
   return {day:x.day,name:x.name,currentSets:x.sets,suggestedSets:suggestion.sets,reason:suggestion.reason};
  }).filter(x=>x.currentSets!==x.suggestedSets);
- return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,advisory:true};
+ return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,exerciseIntelligence:exerciseIntelligence?.audit(days,{...options,goal})||null,advisory:true};
 }
 // Derived only from completed, linked, comparable logger records. No writes.
 function athleteModel(history=[],options={}){
@@ -202,6 +203,7 @@ function optimiseWeek(sessions,history=[],options={}){
 }
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
+ get exerciseIntelligence(){return exerciseIntelligence;},
  get programme(){return root.SX2Engine;},
  get powerProgramme(){return root.SXPowerProgramme;},
  get periodisedProgramme(){return root.SXNextEngine||(typeof require==='function'?require('../../AscensionX2/next-engine.js'):null);},

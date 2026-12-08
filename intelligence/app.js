@@ -23,7 +23,7 @@
     }catch(_){}
     return 'overview';
   }
-  const state={tab:'overview',range:90,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:''};
+  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:''};
   const titles={
     overview:['','Spartan Intelligence',''],
     performance:['','Strength',''],
@@ -269,36 +269,37 @@
   function renderAthleteOverview(snapshot){
     const a=state.analysis,root=$('sxAthleteOverview');
     if(!root)return;
-    const report=snapshot?.ascension,active=report&&report.status!=='no-cycle'&&report.lifts?.length;
+    const report=snapshot?.ascension,active=state.source.startsWith('spartanx')&&report&&report.status!=='no-cycle'&&report.lifts?.length;
     const cycle=active?report.cycleTrend:null;
     const period=state.range===0?'All time':'Last '+state.range+' days';
     const source=state.source==='demo'?'Demo data':state.source==='import'?'Imported workouts':'Saved workouts';
-    const linkedRows=(cycle?.lifts||[]).map(t=>({name:t.lift==='Back Squat'?'Squat':t.lift,points:t.points.filter(p=>p.estimatedMax>0).map(p=>({v:p.estimatedMax,x:p.week})),delta:t.changePct}));
     const generalRows=()=>core.map(name=>{
       const records=a.strength[name].trendRecords;
       const first=records[0],last=records.at(-1);
       return {name,points:records.map((r,i)=>({v:r.max,x:i+1})),delta:records.length>=2&&first.max>0?100*(last.max/first.max-1):null};
     });
-    // When a real cycle exists, never fill its missing weeks using general/demo history.
-    const rows=active?(cycle?linkedRows:report.lifts.map(l=>({name:l.lift==='Back Squat'?'Squat':l.lift,points:[],delta:null}))):generalRows();
+    // Athlete strength is chronological across cycles. The separate cycle review
+    // owns the current programme's week-specific metrics and missing weeks.
+    const rows=generalRows();
     const weekNumbers=active?[...new Set(report.lifts.map(l=>l.week))]:[];
     const status=active?(weekNumbers.length===1?'WEEK '+weekNumbers[0]+' OF 6':'MIXED LIFT WEEKS · '+weekNumbers.sort().join(' / ')):'';
-    $('sxAthletePeriod').textContent=active?'ASCENSIONX · '+status+(state.source==='demo'?' · WORKLOAD DEMO':''):source+' · '+period;
+    $('sxAthletePeriod').textContent=source+' · '+period+(active?' · ASCENSIONX '+status:'');
     const valid=rows.filter(r=>Number.isFinite(r.delta));
-    // Equal-weight mean only if every selected lift has comparable evidence.
-    const change=valid.length===rows.length&&rows.length?valid.reduce((n,r)=>n+r.delta,0)/valid.length:null;
+    // Untrained lifts must not suppress genuine progression in recorded lifts.
+    const change=valid.length?valid.reduce((n,r)=>n+r.delta,0)/valid.length:null;
+    const strengthCaption=escapeHtml(period)+' · '+valid.length+'/'+rows.length+' comparable lifts';
     if(active){
       const main=report.lifts.reduce((n,l)=>n+l.recordedWeeks,0),possible=report.lifts.length*5;
       const supports=cycle?.weeks.reduce((n,w)=>n+w.supportSessions,0)??0;
-      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),'Mean of linked lift estimates','')+
+      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),strengthCaption,'')+
         kpi('Programme completion',main+'/'+possible,'Main lift-weeks · '+supports+' support sessions','');
     }else{
-      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),'Estimated 1RM · '+escapeHtml(period),'')+kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'');
+      $('sxAthleteTotals').innerHTML=kpi('Strength trend',formatPct(change),strengthCaption,'')+kpi('Sessions',format(a.sessionsRange),escapeHtml(period),'');
     }
     $('sxAthleteLifts').innerHTML=rows.map(row=>{
       const pts=row.points.filter(p=>Number.isFinite(p.v)),vals=pts.map(p=>p.v),lo=Math.min(...vals),hi=Math.max(...vals);
-      const end=active?5:Math.max(1,pts.length),coord=p=>[4+(p.x-1)*92/Math.max(1,end-1),hi===lo?15:26-20*(p.v-lo)/(hi-lo)];
-      const lines=pts.slice(1).map((p,i)=>!active||p.x===pts[i].x+1?'<line x1="'+coord(pts[i])[0]+'" y1="'+coord(pts[i])[1]+'" x2="'+coord(p)[0]+'" y2="'+coord(p)[1]+'" stroke="currentColor" stroke-width="2"/>':'').join('');
+      const end=Math.max(1,pts.length),coord=p=>[4+(p.x-1)*92/Math.max(1,end-1),hi===lo?15:26-20*(p.v-lo)/(hi-lo)];
+      const lines=pts.slice(1).map((p,i)=>p.x===pts[i].x+1?'<line x1="'+coord(pts[i])[0]+'" y1="'+coord(pts[i])[1]+'" x2="'+coord(p)[0]+'" y2="'+coord(p)[1]+'" stroke="currentColor" stroke-width="2"/>':'').join('');
       const dots=pts.map(p=>'<circle cx="'+coord(p)[0]+'" cy="'+coord(p)[1]+'" r="2" fill="currentColor"/>').join('');
       const spark=pts.length?'<svg viewBox="0 0 100 30" aria-hidden="true">'+lines+dots+'</svg>':'';
       const tone=row.delta==null||Math.abs(row.delta)<2?'':row.delta>0?'positive':'negative';

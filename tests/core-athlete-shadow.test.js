@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const H=require('../assets/core/history-adapters.js'),A=require('../assets/core/athlete-model.js'),D=require('../assets/core/decision-engine.js');
+const date='2026-12-01T12:00:00Z',date2='2026-12-04T12:00:00Z';
+const s=(weight,reps,rpe,done=true)=>({weight,reps,rpe,done});
+const e=(weight,reps,rpe)=>({name:'Bench Press',equipmentId:'bar',programmeLink:{system:'adaptive-block',programmeId:'p',role:'primary',plannedSets:2,repsMin:5,targetRpe:8},sets:[s(weight,reps,rpe),s(weight,reps,rpe),{...s(60,5,6),type:'W'},s(200,1,10,false)]});
+const spartan={sessions:[{id:'a',date,exercises:[e(100,5,7)]},{id:'b',date:date2,exercises:[e(100,6,7)]}]};
+const ascension={logs:[{sourceSessionId:'a',id:'sx:a:0',date,lift:'Bench Press',sets:[s(100,5,7)]}]};
+const power={logs:[{id:1,completedAt:date,week:1,exercises:[{name:'Squat',compound:true,sets:2,reps:'5',targetRpe:7,actual:[{weight:80,reps:5,rpe:null}]}]},{id:2,completedAt:date,skipped:true,exercises:[]},{id:3,exercises:[{name:'Bench Press',actual:[{weight:300,reps:1}]}]}]};
+const original=JSON.stringify({spartan,ascension,power});const records=H.normalize({spartan,ascension,power});assert.equal(records.length,3);assert.equal(records[0].sets.length,1);assert.equal(records.find(x=>x.source==='spartan').sets.length,2);assert.equal(records.find(x=>x.source==='power').name,'back squat');assert.equal(records.find(x=>x.source==='power').sets[0].rpe,null);
+const store={getItem:k=>JSON.stringify(k==='spartx_db'?spartan:power),setItem(){throw Error('Unexpected write');}};assert.throws(()=>H.read(store,{sources:['spartan','power']}));assert.equal(H.read(store,{sources:['spartan','power'],sameAthlete:true}).exposures.length,3);
+const model=A.build(records,{confirmed1RM:{'Bench Press':160}});assert.equal(model.exposureCount,3);assert.equal(model.profile.confirmed1RM['bench press'],160);assert.equal(model.strength['bench press'].estimated1RM,120);
+const req={exercise:'Bench Press',equipmentId:'bar',role:'primary',methodology:'ascension'};
+const decision=D.decide(model,req);assert.equal(decision.steps.length,7);assert.equal(decision.response,'improving');assert.equal(decision.intervention,'record-for-cycle-review');assert.equal(decision.apply,false);assert.equal(D.decide(model,{...req,methodology:'powerlifting'}).intervention,'consider-rep-or-load-progression');assert.equal(D.decide(model,{...req,locked:true}).intervention,'hold');assert.equal(D.decide(model,{...req,phase:'taper'}).eligible,false);assert.equal(D.decide(model,{...req,before:date2}).response,'learning');assert.equal(JSON.stringify({spartan,ascension,power}),original);
+console.log('CORE 0.5 history adapters, identity gate, athlete model and seven-step shadow decisions passed');

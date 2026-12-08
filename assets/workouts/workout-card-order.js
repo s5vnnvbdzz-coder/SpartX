@@ -10,12 +10,14 @@
   {id:'start',el:workout.querySelector('.sx-programme-start')},
   {id:'531',el:$('sx531ProgrammeSlot')},
   {id:'ascension',el:$('sxAscensionProgrammeSlot')},
+  {id:'aesthetic',el:$('sxAestheticProgrammeSlot')},
+  {id:'hybrid',el:$('sxHybridProgrammeSlot')},
   {id:'bodybuilding',el:$('sxBodybuildingProgrammeCard')},
   {id:'routines',el:workout.querySelector('.sx-programme-routines')}
  ];
  if(initial.some(item=>!item.el))return;
  function wrap(el,id){
-  if(id==='531'||id==='ascension'){el.classList.add('sx-workout-sort-item');el.dataset.workoutCard=id;return el}
+  if(['531','ascension','aesthetic','hybrid'].includes(id)){el.classList.add('sx-workout-sort-item');el.dataset.workoutCard=id;return el}
   const slot=document.createElement('div');slot.className='sx-workout-sort-item';slot.dataset.workoutCard=id;
   el.parentNode.insertBefore(slot,el);slot.appendChild(el);return slot;
  }
@@ -56,7 +58,7 @@
  @media(max-width:365px){#workout .sx-workout-header-actions>a,#workout .sx-workout-header-actions>button{width:36px;height:36px}}
  `;
  document.head.appendChild(css);
- const labels={start:'Start Workout','531':'5/3/1 Powerlifting',ascension:'AscensionX',bodybuilding:'Strength & Bodybuilding',routines:'Custom Routines'};
+ const labels={start:'Start Workout','531':'5/3/1 Powerlifting',ascension:'AscensionX',aesthetic:'AestheticX',hybrid:'HybridX',bodybuilding:'Strength & Bodybuilding',routines:'Custom Routines'};
  for(const {id,el} of nodes){
   const controls=document.createElement('div');controls.className='sx-workout-sort-controls';
   controls.innerHTML='<button type="button" class="sx-workout-drag" data-workout-drag="'+id+'" aria-label="Hold and drag '+labels[id]+'"><span aria-hidden="true">⠿</span> Hold and drag · '+labels[id]+'</button>';
@@ -67,7 +69,7 @@
  function restore(order){
   const saved=new Map(items().map(el=>[el.dataset.workoutCard,el]));
   for(const id of order)if(saved.has(id)){stack.appendChild(saved.get(id));saved.delete(id)}
-  for(const item of saved.values())stack.appendChild(item);
+  for(const [id,item] of saved){const routines=nodes.find(n=>n.id==='routines')?.el;if(['aesthetic','hybrid'].includes(id)&&routines?.parentNode===stack)stack.insertBefore(item,routines);else stack.appendChild(item);}
  }
  try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');if(Array.isArray(saved))restore(saved)}catch(_){}
  let original=null,dragged=null,pointer=null,dragY=0,scrollFrame=0;

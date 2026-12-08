@@ -2188,6 +2188,14 @@ html.sx-asc-return-loading #workout{visibility:hidden!important}
 #workout.sx-workout-ordering #sxProgrammeStack{grid-template-columns:minmax(0,1fr)}
 #workout.sx-workout-ordering #sxProgrammeStack> :not(.sx-hub-programme){grid-column:auto}
 @media(max-width:340px){#workout #sxProgrammeStack{gap:6px}#workout #sxProgrammeStack>.sx-hub-programme>.sx-programme-card:not([hidden]){padding:8px!important}#workout .sx-training-hub-filters{gap:1px;padding:2px}#workout .sx-training-hub-filters button{font-size:9px!important}}
+
+#workout #sxProgrammeStack>.sx-hub-programme>.sx-programme-card:not([hidden]){min-height:155px}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-empty .sx-programme-footer .sx-programme-next{min-height:0;color:var(--muted)}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-empty .sx-programme-footer{margin-top:auto}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-empty .sx-programme-meta{margin-bottom:6px!important}
+#sxPhysiqueProgrammeScreen fieldset{min-width:0;border:1px solid var(--line);padding:10px;border-radius:10px}
+#sxPhysiqueProgrammeScreen legend{font-weight:700}
+#sxPhysiqueProgrammeScreen .sx-block-timeline{grid-template-columns:repeat(6,minmax(0,1fr))}
 </style>
 </head>
 <body class="sx-main-header-layout">
@@ -2307,7 +2315,9 @@ html.sx-asc-return-loading #workout{visibility:hidden!important}
     <div class="sx-programme-footer"><button type="button" class="sx-programme-continue" id="sxAscensionEmptySetup">Set up programme <span aria-hidden="true">→</span></button></div>
    </section>
   </div>
-  <section class="card sx-programme-card sx-programme-upcoming" id="sxBodybuildingProgrammeCard" data-training-category="bodybuilding" aria-label="Strength and Bodybuilding training system, in development">
+  <div id="sxAestheticProgrammeSlot" data-training-category="bodybuilding"><section class="card sx-programme-card sx-programme-empty" aria-label="AestheticX bodybuilding"><div class="sx-programme-head"><h3 class="sx-programme-title">AestheticX</h3></div><p class="sx-programme-meta">Adaptive hypertrophy</p></section></div>
+  <div id="sxHybridProgrammeSlot" data-training-category="hybrid"><section class="card sx-programme-card sx-programme-empty" aria-label="HybridX powerbuilding"><div class="sx-programme-head"><h3 class="sx-programme-title">HybridX</h3></div><p class="sx-programme-meta">Strength &amp; hypertrophy</p></section></div>
+  <section class="card sx-programme-card sx-programme-upcoming" id="sxBodybuildingProgrammeCard" hidden data-training-category="bodybuilding" aria-label="Strength and Bodybuilding training system, in development">
    <div class="sx-programme-head"><div><div class="sx-programme-kicker">STRENGTH · HYPERTROPHY</div><h3 class="sx-programme-title">Strength &amp; Bodybuilding</h3></div><span class="sx-programme-tag">IN DEVELOPMENT</span></div>
    <p class="sx-programme-meta">Dedicated strength and bodybuilding programme engine</p>
    <div class="sx-programme-footer"><span class="sx-programme-next">Ready for integration when the new system is finished.</span><button type="button" class="sx-programme-continue" disabled aria-disabled="true">COMING SOON</button></div>
@@ -4096,11 +4106,12 @@ window.SpartanXStartBodybuildingSession=function(payload){
 // Independent block programme handoff. Rebuild the prescription from saved state and
 // canonical history at launch rather than trusting stale UI data.
 window.SpartanXStartAdaptiveBlockSession=function(id,week,dayId){
- const M=window.SXAdaptiveBlocks,p=M?.active();
- if(!p||p.id!==id)return false;
+ const physique=window.SXPhysiqueProgrammes,selected=physique?.find(id);
+ const M=selected?physique:window.SXAdaptiveBlocks,p=selected||M?.active();
+ if(!p||p.id!==id||selected&&physique.active(p.mode)?.id!==id)return false;
  if(sessionActive||editingSessionId!==null){alert('Finish or discard the active workout before starting a programme session.');return false;}
  const next=M.progress(p,db.sessions).next;
- if(!next||next.week!==week||next.day.id!==dayId){alert('This is no longer the next planned session. Refresh the programme.');return false;}
+ if(!next||next.week!==week||(next.dayId||next.day?.id)!==dayId){alert('This is no longer the next planned session. Refresh the programme.');return false;}
  const day=M.prescribe(p,week,dayId,db.sessions);
  if(!day||day.blocked){alert('A movement restriction is active. Review the programme before training.');return false;}
  if(window.SXAscensionCompanion?.cycle?.()||window.spartanxHasActive531Cycle?.()){
@@ -4110,7 +4121,7 @@ window.SpartanXStartAdaptiveBlockSession=function(id,week,dayId){
  work=M.logger(p,day);libraryMode='workout';activeCycle=null;
  window.sxManualWorkoutDate=null;window.sxMissedWorkoutMode=false;
  clearInterval(sessionTicker);sessionTicker=null;sessionStarted=null;sessionPausedAt=null;sessionActive=true;
- const title=(p.mode==='powerlifting'?'Powerlifting':'Powerbuilding')+' · '+day.name+' - Week '+week;
+ const title=(selected?physique.label(p.mode):p.mode==='powerlifting'?'Powerlifting':'Powerbuilding')+' · '+day.name+' - Week '+week;
  $('activeWorkoutName').textContent=title;$('workoutName').value=title;
  $('sessionClock').textContent='00:00:00';
  switchScreen('activeWorkout',{instant:true});renderWork();beginSessionClock();updateMinimizedSession();saveDraft();
@@ -5277,7 +5288,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=482',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=483',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=463"></script><script src="./tools/531-native.js?v=328"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=480"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5674,7 +5685,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 })();
 </script>
 <script src="./assets/workouts/531-cycle-flow.js?v=465"></script>
-<script src="./assets/workouts/workout-card-order.js?v=355"></script>
+<script src="./assets/workouts/workout-card-order.js?v=483"></script>
 <script id="sx-programme-setup-actions">
 (()=>{
  document.getElementById("sxHeaderAscensionX")?.addEventListener("click",()=>{
@@ -5692,7 +5703,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=482;
+ const BUILD=483;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -5943,7 +5954,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 <script src="./assets/bodybuilding/decision-engine.js?v=457"></script>
 <script src="./assets/bodybuilding/decision-policy.js?v=306"></script>
 <script src="./assets/bodybuilding/decision-panels.js?v=457"></script>
-<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./assets/core/core-runtime-0.4.0.js"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=480"></script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=479"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=440"></script>
+<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./assets/core/core-runtime-0.4.0.js"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=480"></script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=479"></script><script src="./assets/bodybuilding/physique-programmes.js?v=483"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=440"></script>
 <script src="./assets/ranks/prestige-showcase.js?v=442"></script>
 <script id="sx-ascension-native-workout-handoff">
 (function(){
@@ -5983,7 +5994,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  const cardOf=node=>node.matches('.sx-programme-card')?node:node.querySelector('.sx-programme-card:not([hidden])');
  const categoryOf=node=>node.dataset.trainingCategory||node.querySelector('[data-training-category]')?.dataset.trainingCategory||'';
  const available=card=>Boolean(card&&!card.hidden&&!card.classList.contains('sx-programme-upcoming'));
- const active=card=>available(card)&&!card.classList.contains('sx-programme-empty');
+ const active=card=>available(card)&&!card.classList.contains('sx-programme-empty')&&!card.classList.contains('sx-programme-complete');
  const put=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value};
  function compact(card){
   if(!card)return;

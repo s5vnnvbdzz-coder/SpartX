@@ -43,6 +43,10 @@ const sources=[
     "SXExerciseIntelligence"
   ],
   [
+    "assets/core/programme-optimisation.js",
+    "SXCoreOptimisation"
+  ],
+  [
     "assets/core/programming-engine.js",
     "SXCore"
   ],

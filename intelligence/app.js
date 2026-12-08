@@ -66,6 +66,7 @@
     state.source='demo';
     state.goals=Object.assign({},state.profile.goals,readSavedGoals()[type]||{});
     $('athleteSelect').value=type;
+    syncResumeLink(false);
     $('modePill').textContent='● DEMO DATA';
     $('dataBanner').innerHTML='<span class="banner-symbol">ⓘ</span><span><strong>Demonstration mode</strong> — All training data is fictional. Recommendations are previews and must not be treated as individual coaching advice.</span>';
     state.analysis=E.analyse(state.profile.sessions,state.range);
@@ -154,6 +155,10 @@
     if(repaint)renderLivePanel();
   }
 
+  function syncResumeLink(active){
+    const link=$('sxIntelResume');
+    if(link)link.hidden=!active;
+  }
   function loadSpartanX(silent=false){
     const result=Bridge?.read();
     const status=result?.status||'unavailable';
@@ -169,6 +174,7 @@
     state.goals=Object.assign({},defaultGoal,readLinkedGoals());
     refreshLiveOnly(false);
     const hasLive=['live','waiting'].includes(state.live?.status);
+    syncResumeLink(hasLive);
     $('modePill').textContent=hasLive?'● LIVE SESSION':connected?'● CONNECTED':'● '+(status==='empty'?'NO WORKOUTS':'NOT CONNECTED');
     const line=connected
       ?'<strong>Connected · '+result.sessions.length+' saved workouts.</strong>'
@@ -194,6 +200,7 @@
     state.importedRaw=src;
     state.source='import';
     state.goals=Object.assign({},defaultGoal);
+    syncResumeLink(false);
     $('modePill').textContent='● LOCAL IMPORT';
     $('dataBanner').innerHTML='<span class="banner-symbol">ⓘ</span><span><strong>Local preview</strong> — You loaded '+sessions.length+' workout sessions from a JSON file. The data is held only in this tab and is not synced to SpartanX or uploaded.</span>';
     state.analysis=E.analyse(sessions,state.range);
@@ -303,7 +310,7 @@
       const dots=pts.map(p=>'<circle cx="'+coord(p)[0]+'" cy="'+coord(p)[1]+'" r="2" fill="currentColor"/>').join('');
       const spark=pts.length?'<svg viewBox="0 0 100 30" aria-hidden="true">'+lines+dots+'</svg>':'';
       const tone=row.delta==null||Math.abs(row.delta)<2?'':row.delta>0?'positive':'negative';
-      return '<button type="button" class="sx-athlete-lift sx-overview-lift-card" data-overview-lift="'+escapeHtml(row.name)+'" aria-label="'+escapeHtml(row.name)+' estimated 1RM '+fmtKg(pts.at(-1)?.v)+'; '+formatPct(row.delta)+'"><span>'+escapeHtml(row.name)+'</span><span class="sx-athlete-spark '+tone+'">'+spark+'</span><strong class="'+tone+'">'+formatPct(row.delta)+'</strong></button>';
+      return '<button type="button" class="sx-athlete-lift sx-overview-lift-card" data-overview-lift="'+escapeHtml(row.name)+'" aria-label="'+escapeHtml(row.name)+' estimated 1RM '+fmtKg(pts.at(-1)?.v)+'; '+formatPct(row.delta)+'; '+pts.length+' saved top sets"><span class="sx-strength-name">'+escapeHtml(row.name)+'<small>'+pts.length+' saved '+(pts.length===1?'top set':'top sets')+'</small></span><span class="sx-athlete-spark '+tone+'">'+spark+'</span><strong class="'+tone+'">'+formatPct(row.delta)+'</strong></button>';
     }).join('');
     const muscleRows=a.muscleRows.filter(m=>m.sets>0).slice(0,6),max=Math.max(1,...muscleRows.map(m=>m.sets));
     $('sxAthleteMuscles').innerHTML=muscleRows.map(m=>
@@ -344,6 +351,18 @@
     const s=stats[state.selectedLift];
     $('performanceTitle').textContent=state.selectedLift+' estimated 1RM';
     $('performanceChart').innerHTML=pathChart(s.tracks,true);
+    const history=$('sxStrengthRecordList');
+    if(history){
+      const included=new Set(s.trendRecords);
+      const dateLabel=value=>new Date(value).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+      history.innerHTML=s.allRecords.slice().reverse().map(r=>{
+        const p=r.programme;
+        const label=p?'Cycle '+dateLabel(p.cycleId)+' · W'+p.week:r.track==='support'?'Support':'Independent';
+        const reason=included.has(r)?'Included':r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded';
+        return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM</small></span><small>'+escapeHtml(reason)+'</small></div>';
+      }).join('')||'<p class="small-copy">No saved eligible working sets in this range.</p>';
+      $('sxStrengthRecordSummary').textContent=s.trendRecords.length+' included · '+s.allRecords.length+' eligible saved sessions';
+    }
     $('goalTitle').textContent=state.selectedLift;
     $('currentMax').textContent=s.latest?fmtKg(s.latest.max):'—';
     const goal=state.goals[state.selectedLift]||defaultGoal[state.selectedLift];
@@ -531,6 +550,7 @@
     if(event.key===Bridge?.storageKey)loadSpartanX(true);
     else if(event.key===Bridge?.draftKey){
       refreshLiveOnly(true);
+      syncResumeLink(['live','waiting'].includes(state.live?.status));
       $('modePill').textContent=['live','waiting'].includes(state.live?.status)?'● LIVE SESSION':
         state.profile?.sessions?.length?'● CONNECTED':'● NO WORKOUTS';
     }

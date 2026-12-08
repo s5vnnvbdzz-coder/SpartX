@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const P=require('../assets/core/athlete-profile.js'),A=require('../assets/core/athlete-model.js');
+const m=new Map([['spartx_db',JSON.stringify({profile:{bodyweight:92},sessions:[]})],['ascensionx_strength_v1',JSON.stringify({cycle:{created:'2026-12-04'},profile:{max:{'Bench Press':160}}})],['power.prototype.v1','{"private":true}']]);
+const storage={getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};const before=[...m.entries()];
+assert.equal(P.read(storage).experience,null);assert.equal(P.sources(storage).baselines['Bench Press'].confirmed,false);
+P.save(storage,{experience:'advanced',activity:'moderate',sleep:7,nutrition:'surplus',days:5,sessionMinutes:90,equipment:'full-gym',confirmed1RM:{'Bench Press':160}});
+const p=P.context(storage);assert.equal(p.bodyweight,92);assert.equal(p.confirmed1RM['Bench Press'],160);assert.equal(p.days,5);assert.equal(p.programmeBaselines['Bench Press'].kg,160);
+for(const [k,v] of before)assert.equal(m.get(k),v);assert.equal(m.size,before.length+1);
+assert.throws(()=>P.save(storage,{days:8}));assert.throws(()=>P.save(storage,{sleep:25}));assert.equal(P.read(storage).days,5);
+const model=A.build([],p);assert.equal(model.profile.activity,'moderate');assert.equal(model.profile.sleep,7);assert.equal(model.profile.confirmed1RM['bench press'],160);
+const unknown={getItem:k=>k==='ascensionx_strength_v1'?JSON.stringify({cycle:{created:null},profile:{max:{'Bench Press':160}}}):null};assert.deepEqual(P.sources(unknown).baselines,{});
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');assert(html.includes('href="./assets/core/athlete-profile.html"'));assert(html.includes('const BUILD=483;'));assert(html.includes('sw.js?v=483'));
+console.log('CORE athlete profile optional fields, local persistence, baseline provenance, programme protection and model handoff passed');

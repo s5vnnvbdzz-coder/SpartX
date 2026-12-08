@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/core-athlete-shadow.test.js
+      - run: node tests/core-athlete-profile.test.js
       - run: node scripts/build-core-runtime.cjs --check
       - run: node tests/core-runtime-parity.test.js
       - run: node tests/power-shared-core.test.js

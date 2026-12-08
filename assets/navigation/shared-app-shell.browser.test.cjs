@@ -9,6 +9,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const home=await measure();
   await page.evaluate(()=>window.spartanxNavigateScreen('tools',{instant:true}));
   assert.equal(await page.evaluate(()=>!!document.querySelector('#toolsReplica').shadowRoot.querySelector('#ascensionXToolCard')),false);
+  const tiles=await page.evaluate(()=>{const s=document.querySelector('#toolsReplica').shadowRoot,m=s.querySelector('main'),items=[...m.querySelectorAll(':scope > .sx-apex-utility-card')];return {order:items.map(x=>x.getAttribute('aria-labelledby')),rects:items.map(x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}),dashboard:s.querySelector('#sxIntelligenceEntry').getBoundingClientRect().bottom,first:items[0].getBoundingClientRect().top,motion:!!document.querySelector('#sxMotionOpen'),split:!!document.querySelector('#sxSplitOpen'),footerLast:document.querySelector('#tools').lastElementChild.classList.contains('spartanx-page-footer')};});
+  assert.deepEqual(tiles.order,['ormTitle','plateTitle','cyclePlannerTitle','531Title']);
+  assert.equal(tiles.motion,true);assert.equal(tiles.split,false);assert.equal(tiles.footerLast,true);assert.ok(tiles.dashboard<=tiles.first);
+  const [a,b,c,d]=tiles.rects;assert.ok(Math.abs(a.y-b.y)<2&&Math.abs(c.y-d.y)<2&&c.y>a.y&&b.x>a.x&&d.x>c.x);assert.ok(Math.abs(a.w-b.w)<2&&Math.abs(a.w-c.w)<2);
+
   await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
   assert.equal(await page.locator('#sxBrandHeader').isVisible(),true);
   const profile=await measure();assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);

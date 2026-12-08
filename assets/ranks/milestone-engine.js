@@ -13,6 +13,12 @@
   Object.freeze({id:'cycles',name:'AscensionX Mastery',icon:'flame',unit:'completed cycles',
    tiers:Object.freeze([1,3,6]),badgeNames:['Ascended','Master of Ascension','Ascension Legend']})
  ]);
+ const icons={
+  shield:'<path d="M12 2 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="M8 12l3 3 5-6"/>',
+  anvil:'<path d="M5 4h14v5l-4 3v3h5v4H4v-4h5v-3L5 9z"/><path d="M9 12h6"/>',
+  swords:'<path d="m4 3 14 14m-2 1 3 3m-4-5 5-5M20 3 6 17m2 1-3 3m4-5-5-5"/>',
+  flame:'<path d="M12 22c5 0 8-4 8-8 0-3-2-5-3-6 .1 3-2 4-3 4 1-5-2-8-5-10 .2 4-1 6-3 9-4 6-1 11 6 11Z"/><path d="M12 22c2 0 4-2 4-5s-2-4-3-5c0 2-1 3-2 4-2 2-2 6 1 6Z"/>'
+ };
  const names=['Bronze','Silver','Gold'];
  const actual=n=>Math.max(0,Number.isFinite(Number(n))?Number(n):0);
  function completedAscensionCycles(state){
@@ -68,5 +74,50 @@
   return Object.freeze({values,categories,earned:categories.reduce((n,c)=>n+c.unlocked,0),total:12,
    highWater:Object.fromEntries(categories.map(c=>[c.id,c.unlocked]))});
  }
- root.SpartanXMilestoneEngine=Object.freeze({CATEGORIES,totals,snapshot,completedAscensionCycles});
+ const stamp=value=>{const t=Date.parse(value||'');return Number.isFinite(t)?t:null};
+ // Only actual dated records can establish a historic unlock date.
+ function firstUnlocks(sessions,ascension,isCardio){
+  const result={},saved=Array.isArray(sessions)?sessions:[];
+  const ordered=saved.map(s=>({session:s,date:stamp(s?.date||s?.completedAt||s?.savedAt)}));
+  if(ordered.every(x=>x.date!==null)){
+   ordered.sort((a,b)=>a.date-b.date);
+   const count={workouts:0,volume:0,reps:0};
+   for(const item of ordered){
+    const v=totals([item.session],null,isCardio);
+    for(const id of ['workouts','volume','reps']){
+     count[id]+=v[id];
+     if(!result[id]&&count[id]>=CATEGORIES.find(c=>c.id===id).tiers[0])result[id]=new Date(item.date).toISOString();
+    }
+   }
+  }
+  const groups=new Map(),lifts=['Back Squat','Bench Press','Deadlift'];
+  for(const log of Array.isArray(ascension?.logs)?ascension.logs:[]){
+   if(typeof log?.cycleId!=='string'||stamp(log.cycleId)===null||log.setsComplete!==true||Number(log.week)!==6||!lifts.includes(log.lift))continue;
+   const date=stamp(log.savedAt||log.date||log.completedAt||log.createdAt);
+   if(!groups.has(log.cycleId))groups.set(log.cycleId,new Map());
+   const group=groups.get(log.cycleId),previous=group.get(log.lift);
+   if(!group.has(log.lift)||(date!==null&&(previous===null||date<previous)))group.set(log.lift,date);
+  }
+  const completed=[...groups.values()].filter(g=>lifts.every(l=>g.has(l)));
+  if(completed.length&&completed.every(g=>lifts.every(l=>g.get(l)!==null)))result.cycles=new Date(Math.min(...completed.map(g=>Math.max(...lifts.map(l=>g.get(l)))))).toISOString();
+  return result;
+ }
+ function badgeCollection(model,storedOrder=[],dates={}){
+  const list=Array.isArray(storedOrder)?storedOrder:[],earned=model.categories.filter(c=>c.unlocked>0);
+  const valid=new Set(earned.map(c=>c.id)),seen=new Set(),order=[];
+  for(const entry of list){
+   const id=entry?.id;if(!valid.has(id)||seen.has(id))continue;
+   const t=stamp(entry.firstUnlockedAt);
+   order.push({id,firstUnlockedAt:t===null?(dates[id]||null):new Date(t).toISOString()});seen.add(id);
+  }
+  const missing=earned.filter(c=>!seen.has(c.id)).sort((a,b)=>
+   (stamp(dates[a.id])??Infinity)-(stamp(dates[b.id])??Infinity)||CATEGORIES.findIndex(c=>c.id===a.id)-CATEGORIES.findIndex(c=>c.id===b.id));
+  for(const c of missing)order.push({id:c.id,firstUnlockedAt:dates[c.id]||null});
+  const ordered=order.map(entry=>model.categories.find(c=>c.id===entry.id)).concat(model.categories.filter(c=>!valid.has(c.id)));
+  return {order,badges:ordered.map(c=>({id:'milestone:'+c.id,name:c.currentBadge||c.name,category:c.name,icon:c.icon,tier:c.currentTier,unlocked:c.unlocked>0,milestone:true,firstUnlockedAt:order.find(x=>x.id===c.id)?.firstUnlockedAt||null}))};
+ }
+ function emblem(icon){
+  return Object.prototype.hasOwnProperty.call(icons,icon)?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[icon]+'</svg>':'';
+ }
+ root.SpartanXMilestoneEngine=Object.freeze({CATEGORIES,totals,snapshot,completedAscensionCycles,firstUnlocks,badgeCollection,emblem});
 })(window);

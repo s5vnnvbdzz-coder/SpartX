@@ -21,6 +21,7 @@
  const setReturns=()=>{
   for(const link of document.querySelectorAll('a[href*="sxReturn=intelligence"]')){
    const url=new URL(link.getAttribute('href'),location.href);
+   if(url.searchParams.get('sxResume')==='1')continue;
    url.searchParams.set('sxFrom',source);
    link.href=url.toString();
   }
@@ -63,7 +64,7 @@
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||
      event.shiftKey||event.altKey||!hasRecentSpartanXLaunch())return;
   const anchor=event.target.closest?.('a[href*="sxReturn=intelligence"]');
-  if(!anchor)return;
+  if(!anchor||new URL(anchor.href).searchParams.get('sxResume')==='1')return;
   event.preventDefault();
   const fallback=anchor.href;
   let departed=false;

@@ -27,6 +27,17 @@ jobs:
           node-version: '22'
       - name: Block release if CORE live progression regresses
         run: node tests/core-live-progression.test.js
+      - name: Verify live workout progression in mobile browser
+        run: |
+          python3 -m pip install --quiet --break-system-packages selenium
+          python3 -m http.server 8765 >/tmp/sx-core-test-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 tests/core-live-progression.mobile.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload versioned site artifact

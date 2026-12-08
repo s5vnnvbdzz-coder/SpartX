@@ -154,3 +154,13 @@ test('five loading weeks plus second-cycle top set yields six points per lift wi
  assert.equal(a.sourceCount,sessions.length,'fallback logs must not inflate workout count');
 });
 console.log('Passed '+checks+' Powerlifting-first Overview regression checks.');
+
+// A second cycle extends the first five working weeks; legacy links and repeated weeks are audited.
+test('six comparable points per lift across two cycles, excluding deload and repeat',()=>{
+ const w={};vm.runInNewContext(fs.readFileSync('intelligence/engine.js','utf8'),{window:w});const E=w.SXEngine;
+ const c1='2025-01-01T00:00:00Z',c2='2025-02-12T00:00:00Z';
+ const session=(lift,cycleId,week,date,weight,legacy=false)=>({id:lift+date,date,exercises:[{name:lift,ascensionLink:{cycleId,week,lift,...(legacy?{}:{plannedSets:[{weight,reps:6}]})},sets:[{weight,reps:6,rpe:7,done:true,type:'Top Set'},{weight:weight-10,reps:10,done:true,type:'Back Down'}]}]});
+ const lifts=['Squat','Bench Press','Deadlift'];const logs=lifts.flatMap(lift=>[1,2,3,4,5,6].map(week=>session(lift,c1,week,new Date(Date.parse(c1)+(week-1)*604800000).toISOString(),week===6?90:140+week,week===2)).concat([session(lift,c2,1,'2025-02-12T12:00:00Z',150),session(lift,c2,1,'2025-02-13T12:00:00Z',152)]));
+ const result=E.analyse(E.normalizeSessions(logs),0,Date.parse('2025-02-20'));
+ for(const lift of lifts){const x=result.strength[lift];assert.equal(x.trendRecords.length,6);assert.equal(x.cycleCoverage[0].weeks.length,5);assert.equal(x.cycleCoverage[1].weeks.length,1);assert.equal(x.allRecords.filter(r=>r.excludedReason).length,1);assert.equal(x.latest.set.weight,152);assert.equal(x.latest.set.rpe,7);}
+});

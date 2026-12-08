@@ -35,3 +35,13 @@ html body #profile .sx-profile-dashboard-grid .sx-profile-dashboard-icon svg{wid
 html body #profile .sx-profile-dashboard-grid .sx-profile-dashboard-label{font-size:clamp(9px,2.65vw,12px)!important;letter-spacing:0!important;line-height:1.15!important;white-space:nowrap!important;margin:0!important;max-width:100%}
 @media(max-width:390px){html body:has(>main>.screen.active:is(#tools,#home,#workout,#profile))>header,html body .topbar.sx-shell-topbar{padding-inline:10px!important}html body #sxBrandHeader .sub,html body .topbar .sx-shell-sub{font-size:8px!important;letter-spacing:.45px!important}}
 @media(max-width:600px){html body .topbar.sx-shell-topbar .mode-pill{position:absolute!important;left:18px;top:100%;margin-top:4px;max-width:calc(100vw - 36px);font-size:8px!important;pointer-events:none}html body:has(.topbar.sx-shell-topbar) .main-content{padding-bottom:calc(var(--sx-shell-nav) + env(safe-area-inset-bottom,0px) + 16px)!important;padding-top:30px!important}}
+
+/* Secondary Profile pages already have fixed headings. Apply shared geometry
+   without altering the Workout logger or its explicit Finish/Save controls. */
+html body :is(#trainingStatsOverlay.sx-statistics-page.active>.sx-statistics-heading,#exerciseStatsScreen.screen.active>.row.between:first-child,#measuresOverlay.sx-measures-page.active>.sx-measure-page-head,#sxMeasureLogPage.sx-measure-entry-page.active>.sx-measure-page-head){
+ height:var(--sx-main-header-height)!important;min-height:var(--sx-main-header-height)!important;max-height:var(--sx-main-header-height)!important;padding:var(--sx-shell-safe-top) max(12px,calc((100vw - 760px)/2 + 12px)) 0!important
+}
+html body :is(#trainingStatsOverlay.sx-statistics-page.active,#exerciseStatsScreen.screen.active,#measuresOverlay.sx-measures-page.active,#sxMeasureLogPage.sx-measure-entry-page.active){--sx-profile-detail-header-height:calc(var(--sx-main-header-height) + 16px)}
+html body :is(#trainingStatsOverlay .sx-statistics-heading,#exerciseStatsScreen>.row.between:first-child,#measuresOverlay .sx-measure-page-head,#sxMeasureLogPage .sx-measure-page-head) .sx-page-back{
+ width:var(--sx-shell-action)!important;height:var(--sx-shell-action)!important;min-width:var(--sx-shell-action)!important;min-height:var(--sx-shell-action)!important;max-width:var(--sx-shell-action)!important;max-height:var(--sx-shell-action)!important;border-radius:50%!important;box-shadow:none!important;background:var(--panel2)!important;border:1px solid var(--line)!important;color:var(--txt)!important
+}

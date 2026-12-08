@@ -44,6 +44,9 @@ jobs:
         run: |
           curl -fsS http://127.0.0.1:4173/index.html >/dev/null || (python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/spartanx-header-server.log 2>&1 & sleep 2)
           node assets/navigation/main-header-browser.test.cjs
+      - name: Verify shared SpartanX and Intelligence shell
+        if: always()
+        run: node assets/navigation/shared-app-shell.browser.test.cjs
       - name: Verify inline plate calculator settings
         if: always()
         run: |

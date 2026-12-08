@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({headless:true});try{
+ for(const width of [320,390,430]){
+  const page=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
+  await page.goto('http://127.0.0.1:4173/index.html',{waitUntil:'load'});
+  await page.waitForFunction(()=>window.spartanxNavigateScreen&&document.querySelector('#toolsReplica')?.shadowRoot);
+  const measure=()=>page.evaluate(()=>{const intel=!!document.querySelector('.sx-shell-topbar'),header=document.querySelector(intel?'.sx-shell-topbar':'body>header'),nav=document.querySelector(intel?'nav.bottom-nav':'#trackerNav'),buttons=[...nav.querySelectorAll('button')],r=el=>el.getBoundingClientRect(),style=el=>getComputedStyle(el);return {header:r(header).height,top:r(header).top,nav:r(nav).height,buttons:buttons.map(b=>({h:r(b).height,w:r(b).width,font:style(b.querySelector('small')||b.querySelector('span')).fontSize})),logo:style(header.querySelector(intel?'.sx-shell-wordmark':'#sxBrandHeader .brand')).fontSize,actions:intel?[...header.querySelectorAll('.topbar-actions button,.topbar-actions a')].map(b=>({w:r(b).width,h:r(b).height,radius:style(b).borderRadius})):[],overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};});
+  const home=await measure();
+  await page.evaluate(()=>window.spartanxNavigateScreen('tools',{instant:true}));
+  assert.equal(await page.evaluate(()=>!!document.querySelector('#toolsReplica').shadowRoot.querySelector('#ascensionXToolCard')),false);
+  await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
+  assert.equal(await page.locator('#sxBrandHeader').isVisible(),true);
+  const profile=await measure();assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);
+  await page.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
+  assert.equal(await page.locator('#sxAscensionProgrammeSlot').count(),1);
+  for(const path of ['intelligence/?sxIntegrated=1&from=tools','intelligence/goals.html?sxIntegrated=1&from=tools']){
+   await page.goto('http://127.0.0.1:4173/'+path,{waitUntil:'load'});
+   const m=await measure();assert.ok(Math.abs(m.header-home.header)<1,JSON.stringify(m));assert.ok(Math.abs(m.nav-home.nav)<1,JSON.stringify(m));assert.equal(m.logo,home.logo);
+   assert.equal(m.buttons.length,4);for(const [i,b] of m.buttons.entries()){assert.ok(Math.abs(b.h-home.buttons[i].h)<1,JSON.stringify(m));assert.equal(b.font,home.buttons[i].font);}
+   for(const a of m.actions){assert.equal(a.radius,'50%');assert.ok(Math.abs(a.w-a.h)<1);}
+   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForTimeout(80);const scrolled=await measure();assert.ok(Math.abs(scrolled.top)<2,JSON.stringify(scrolled));assert.ok(m.overflow<=2);
+  }
+  await page.close();
+ }
+ console.log('Shared header, mobile navigation, pinned Intelligence and Tools launcher regression passed');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

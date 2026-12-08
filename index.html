@@ -2129,7 +2129,7 @@ if(new URLSearchParams(location.search).get('sxReturn')==='ascension')document.d
 <style>
 html.sx-asc-return-loading #workout{visibility:hidden!important}
 </style>
-<style id="sx-training-hub-481">
+<style id="sx-training-hub-482">
 #workout .sx-training-hub-heading{margin:0 0 14px}
 #workout .sx-training-hub-heading h2{font-size:clamp(22px,5vw,27px);font-weight:850;margin:0 0 4px;letter-spacing:-.6px}
 #workout .sx-training-hub-heading p{font-size:12px}
@@ -2162,6 +2162,32 @@ html.sx-asc-return-loading #workout{visibility:hidden!important}
 #workout .sx-programme-routines h2{font-size:15px!important}
 #workout .sx-programme-routines #homeCreateRoutine{margin:8px 0!important;min-height:38px!important}
 #workout .sx-programme-routines #homeRoutineDetails summary{font-size:12px;min-height:30px;align-content:center}
+
+/* Programme tiles: two columns; logger and routines remain full-width. */
+#workout #sxProgrammeStack{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:stretch}
+#workout #sxProgrammeStack> :not(.sx-hub-programme){grid-column:1/-1}
+#workout #sxProgrammeStack>.sx-hub-programme{min-width:0;display:flex;flex-direction:column}
+#workout #sxProgrammeStack>.sx-hub-programme>.sx-programme-card:not([hidden]){flex:1;display:flex;flex-direction:column;min-width:0;min-height:155px;padding:10px!important}
+#workout #sxProgrammeStack>.sx-hub-programme.sx-programme-card:not([hidden]){display:flex;flex-direction:column;min-height:155px;padding:10px!important}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-head{gap:4px;min-height:32px;align-items:flex-start}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-head>div:first-child{min-width:0;flex:1}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-title{font-size:clamp(13px,3.7vw,16px)!important;overflow-wrap:anywhere}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker{display:block;font-size:8px;letter-spacing:.5px;margin-bottom:3px;color:var(--muted)}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-menu-button{min-width:30px;min-height:30px;width:30px}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-meta{font-size:10px!important;line-height:1.4}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-progressline{margin-top:auto!important;padding-top:7px}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-footer{flex-direction:column;align-items:stretch;gap:6px}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-footer .sx-programme-next{font-size:10px!important;flex:none;min-height:28px;overflow-wrap:anywhere}
+#workout #sxProgrammeStack .sx-hub-programme button.sx-programme-continue{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;min-height:39px!important;padding:7px 5px!important;font-size:11px!important}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-tag{font-size:8px;padding:4px;letter-spacing:0;max-width:55%;white-space:normal;overflow-wrap:anywhere}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-empty .sx-programme-footer{margin-top:auto;padding-top:8px}
+#workout #sxProgrammeStack>.sx-hub-programme:has(.sx-programme-options:not([hidden])){position:relative;z-index:4}
+#workout #sxProgrammeStack .sx-hub-programme .sx-programme-card:has(.sx-programme-options:not([hidden])){z-index:4}
+#workout .sx-training-hub-filters button{font-size:clamp(9px,2.6vw,11px)!important}
+#workout .sx-training-hub-filters button[aria-pressed="true"]{background:color-mix(in srgb,var(--lime) 12%,var(--panel2))!important;border-color:var(--lime)!important}
+#workout.sx-workout-ordering #sxProgrammeStack{grid-template-columns:minmax(0,1fr)}
+#workout.sx-workout-ordering #sxProgrammeStack> :not(.sx-hub-programme){grid-column:auto}
+@media(max-width:340px){#workout #sxProgrammeStack{gap:6px}#workout #sxProgrammeStack>.sx-hub-programme>.sx-programme-card:not([hidden]){padding:8px!important}#workout .sx-training-hub-filters{gap:1px;padding:2px}#workout .sx-training-hub-filters button{font-size:9px!important}}
 </style>
 </head>
 <body class="sx-main-header-layout">
@@ -2263,18 +2289,18 @@ html.sx-asc-return-loading #workout{visibility:hidden!important}
  <div class="sx-programme-hub-title sx-training-hub-heading"><h2>Training Hub</h2><p>Your training. Your progression.</p></div>
  <div class="sx-training-hub-section"><span>YOUR PROGRAMMES</span><span id="sxTrainingActiveCount" aria-live="polite"></span></div>
  <div class="sx-training-hub-filters" role="group" aria-label="Filter training programmes">
-  <button type="button" data-training-filter="all" aria-pressed="true">All</button><button type="button" data-training-filter="strength" aria-pressed="false">Strength</button><button type="button" data-training-filter="bodybuilding" aria-pressed="false">Bodybuilding</button><button type="button" data-training-filter="hybrid" aria-pressed="false">Hybrid</button>
+  <button type="button" data-training-filter="all" aria-pressed="true">All</button><button type="button" data-training-filter="powerlifting" aria-pressed="false">Powerlifting</button><button type="button" data-training-filter="bodybuilding" aria-pressed="false">Bodybuilding</button><button type="button" data-training-filter="hybrid" aria-pressed="false">Hybrid</button>
  </div>
  <div id="sxTrainingHubEmpty" class="sx-training-hub-empty" hidden role="status"></div>
  <div class="sx-programme-stack" id="sxProgrammeStack">
-  <div id="sx531ProgrammeSlot" data-training-category="strength">
+  <div id="sx531ProgrammeSlot" data-training-category="powerlifting">
    <section class="card sx-programme-card sx-programme-empty sx-apex-programme" id="sx531Empty" aria-label="Set up 5/3/1 powerlifting">
     <div class="sx-programme-head"><div><div class="sx-programme-kicker">5/3/1 · POWERLIFTING</div><h3 class="sx-programme-title">5/3/1 SBD</h3></div><span class="sx-programme-tag">NOT ACTIVE</span></div>
     <p class="sx-programme-meta">Traditional percentage-based powerlifting · No active cycle</p>
     <div class="sx-programme-footer"><button type="button" class="sx-programme-continue" id="sx531EmptySetup">Set up programme <span aria-hidden="true">→</span></button></div>
    </section>
   </div>
-  <div id="sxAscensionProgrammeSlot" data-training-category="strength">
+  <div id="sxAscensionProgrammeSlot" data-training-category="powerlifting">
    <section class="card sx-programme-card sx-programme-empty sx-apex-programme" id="sxAscensionEmpty" aria-label="Set up AscensionX powerlifting">
     <div class="sx-programme-head"><div><div class="sx-programme-kicker">ASCENSIONX · POWERLIFTING</div><h3 class="sx-programme-title">AscensionX</h3></div><span class="sx-programme-tag">NOT ACTIVE</span></div>
     <p class="sx-programme-meta">Intelligent strength progression · No active cycle</p>
@@ -5251,7 +5277,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=481',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=482',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=463"></script><script src="./tools/531-native.js?v=328"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=480"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5666,7 +5692,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=481;
+ const BUILD=482;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -5947,16 +5973,16 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 <script>
 (function(){const root=document.documentElement;if(!root.classList.contains("sx-asc-return-loading"))return;const reveal=()=>{window.spartanxRefreshAscensionQuickAccess?.();requestAnimationFrame(()=>root.classList.remove("sx-asc-return-loading"))};if(document.readyState==="complete")reveal();else window.addEventListener("load",reveal,{once:true});})();
 </script>
-<script id="sx-training-hub-controller-481">
+<script id="sx-training-hub-controller-482">
 (()=>{
  'use strict';
  const workout=document.getElementById('workout'),stack=document.getElementById('sxProgrammeStack'),filters=workout?.querySelector('.sx-training-hub-filters'),empty=document.getElementById('sxTrainingHubEmpty'),count=document.getElementById('sxTrainingActiveCount');
  if(!stack||!filters||!empty||!count)return;
- let selected='all',queued=false,orderSignature='';
- const labels={strength:'strength',bodybuilding:'bodybuilding',hybrid:'hybrid'};
+ let selected='all',queued=false;
+ const labels={powerlifting:'powerlifting',bodybuilding:'bodybuilding',hybrid:'hybrid'};
  const cardOf=node=>node.matches('.sx-programme-card')?node:node.querySelector('.sx-programme-card:not([hidden])');
  const categoryOf=node=>node.dataset.trainingCategory||node.querySelector('[data-training-category]')?.dataset.trainingCategory||'';
- const available=card=>Boolean(card&&!card.hidden&&!card.classList.contains('sx-programme-upcoming')&&getComputedStyle(card).display!=='none');
+ const available=card=>Boolean(card&&!card.hidden&&!card.classList.contains('sx-programme-upcoming'));
  const active=card=>available(card)&&!card.classList.contains('sx-programme-empty');
  const put=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value};
  function compact(card){
@@ -5973,37 +5999,16 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
   }
   const summary=card.querySelector('#sxAscensionSummary');
   if(summary)put(summary,summary.textContent.replace(/^AscensionX\s*·\s*/i,''));
+  const button=footer?.querySelector('.sx-programme-continue');
+  if(button&&button.textContent.trim()==='Continue training')put(button,'Continue');
   const nextLabel=footer?.querySelector('.sx-programme-next');
   if(nextLabel)put(nextLabel,nextLabel.textContent.replace(/^NEXT:\s*/i,'Next: '));
- }
- function recentOrder(nodes){
-  // Explicit saved drag order wins over automatic recency.
-  if(workout.classList.contains('sx-workout-ordering'))return;
-  try{
-   const saved=JSON.parse(localStorage.getItem('spartxWorkoutCardOrder_v1')||'null');
-   if(Array.isArray(saved)&&saved.length)return;
-   const sessions=typeof db!=='undefined'&&Array.isArray(db.sessions)?db.sessions:[];
-   const latest={};
-   for(const session of sessions){
-    const time=Date.parse(session.date)||0;
-    const key=session.exercises?.some(ex=>ex.ascensionLink||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport)?'ascension':session.bodybuildingLink?'bodybuilding':session.cycleId?'531':'';
-    if(key)latest[key]=Math.max(latest[key]||0,time);
-   }
-   const programmeNodes=nodes.filter(node=>categoryOf(node)&&available(cardOf(node)));
-   const sig=programmeNodes.map(node=>node.dataset.workoutCard||node.id).sort().join('|')+'|'+JSON.stringify(latest);
-   if(sig===orderSignature)return;orderSignature=sig;
-   const desired=[...programmeNodes].sort((a,b)=>Number(active(cardOf(b)))-Number(active(cardOf(a)))||(latest[b.dataset.workoutCard]||0)-(latest[a.dataset.workoutCard]||0));
-   if(desired.every((node,i)=>node===programmeNodes[i]))return;
-   // Reorder only programme positions; preserve logger/routine placement.
-   const markers=programmeNodes.map(node=>{const marker=document.createComment('training programme position');node.before(marker);return marker});
-   markers.forEach((marker,i)=>marker.replaceWith(desired[i]));
-  }catch(_){}
  }
  function refresh(){
   queued=false;
   const ordering=workout.classList.contains('sx-workout-ordering'),nodes=[...stack.children];let total=0,shown=0;
   for(const node of nodes){
-   const category=categoryOf(node);if(!category)continue;
+   const category=categoryOf(node);node.classList.toggle('sx-hub-programme',Boolean(category));if(!category)continue;
    const card=cardOf(node);compact(card);
    const ready=available(card);
    if(active(card))total++;
@@ -6014,8 +6019,8 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
   }
   put(count,total+' active');
   empty.hidden=ordering||shown>0;
-  put(empty,selected==='all'?'No programmes available.':selected==='strength'?'No strength programmes available.':'No active '+labels[selected]+' programmes yet.');
-  recentOrder(nodes);
+  put(empty,selected==='all'?'No programmes available.':selected==='powerlifting'?'No powerlifting programmes available.':'No active '+labels[selected]+' programmes yet.');
+  // Default programme order follows the original slots; explicit saved drag order is retained.
  }
  function schedule(){if(!queued){queued=true;requestAnimationFrame(refresh)}}
  filters.addEventListener('click',event=>{

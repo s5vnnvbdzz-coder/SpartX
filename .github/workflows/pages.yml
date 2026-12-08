@@ -21,6 +21,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node for release regression gate
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Block release if CORE live progression regresses
+        run: node tests/core-live-progression.test.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload versioned site artifact

@@ -8,6 +8,7 @@ const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('..
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
 const VERSION='0.4.0';
 const exerciseIntelligence=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
+const optimisation=root.SXCoreOptimisation||(typeof require==='function'?require('./programme-optimisation.js'):null);
 if(typeof module!=='undefined'&&module.exports){
  if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');
  if(!root.SXAscensionCycleIntelligence)require('../ascension/cycle-intelligence.js');
@@ -204,6 +205,7 @@ function optimiseWeek(sessions,history=[],options={}){
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
  get exerciseIntelligence(){return exerciseIntelligence;},
+ get optimisation(){return optimisation;},
  get programme(){return root.SX2Engine;},
  get powerProgramme(){return root.SXPowerProgramme;},
  get periodisedProgramme(){return root.SXNextEngine||(typeof require==='function'?require('../../AscensionX2/next-engine.js'):null);},

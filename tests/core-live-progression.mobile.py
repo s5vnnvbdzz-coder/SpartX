@@ -52,5 +52,24 @@ try:
  assert weights()==[190,200,200],weights()
  assert displayed()==[190,200,200],displayed()
  print('PASS: actual mobile RPE sheet, effort-scaled load updates, collapse and next-week carryover',flush=True)
+ # Training Hub presentation only: simulate active programme labels as the
+ # controller sees them, and verify repeated weeks are removed on refresh.
+ run("""
+   switchScreen('workout',{instant:true});
+   const slot=document.createElement('div');
+   slot.id='sxHubRegressionFixture';slot.dataset.trainingCategory='powerlifting';
+   slot.innerHTML='<section class="card sx-programme-card"><p class="sx-programme-meta">Week 1 of 6</p><div class="sx-programme-footer"><span class="sx-programme-next">Next: Secondary Squat &amp; Bench - Week 1</span><button class="sx-programme-continue">Continue</button></div></section>';
+   document.getElementById('sxProgrammeStack').append(slot);
+ """)
+ wait.until(lambda _:run("return document.querySelector('#sxHubRegressionFixture .sx-programme-next').textContent")=='Next: Secondary Squat & Bench')
+ assert run("return document.querySelector('#sxHubRegressionFixture .sx-programme-meta').textContent")=='Week 1 of 6'
+ assert run("""
+   const s=getComputedStyle(document.querySelector('#sxHubRegressionFixture .sx-programme-card'));
+   return [s.borderTopStyle,s.borderRightStyle,s.borderBottomStyle,s.borderLeftStyle].every(v=>v==='solid')&&s.borderTopLeftRadius==='12px'&&s.boxShadow==='none'&&s.overflow==='visible';
+ """),'Hub cards need a continuous rounded border and unclipped options'
+ run("document.querySelector('#sxHubRegressionFixture .sx-programme-next').textContent='Next: Secondary Squat & Bench - Week 2'")
+ wait.until(lambda _:run("return document.querySelector('#sxHubRegressionFixture .sx-programme-next').textContent")=='Next: Secondary Squat & Bench - Week 2')
+ run("document.getElementById('sxHubRegressionFixture').remove()")
+ print('PASS: mobile Training Hub card border and redundant week labels',flush=True)
 finally:
  driver.quit()

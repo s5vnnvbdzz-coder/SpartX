@@ -246,7 +246,7 @@
   // An observed weight is known to have been used, but its spacing is not
   // assumed to be the machine increment. Never extrapolate an unconfirmed ladder.
   const resolved=global.SXAdaptiveSetGuidance?.loadRule?.(ex.name,{...ex,equipmentId:String(ex.equipmentId||rule?.equipmentId||last.equipment||'')},storage);
-  const explicit=Number(resolved?.step??ex.incrementKg??rule?.step),offset=Number(resolved?.offset??rule?.offset??0);
+  const explicit=Number(global.SXAdaptiveSetGuidance?.loadRule?resolved?.step:ex.incrementKg||rule?.step),offset=Number(resolved?.offset??rule?.offset??0);
   const confirmed=Number.isFinite(explicit)&&explicit>0&&explicit<=100&&offset>=0&&offset<explicit;
   const round=n=>Math.round(n*10000)/10000;
   const previousLoad=confirmed?round(offset+(Math.ceil((base-offset)/explicit-1e-8)-1)*explicit):observed.filter(w=>w<base).at(-1);

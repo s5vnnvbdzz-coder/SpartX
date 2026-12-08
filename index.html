@@ -2209,7 +2209,7 @@ body:has(#minimizedSession:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-h
 #floatingRestTimer:not(.hidden){bottom:calc(var(--sx-nav-live-height,100px) + 8px)!important}
 body:has(#floatingRestTimer:not(.hidden)){padding-bottom:calc(var(--sx-nav-live-height,100px) + 100px)!important}
 </style>
-<link rel="stylesheet" href="./assets/profile/compact-home-badges.css?v=493">
+<link rel="stylesheet" href="./assets/profile/compact-home-badges.css?v=495">
 <style id="sx-completed-exercise-v494">
 /* Only a completed active-workout exercise folds; its original header stays. */
 html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-collapsed>:not(.exercise-title-row){display:none!important}
@@ -2780,7 +2780,7 @@ function buildGamingProfileCard(profile,name,photo,sessionLog='',selectedBadge=n
  const crest=prestige?SPARTANX_PRESTIGE_LAUREL_SVG:'';
  const rankFile=rank.file.replace(/\.svg$/i,'');
  const frameFile=p.standard==='female'?'female-frame-'+rankFile.replace(/^female-/,'')+'.svg':'male-profile-'+rankFile+'.svg';
- return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div>'+flag+'</div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b></div><div class="sx-gamer-line sx-best-pr-line"><small>BEST COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
+ return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div>'+flag+'</div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b></div><div class="sx-gamer-line sx-best-pr-line"><small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
 }
 
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='toggleProfileCards'){localStorage.setItem(PROFILE_CARD_PREF,String(e.target.checked));renderWorkoutFeed()}});
@@ -5825,7 +5825,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=494;
+ const BUILD=495;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};

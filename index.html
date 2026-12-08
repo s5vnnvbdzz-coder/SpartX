@@ -3750,7 +3750,7 @@ const exerciseNames=[
 'Barbell Row','Pendlay Row','Chest-Supported Row','Dumbbell Row','Single-Arm Dumbbell Row','Single-Arm Cable Row','Seated Cable Row','Wide-Grip Seated Cable Row','Lat Pulldown','Close-Grip Lat Pulldown','Single-Arm Lat Pulldown','Pull-Up','Chin-Up','Assisted Pull-Up','Straight-Arm Pulldown','Machine High Row','Single-Arm Machine Row','Iso-Lateral Row',
 'Barbell Curl','Dumbbell Curl','Alternating Dumbbell Curl','Single-Arm Cable Curl','Hammer Curl','Cross-Body Hammer Curl','Preacher Curl','Single-Arm Preacher Curl','Cable Curl','EZ-Bar Curl','Concentration Curl','Triceps Pushdown (Bar)','Triceps Pushdown (Rope)','Single-Arm Triceps Pushdown','Overhead Triceps Extension','Single-Arm Overhead Triceps Extension','Skull Crusher','Dumbbell Skull Crusher','Close-Grip Push-Up','Bench Dip',
 'Ab Wheel','Cable Crunch','Decline Sit-Up','Hanging Knee Raise','Hanging Leg Raise','Plank','Side Plank','Pallof Press','Single-Arm Farmer Carry','Farmer Carry',
-...(window.SXExerciseIntelligence?.BAND||[]),
+'Band Pull-Apart','Band External Rotation','Band Internal Rotation','Band Face Pull','Band Lateral Raise','Band Lateral Walk','Band Pallof Press','Band Row','Band Chest Press','Band Biceps Curl','Band Triceps Pushdown','Band Good Morning','Band Glute Bridge','Band Squat',
 'StairMaster (Floors)','StairMaster (Steps)','Treadmill','Rowing Machine','Bike','Recumbent Bike','Cross Trainer','SkiErg']
 // Exercise muscle-role data built from NASM, ACE and StrengthLog exercise references.
 // These roles are exercise-level estimates, not measured individual muscle activation.
@@ -3833,7 +3833,7 @@ const categories={
 'Back':['Barbell Row','Pendlay Row','Chest-Supported Row','Dumbbell Row','Single-Arm Dumbbell Row','Single-Arm Cable Row','Seated Cable Row','Wide-Grip Seated Cable Row','Lat Pulldown','Close-Grip Lat Pulldown','Single-Arm Lat Pulldown','Pull-Up','Chin-Up','Assisted Pull-Up','Straight-Arm Pulldown','Machine High Row','Single-Arm Machine Row','Iso-Lateral Row'],
 'Arms':['Barbell Curl','Dumbbell Curl','Alternating Dumbbell Curl','Single-Arm Cable Curl','Hammer Curl','Cross-Body Hammer Curl','Preacher Curl','Single-Arm Preacher Curl','Cable Curl','EZ-Bar Curl','Concentration Curl','Triceps Pushdown (Bar)','Triceps Pushdown (Rope)','Single-Arm Triceps Pushdown','Overhead Triceps Extension','Single-Arm Overhead Triceps Extension','Skull Crusher','Dumbbell Skull Crusher','Close-Grip Push-Up','Bench Dip','Single-Arm Farmer Carry','Farmer Carry'],
  'Core':['Ab Wheel','Cable Crunch','Decline Sit-Up','Hanging Knee Raise','Hanging Leg Raise','Plank','Side Plank','Pallof Press','Single-Arm Farmer Carry','Farmer Carry'],
- 'Resistance Bands':window.SXExerciseIntelligence?.BAND||[],
+ 'Resistance Bands':['Band Pull-Apart','Band External Rotation','Band Internal Rotation','Band Face Pull','Band Lateral Raise','Band Lateral Walk','Band Pallof Press','Band Row','Band Chest Press','Band Biceps Curl','Band Triceps Pushdown','Band Good Morning','Band Glute Bridge','Band Squat'],
  'Cardio':['StairMaster (Floors)','StairMaster (Steps)','Treadmill','Rowing Machine','Bike','Recumbent Bike','Cross Trainer','SkiErg']}
 let sessionStarted=null,sessionTicker=null,sessionPausedAt=null,sessionActive=false,libraryCategory='All';let routineDraft=[],libraryMode='workout',pendingReplacementIndex=null;
 const DRAFT_KEY='spartx_draft_v1';let editingSessionId=null,editingSessionMeta=null,editReturnSnapshot=null;let restoringDraft=false;window.sxManualWorkoutDate=null;window.sxMissedWorkoutMode=false;

@@ -105,7 +105,7 @@
         const entries=(Array.isArray(ex.sets)?ex.sets:[]).slice(0,30);
         const firstTop=entries.findIndex(s=>isWorking(s)&&!/back.?down|back.?off|^b$/i.test(String(s?.type||'')));
         const sets=entries.flatMap((set,index)=>{
-          if(set.done===false)return [];
+          if(set.done===false||set.completed===false)return [];
           const weight=safeNumber(set.weight,NaN),reps=safeNumber(set.reps,NaN);
           if(/^bench press static hold$/i.test(name)){
            const seconds=Number(set.durationSeconds),rpe=Number(set.rpe);
@@ -124,11 +124,12 @@
   // Limit to work sets of 1–12 reps to reduce misleading extrapolation.
   function estimatedMax(set){
     if(!set || set.type==='Isometric Hold'||set.weight<=0 || set.reps<1 || set.reps>12)return null;
-    return +(set.weight*(1+set.reps/30)).toFixed(1);
+    return +(set.weight*(set.reps===1?1:1+set.reps/30)).toFixed(1);
   }
   function topSet(ex){
     const sets=ex.sets.filter(isWorking).filter(s=>estimatedMax(s)!=null);
-    return sets.length?sets.reduce((best,s)=>estimatedMax(s)>estimatedMax(best)?s:best):null;
+    // Use the heaviest eligible completed working set; reps break equal-load ties.
+    return sets.length?sets.reduce((best,s)=>s.weight>best.weight||(s.weight===best.weight&&s.reps>best.reps)?s:best):null;
   }
   function makeDemoProfile(type='strength'){
     const configs={

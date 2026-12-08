@@ -48,7 +48,9 @@ try:
  assert '6/15' in text,text
  assert '999' not in text,'Standalone Bench Press contaminates AscensionX insights'
  assert run("return document.getElementById('sxIntelResume').hidden") is True
- assert run("return document.getElementById('sxIntelResume').getAttribute('href')==='../#activeWorkout'")
+ assert run("""const url=new URL(document.getElementById('sxIntelResume').href);
+  return url.hash==='#activeWorkout' && url.searchParams.get('sxReturn')==='intelligence' &&
+   url.searchParams.get('sxFrom')==='activeWorkout' && url.searchParams.get('sxResume')==='1';""")
  assert text.count('2 saved top sets')==3,text
  assert run("return JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs.length")==6
  assert run("""const page=document.getElementById('overviewPage');

@@ -45,7 +45,7 @@ if(!avatar.parentElement.classList.contains('sx-profile-avatar-wrap')){
 }
 if(!$('sxProfileRankLine')){
  const line=document.createElement('div');line.className='sx-profile-rank-line';line.id='sxProfileRankLine';
- line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span><span id="sxProfileCountryFlag"></span>';
+ line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span><span id="sxProfileCountryFlag"></span><span id="sxProfileEquippedBadge" aria-label="Equipped badge"></span>';
  title.insertAdjacentElement('afterend',line);
 }
 if(!$('sxProfileXP')){
@@ -163,6 +163,8 @@ function rankAndIdentity(){
   rankMedal.setAttribute('aria-label',label+' emblem');
   rankMedal.title=label;
  }
+ const chosen=typeof getSelectedFlexBadge==='function'?getSelectedFlexBadge(rank):null;
+ const equipped=$('sxProfileEquippedBadge');if(equipped)equipped.innerHTML=chosen&&typeof flexBadgeArt==='function'?flexBadgeArt(chosen,'sx-profile-equipped-art'):'';
  const flag=p.countryPublic===true&&typeof countryFlag==='function'?countryFlag(p.countryCode||p.country||p.countryOfOrigin||''):'';
  $('sxProfileCountryFlag').textContent=flag;
  const prestige=rank.prestige;

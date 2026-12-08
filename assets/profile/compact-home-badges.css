@@ -1,0 +1,56 @@
+/* v493 — compact Home feed and 3-column/2-row Profile badge collection. */
+html body #home #homeRankProgression{padding:11px 12px!important;margin-bottom:10px!important}
+html body #home #homeRankProgression .rank-card-heading h2{font-size:17px!important}
+html body #home #homeRankProgression .rank-progress-track{height:6px;margin-top:9px!important}
+html body #home #homeRankProgression .rank-tier-strip{margin-top:9px!important;gap:3px}
+html body #home #homeRankProgression .rank-tier{gap:2px}
+html body #home #homeRankProgression .rank-tier img{height:35px!important;max-width:43px}
+html body #home #homeRankProgression .rank-tier span{font-size:9px!important}
+html body #home #homeRankProgression.is-collapsed .rank-tier-level,html body #home #homeRankProgression.is-collapsed .rank-milestone-track{display:none!important}
+html body #home #homeRankProgression.is-collapsed #rankProgressLabels{display:flex!important;margin-top:5px;font-size:9px;gap:6px}
+html body #home #homeRankProgression #rankProgressTo{text-align:right}
+html body #home #workoutFeed .workout-feed-card--profile{padding:0!important;margin:0 0 9px!important}
+html body #home #workoutFeed .sx-gamer-card.sx-home-feed-compact{--sx-log-offset:0px;display:grid!important;grid-template-columns:64px minmax(0,1fr);gap:0 9px!important;align-items:center!important;min-height:0!important;padding:8px 10px 5px!important;margin:0!important;border:1px solid var(--line)!important;border-radius:13px!important;background:var(--panel)!important;box-shadow:none!important;overflow:visible!important}
+html body #home #workoutFeed .sx-gamer-card.sx-home-feed-compact::before,html body #home #workoutFeed .sx-gamer-card.sx-home-feed-compact::after{display:none!important;content:none!important;animation:none!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-emblem.sx-portrait-frame-slot{position:relative!important;inset:auto!important;width:64px!important;height:64px!important;min-width:0!important;margin:0!important;transform:none!important;filter:none!important;overflow:visible!important;flex:none!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-emblem.sx-portrait-frame-slot::after{display:none!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-rank-portrait-frame{position:absolute!important;inset:0!important;width:64px!important;height:64px!important;max-width:64px!important;object-fit:contain!important;filter:none!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-avatar{position:absolute!important;width:29px!important;height:29px!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-avatar img{width:100%!important;height:100%!important;object-fit:cover}
+html body #home #workoutFeed .sx-home-feed-compact .sx-portrait-country-flag{position:absolute!important;inset:auto 0 0 auto!important;min-width:0!important;min-height:0!important;margin:0!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-country-flag-image{width:19px!important;height:13px!important;flex:0 0 19px!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-info{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) 50px;grid-template-rows:auto auto;align-items:center;gap:3px 6px!important;padding:0!important;margin:0!important;min-width:0!important;width:100%!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-top{display:contents!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-top>strong{grid-column:1;grid-row:1;display:block!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px!important;padding-right:28px}
+html body #home #workoutFeed .sx-home-feed-compact .sx-compact-feed-badge{position:absolute!important;right:58px;top:2px;width:22px;height:22px;object-fit:contain;display:grid;place-items:center}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-prestige{grid-column:2;grid-row:1/3;position:static!important;inset:auto!important;transform:none!important;min-width:50px!important;width:50px!important;min-height:53px!important;height:auto!important;padding:3px 2px!important;margin:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-prestige .sx-prestige-laurel{width:20px!important;height:15px!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-prestige b{font-size:17px!important;line-height:1.05!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-gamer-prestige :is(.sx-prestige-label,.sx-prestige-tier-name){font-size:7px!important;line-height:1.1!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-rank-line{grid-column:1;grid-row:2;padding:0!important;margin:0!important;border:0!important;font-size:11px!important;justify-content:flex-start!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-rank-line small{display:none!important}
+html body #home #workoutFeed .sx-home-feed-compact :is(.sx-best-pr-line,.sx-feed-social-metrics){display:none!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-session-log{grid-column:1/-1;position:relative!important;width:100%!important;max-width:100%!important;margin:5px 0 0!important;border-top:1px solid var(--line)!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-session-log>summary{min-height:39px!important;padding:5px 0!important;gap:5px!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-session-title{font-size:12px!important}
+html body #home #workoutFeed .sx-home-feed-compact .sx-session-date{font-size:10px!important}
+/* Profile only; the first six retain their current row-major positions. */
+html body #profile #profileBadgeGrid{--sx-badge-gap:8px;display:grid!important;grid-template-columns:none!important;grid-template-rows:repeat(2,auto)!important;grid-auto-columns:calc((100% - 2 * var(--sx-badge-gap))/3)!important;gap:var(--sx-badge-gap)!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x pan-y!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 3px!important;margin:9px 0 0!important;max-width:100%;min-width:0}
+html body #profile #profileBadgeGrid::-webkit-scrollbar{display:none}
+html body #profile #profileBadgeGrid .profile-badge{min-width:0;width:100%;margin:0!important;min-height:110px;display:grid;grid-template-rows:auto 1fr auto;align-items:center;padding:7px 4px!important}
+html body #profile #profileBadgeGrid .profile-badge[style*="grid-row:1"]{scroll-snap-align:start;scroll-snap-stop:always}
+html body #profile #profileBadgeGrid .profile-badge .badge-art{height:56px}
+html body #profile #profileBadgeGrid .profile-badge strong{white-space:normal!important;overflow-wrap:anywhere;line-height:1.15;font-size:10px!important}
+html body #profile #profileBadgeGrid .profile-badge small{line-height:1.15;font-size:9px!important}
+.sx-milestone-emblem[data-tier="Bronze"],.sx-milestone-icon[data-tier="Bronze"]{color:#c78f5b!important}
+.sx-milestone-emblem[data-tier="Silver"],.sx-milestone-icon[data-tier="Silver"]{color:#c2cbd6!important}
+.sx-milestone-emblem[data-tier="Gold"],.sx-milestone-icon[data-tier="Gold"]{color:#e5bd5c!important}
+.sx-milestone-emblem[data-tier="Locked"],.sx-milestone-icon[data-tier="Locked"]{color:var(--muted)!important}
+.sx-milestone-emblem svg{width:100%;height:100%;display:block}
+#profileBadgeGrid .sx-milestone-badge-art{width:42px;height:42px;display:grid;place-items:center}
+#profileBadgeGrid .sx-rank-badge-art{width:100%;height:100%;object-fit:contain}
+#profile .sx-badge-swipe-hint{display:flex;align-items:center;justify-content:center;gap:8px;margin:5px 0;color:var(--muted);font-size:9px;letter-spacing:.6px}
+#profile .sx-badge-swipe-hint button{min-width:35px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0;background:var(--panel2);color:var(--txt);font-size:20px}
+#profile .sx-equipped-badge{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:8px 0 0;margin:6px 0;font-size:10px;color:var(--muted)}
+#profile .sx-equipped-badge strong{margin-left:auto;color:var(--txt);text-align:right;overflow-wrap:anywhere}
+#profile .sx-equipped-art,#profile .sx-profile-equipped-art{width:23px;height:23px;object-fit:contain;display:inline-flex;flex:none;vertical-align:middle}

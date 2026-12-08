@@ -246,3 +246,15 @@ assert(showcase.includes('data-sx-prestige-view')&&showcase.includes('data-sx-pr
 assert(!root.includes('spartanx_prestige_month'), 'Prestige is not monthly gated');
 
 console.log('PASS: XP, lifetime badge and prestige display scenarios');
+
+const homeFeedStyle=fs.readFileSync(path.join(__dirname,'../profile/compact-home-badges.css'),'utf8');
+assert(homeFeedStyle.includes('--sx-portrait-size:84px')&&homeFeedStyle.includes('width:46px!important;height:46px!important'),'Feed portrait is enlarged');
+assert(homeFeedStyle.includes('inset:auto auto 0 50%!important;transform:translateX(-50%)!important'),'Country flag stays centered under portrait');
+assert(!homeFeedStyle.includes(':is(.sx-best-pr-line,.sx-feed-social-metrics){display:none'),'Do not hide rotating lifetime PR');
+assert(homeFeedStyle.includes('.sx-best-pr-line{grid-column:1/-1;grid-row:3;display:grid!important'),'Lifetime PR is visible in compact feed');
+assert(root.includes('<small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'),'Preserve PR markup and rotation target');
+assert(root.includes("if(!document.hidden)sxRotateCompoundSpotlight()"),'Keep foreground rotation');
+assert(homeFeedStyle.includes('flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:4px!important'),'Prestige laurel and number are side by side');
+assert(homeFeedStyle.includes('.sx-gamer-prestige :is(.sx-prestige-label,.sx-prestige-tier-name){display:none!important}'),'Hide only redundant feed Prestige text');
+assert(root.includes('data-open-prestige-showcase aria-label="View prestige showcase'),'Prestige button retains accessible showcase action');
+console.log('PASS: compact Home portrait, centered flag, rotating all-time PR and clickable Prestige tile.');

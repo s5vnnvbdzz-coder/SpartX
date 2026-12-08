@@ -72,12 +72,14 @@ if(dashTitle&&!root.querySelector('.sx-profile-dashboard-kicker'))dashTitle.inse
 /* Workout History is a second view of already logged sessions, not an import.
    All actual edit, delete, share, copy actions are delegated to the existing
    Home feed handlers, so there is no duplicate workout logic. */
+let showAllHistory=false;
 let history=$('sxProfileHistory');
 if(!history){
- history=document.createElement('section');history.id='sxProfileHistory';history.innerHTML='<div class="sx-profile-history-heading"><h2>Workout history</h2><span class="sx-profile-history-count" id="sxProfileHistoryCount"></span></div><div class="sx-profile-history-list" id="sxProfileHistoryList"></div>';
+ history=document.createElement('section');history.id='sxProfileHistory';history.innerHTML='<div class="sx-profile-history-heading"><h2>Workout history</h2><div class="sx-profile-history-actions"><span class="sx-profile-history-count" id="sxProfileHistoryCount"></span><button type="button" id="sxProfileHistoryToggle" class="secondary" aria-controls="sxProfileHistoryList" aria-expanded="false" hidden>View all</button></div></div><div class="sx-profile-history-list" id="sxProfileHistoryList"></div>';
  const anchor=$('sxApexAchievements')||root.querySelector('.sx-profile-dashboard-grid');anchor.insertAdjacentElement('afterend',history);
  history.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
+  if(target.id==='sxProfileHistoryToggle'){showAllHistory=!showAllHistory;renderHistory();return;}
   const id=target.dataset.profileView;
   if(id!=null){openCompletedWorkout(id);return;}
   const menu=target.dataset.profileMenu;
@@ -190,8 +192,10 @@ function weeklySummary(){
 function renderHistory(){
  const sessions=sessionsData().slice().sort((a,b)=>(new Date(b.date)||0)-(new Date(a.date)||0));
  $('sxProfileHistoryCount').textContent=sessions.length+' '+(sessions.length===1?'workout':'workouts');
- if(!sessions.length){$('sxProfileHistoryList').innerHTML='<div class="sx-profile-history-empty">No workouts logged in SpartanX yet. The HTML preview showed example workouts; your Hevy history is not automatically imported.</div>';return;}
- $('sxProfileHistoryList').innerHTML=sessions.slice(0,3).map(s=>{
+ const toggle=$('sxProfileHistoryToggle');if(sessions.length<=3)showAllHistory=false;
+ if(toggle){toggle.hidden=sessions.length<=3;toggle.textContent=showAllHistory?'Show recent':'View all';toggle.setAttribute('aria-expanded',String(showAllHistory));}
+ if(!sessions.length){$('sxProfileHistoryList').innerHTML='<div class="sx-profile-history-empty">No workouts recorded yet.</div>';return;}
+ $('sxProfileHistoryList').innerHTML=(showAllHistory?sessions:sessions.slice(0,3)).map(s=>{
   const id=escapeHTML(s.id),name=escapeHTML(s.name||'Workout'),d=new Date(s.date),date=Number.isFinite(d.getTime())?d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Date unavailable';
   const t=totals(s),minutes=Math.round(t.duration*60);
   return '<article class="sx-profile-history-card"><div class="sx-profile-history-row"><span class="sx-profile-history-emblem">'+icon.dumbbell+'</span><div class="sx-profile-history-title"><button type="button" data-profile-view="'+id+'">'+name+'</button><small>'+escapeHTML(date)+'</small></div><button type="button" class="sx-profile-history-more" data-profile-menu="'+id+'" aria-label="Workout options for '+name+'">•••</button></div><div class="sx-profile-history-metrics"><span><b>◷</b> '+minutes+' min</span><span><b>▥</b> '+compactNumber(t.volume)+' kg</span><span><b>▱</b> '+t.sets+' sets</span></div><div class="sx-profile-history-menu hidden">'+[['copy','Copy'],['share','Share'],['edit','Edit'],['delete','Delete']].map(x=>'<button type="button" data-profile-action="'+x[0]+'" data-session-id="'+id+'">'+x[1]+'</button>').join('')+'</div></article>';

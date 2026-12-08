@@ -93,6 +93,46 @@ const {chromium}=require('playwright');
     });
    }
   }
+  // Consolidated panel surfaces and recent/all history without touching saved data.
+  await page.setViewportSize({width:390,height:844});
+  const panel=await page.evaluate(()=>{
+   const ids=['performanceCard','sxApexProfileStrength','sxApexAchievements'];
+   const border=id=>getComputedStyle(document.getElementById(id)).borderTopWidth;
+   return {panels:ids.map(border),innerTrend:getComputedStyle(document.querySelector('#sxApexProfileStrength .sx-apex-trend')).borderLeftWidth,innerAchievement:getComputedStyle(document.getElementById('sxApexCompoundRanks')).borderLeftWidth};
+  });
+  assert(panel.panels.every(n=>n==='1px'),'One outer surface per panel');
+  assert.equal(panel.innerTrend,'0px');assert.equal(panel.innerAchievement,'0px');
+  const originalHistory=await page.evaluate(()=>{
+   window.__sxProfileTestSessions=db.sessions;const saved=localStorage.getItem('spartx_db');
+   db.sessions=Array.from({length:5},(_,i)=>({id:'profile-layout-fixture-'+i,name:'Test workout '+i,date:new Date(Date.now()-i*86400000).toISOString(),duration:1800,exercises:[]}));
+   window.SpartanXProfilePreview.render();return saved;
+  });
+  try{
+   assert.equal(await page.locator('#sxProfileHistoryList .sx-profile-history-card').count(),3);
+   await page.locator('#sxProfileHistoryToggle').click();
+   assert.equal(await page.locator('#sxProfileHistoryList .sx-profile-history-card').count(),5);
+   assert.equal(await page.locator('#sxProfileHistoryToggle').getAttribute('aria-expanded'),'true');
+   await page.locator('#sxProfileHistoryToggle').click();
+   assert.equal(await page.locator('#sxProfileHistoryList .sx-profile-history-card').count(),3);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('spartx_db')),originalHistory);
+  }finally{await page.evaluate(()=>{db.sessions=window.__sxProfileTestSessions;delete window.__sxProfileTestSessions;window.SpartanXProfilePreview.render()})}
+  await page.screenshot({path:'profile-consolidated-390.png',fullPage:true});
+  const desktop=await browser.newPage({viewport:{width:1440,height:900}});
+  try{
+   await desktop.goto('http://127.0.0.1:4173/index.html',{waitUntil:'domcontentloaded'});
+   await desktop.waitForFunction(()=>!!window.SpartanXProfilePreview);
+   await desktop.locator('#trackerNav [data-screen="profile"]').click();
+   await desktop.waitForFunction(()=>document.querySelector('#profile').classList.contains('active'));
+   const m=await desktop.evaluate(()=>{
+    const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,right:r.right}};
+    return {profile:rect('profile'),activity:rect('performanceCard'),strength:rect('sxApexProfileStrength'),achievement:rect('sxApexAchievements'),history:rect('sxProfileHistory'),overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+   });
+   assert(m.profile.w>950,'Wide desktop profile');
+   assert(m.activity.right<m.strength.x&&Math.abs(m.activity.y-m.strength.y)<3,'Two-column performance layout');
+   assert(m.achievement.right<m.history.x&&Math.abs(m.achievement.y-m.history.y)<3,'Two-column lower layout');
+   assert(m.overflow<=2,'No desktop overflow');
+   await desktop.screenshot({path:'profile-consolidated-desktop.png',fullPage:true});
+  }finally{await desktop.close()}
   // Verify actual computed Settings layout, including the inherited theme
   // declarations which previously distorted the rows.
   await page.locator('#openProfileSettings').click();
@@ -113,7 +153,7 @@ const {chromium}=require('playwright');
   await page.locator('#openTrainingStats').click();
   assert(await page.locator('#trainingStatsOverlay').isVisible(),
    'Statistics tile remains a functional navigation button');
-  console.log('PASS: combined SBD graph and compact 2×2 dashboard and centred icons/titles across 5 widths; Statistics navigation remains functional');
+  console.log('PASS: consolidated profile, combined SBD graph and compact 1×4 dashboard and centred icons/titles across 5 widths; Statistics navigation remains functional');
   if(pageErrors.length)console.log('Browser warnings:',pageErrors.slice(0,6));
  }catch(error){
   try{await page.screenshot({path:'profile-dashboard-compact-failure.png'})}catch(_){}

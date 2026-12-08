@@ -249,7 +249,7 @@
       const points=g.records.slice().sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
       const path=points.map((r,i)=>(i?'L':'M')+xx(r).toFixed(1)+' '+yy(r.max).toFixed(1)).join(' ');
       const line=!g.pointsOnly&&points.length>1?'<path data-strength-track="'+g.id+'" d="'+path+'" fill="none" stroke="'+g.color+'" stroke-width="3" stroke-dasharray="'+g.dash+'" stroke-linecap="round" stroke-linejoin="round"/>':'';
-      const dots=points.map(r=>'<circle data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+' · '+fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM')+'</title></circle>').join('');
+      const dots=points.map(r=>'<circle tabindex="0" data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+(r.cycleId?' · Cycle '+label(new Date(r.cycleId))+' W'+r.week:'')+' · '+fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM · RPE '+(r.set.rpe==null?'—':r.set.rpe))+'</title></circle>').join('');
       return line+dots;
     }).join('');
     const legend='<div class="sx-strength-track-legend">'+groups.map(g=>'<span><i style="--track-color:'+g.color+';'+(g.pointsOnly?'background:transparent;border:2px solid var(--track-color);':'')+'"></i>'+g.label+'</span>').join('')+'</div>';
@@ -361,11 +361,20 @@
       history.innerHTML=s.allRecords.slice().reverse().map(r=>{
         const p=r.programme;
         const cycleId=r.cycleId||p?.cycleId,week=r.week||p?.week;
-        const label=cycleId?'Cycle '+dateLabel(cycleId)+' · W'+week+(r.source==='AscensionX log'?' · AscensionX log':''):r.track==='support'?'Support':'Independent';
-        const reason=included.has(r)?'Included':r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded';
-        return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM</small></span><small>'+escapeHtml(reason)+'</small></div>';
+        const cycleNumber=s.cycleCoverage.findIndex(c=>c.cycleId===cycleId)+1;
+        const label=cycleId?'Cycle '+(cycleNumber||'')+' · W'+week+' · '+dateLabel(cycleId):r.track==='support'?'Support':'Independent';
+        const reason=included.has(r)?'Included':r.excludedReason||(r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded');
+        return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM · RPE '+(Number.isFinite(r.set.rpe)?format(r.set.rpe,1):'—')+'</small></span><small>'+escapeHtml(reason)+'<br>'+escapeHtml(r.source||'Workout history')+'</small></div>';
       }).join('')||'<p class="small-copy">No saved eligible working sets in this range.</p>';
-      $('sxStrengthRecordSummary').textContent=s.trendRecords.length+' included · '+s.allRecords.length+' eligible saved sessions';
+      $('sxStrengthRecordSummary').textContent=s.trendRecords.length+' included · '+s.allRecords.length+' eligible saved records';
+      const coverage=$('sxStrengthCoverage');
+      if(coverage){
+        const live=state.source.startsWith('spartanx')?(state.live?.exercises||[]).find(ex=>ex.name===state.selectedLift&&ex.programmeLink?.role==='primary'):null;
+        const liveTop=live?.sets.filter(set=>set.isTopSet&&E.estimatedMax(set)!=null).sort((a,b)=>b.weight-a.weight||b.reps-a.reps)[0];
+        coverage.innerHTML='<p class="small-copy">Coverage across all saved history. Empty week slots mean no eligible linked record was found, not a failed lift.</p>'+
+          s.cycleCoverage.map((c,i)=>'<div class="sx-coverage-row"><strong>Cycle '+(i+1)+' · '+escapeHtml(dateLabel(c.cycleId))+'</strong><div class="sx-coverage-slots">'+[1,2,3,4,5].map(w=>'<span class="'+(c.weeks.includes(w)?'is-saved':'')+'">W'+w+' '+(c.weeks.includes(w)?'✓':'—')+'</span>').join('')+'<span>W6 '+(c.deload?'deload':'—')+'</span></div></div>').join('')+
+          (liveTop?'<div class="sx-coverage-live"><strong>Live top set · not saved</strong><span>W'+escapeHtml(live.programmeLink.week)+' · '+fmtKg(liveTop.weight)+' × '+format(liveTop.reps)+' · '+fmtKg(E.estimatedMax(liveTop))+' e1RM · RPE '+(liveTop.rpe==null?'—':format(liveTop.rpe,1))+'</span><small>Included in historical trend only after Finish &amp; Save.</small></div>':'');
+      }
     }
     $('goalTitle').textContent=state.selectedLift;
     $('currentMax').textContent=s.latest?fmtKg(s.latest.max):'—';
@@ -489,7 +498,7 @@
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);
     renderLivePanel();
   });
-  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance')}});
+  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance');const audit=$('sxStrengthRecordDetails');if(audit){audit.open=true;audit.scrollIntoView({block:'nearest',behavior:'instant'});}}});
   $('sxAthleteSignals')?.addEventListener('click',e=>{if(e.target.closest('[data-insight-detail]'))setTab('intelligence')});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
   const goalField=$('goalInput');

@@ -6,18 +6,27 @@
  const valid=s=>working(s)&&s.done===true&&number(s.weight)>=0&&Number.isInteger(number(s.reps))&&number(s.reps)>0&&number(s.rpe)>=6&&number(s.rpe)<=10;
  // Only the actual programmed main lifts belong to cycle Intelligence.
  const mainLift=name=>/^(?:(?:barbell )?(?:back )?squat|(?:barbell )?bench(?: press)?|(?:(?:conventional|sumo|barbell) )?deadlift|(?:standing |barbell )?overhead press|ohp|military press)(?:\s*[·-]\s*bbb)?$/i.test(String(name||'').trim());
- // Only calculate an automatic weight when the available increment is
- // explicitly known. A standard barbell variation uses normal 2.5 kg plates.
- // Machine stacks, dumbbells, cables and back extensions vary by gym.
- function loadRule(name,ex=null){
-  const barbell=/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(name||'').trim());
-  if(barbell)return {step:2.5,offset:0};
+ // Confirmed rules override the agreed 5 kg plate-loaded default.
+ // Unknown cable, stack and dumbbell increments stay advisory.
+ function loadRule(name,ex=null,storage=root.localStorage){
   const key=String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const rule=root.SXAscensionAdaptive?.equipmentRules?.()?.[key];
-  if(!rule)return null;
-  if(String(rule.equipmentId||'')!==String(ex?.equipmentId||''))return null;
-  const step=number(rule.step),offset=number(rule.offset??0);
-  return step>0&&step<=100&&offset>=0&&offset<step?{step,offset}:null;
+  const checked=rule=>{
+   const step=number(rule?.step),offset=number(rule?.offset??0);
+   return step>0&&step<=100&&offset>=0&&offset<step?{step,offset}:null;
+  };
+  const configured=root.SXAscensionAdaptive?.equipmentRules?.(storage)?.[key];
+  if(configured){
+   if(String(configured.equipmentId||'')!==String(ex?.equipmentId||''))return null;
+   return checked(configured);
+  }
+  const metadata=ex?.sxAdaptiveTarget||ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport||ex?.bodybuildingLink||ex?.programmeLink||ex?.programLink||{};
+  const explicit=ex?.incrementKg??metadata.incrementKg;
+  if(explicit!=null)return checked({step:explicit,offset:ex?.incrementOffsetKg??metadata.incrementOffsetKg??0});
+  const type=String(ex?.equipmentType||metadata.equipmentType||ex?.equipment||metadata.equipment||'').toLowerCase();
+  if(/(?:stack|selector|cable|dumbbell|band)/.test(type))return null;
+  if(/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(name||'').trim()))return {step:2.5,offset:0};
+  if(!ex?.equipmentId&&(/^(?:leg press|hack squat|machine hack squat|plate.loaded leg press|plate.loaded hack squat)$/i.test(String(name||'').trim())||/plate[ -]?loaded/.test(type)))return {step:5,offset:0};
+  return null;
  }
  function context(ex){
   if(!ex||ex.ascensionLink||/static.?hold|isometric/i.test(String(ex.name||'')))return null;
@@ -176,7 +185,7 @@
   }
   return changed;
  }
- function sessionLoad(name,sets,{min,max,target,count,late=false,step=0,offset=0}){
+ function sessionLoad(name,sets,{min,max,target,count,late=false,step=null,offset=0}){
   const completed=(sets||[]).filter(s=>working(s)&&s.done===true&&number(s.weight)>0&&number(s.reps)>0);
   if(!completed.length)return null;
   const successful=completed.filter(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<=Math.min(9,target+.5));
@@ -194,7 +203,7 @@
   let next=weight,increaseSuggested=false;
   if(last===anchor&&same&&completed.length>=count&&completed.every(s=>valid(s)&&number(s.reps)>=min&&number(s.rpe)<target)){
    const low=Math.min(...completed.map(s=>number(s.reps))),effort=Math.max(...completed.map(s=>number(s.rpe)));
-   const rule=step>0?{step,offset}:loadRule(name);
+   const rule=step>0?{step,offset}:step===null?loadRule(name):null;
    if(rule)next=increaseKg(name,weight,low,effort,min,max,target,{late,step:rule.step,offset:rule.offset});
    else increaseSuggested=effort<target&&(low>=max||target-effort>=1.5);
   }
@@ -226,7 +235,8 @@
   const inherit=prior?.min!=null&&prior?.max!=null&&(!first||(reps>=prior.min&&reps<=prior.max));
   const min=inherit?prior.min:reps,max=inherit?prior.max:reps,target=inherit&&prior.target!=null?prior.target:8;
   const count=ex.sets.filter(working).length;
-  const result=sessionLoad(ex.name,previous.sets,{min,max,target,count});
+  const rule=loadRule(ex.name,ex);
+  const result=sessionLoad(ex.name,previous.sets,{min,max,target,count,step:rule?.step||0,offset:rule?.offset||0});
   if(!result)return false;
   ex.sxAdaptiveTarget={repsMin:min,repsMax:max,targetRpe:target};
   for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}

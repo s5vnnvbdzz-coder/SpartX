@@ -258,3 +258,11 @@ assert(homeFeedStyle.includes('flex-direction:row!important;align-items:center!i
 assert(homeFeedStyle.includes('.sx-gamer-prestige :is(.sx-prestige-label,.sx-prestige-tier-name){display:none!important}'),'Hide only redundant feed Prestige text');
 assert(root.includes('data-open-prestige-showcase aria-label="View prestige showcase'),'Prestige button retains accessible showcase action');
 console.log('PASS: compact Home portrait, centered flag, rotating all-time PR and clickable Prestige tile.');
+
+const wreath=(s)=>s.match(/<svg viewBox="-3 -3 106 106"[^>]*>([\s\S]*?)<\/svg>/)?.[1];
+const artwork=wreath(root);
+assert(artwork&&artwork===wreath(profile)&&artwork===wreath(showcase),'All Prestige surfaces use the identical refined laurel');
+assert(artwork.includes('fill="currentColor"'),'Tier colour remains inherited, not hard-coded');
+assert.equal((artwork.match(/translate\(33 11\)/g)||[]).length,2,'Two pointed terminal leaves');
+assert.equal((artwork.match(/<path d="M0 0 Q/g)||[]).length,26,'Two symmetric tapered branches with smaller inner leaves');
+console.log('PASS: refined laurel artwork parity and tier colour inheritance');

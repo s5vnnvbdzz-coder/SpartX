@@ -107,5 +107,27 @@ try:
  run("state.cycle.exercises.push('Overhead Press');persist(false);window.SXAscensionAdaptive.save({days:5});renderCycleLoads()")
  assert choices()==sbd+['Overhead Press','support:4'],choices()
  print('PASS: View Cycle follows selected lifts and actual 3/4/5-day plans, six-week support roadmaps and read-only selection',flush=True)
+ # Return to the actual SpartanX logger with a reviewed SBD cycle.
+ run("""
+   state.cycle.exercises=['Back Squat','Bench Press','Deadlift'];
+   state.cycle.optimisation={stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':['off-floor']},recovery:'normal'};
+   persist(false);window.SXAscensionAdaptive.save({enabled:true,days:4,focus:'strength'});
+   localStorage.removeItem('spartx_draft_v1');
+ """)
+ driver.get('http://127.0.0.1:8765/index.html#workout')
+ wait.until(lambda _:run("return !!window.SXAscensionAdaptive && typeof window.SpartanXStartAscensionAdaptiveSupportSession==='function'"))
+ result=run("""
+   const A=window.SXAscensionAdaptive,c=A.activeCycle(),p=A.selectableSupportDay();
+   const dl=A.plan('Deadlift',1),ok=window.SpartanXStartAscensionAdaptiveSupportSession({cycleId:c.id,week:p.week,day:p.day,name:p.title,allowEarly:true});
+   return {ok,primary:dl.map(e=>e.name),work:work.map(e=>({name:e.name,link:e.sxPowerbuildingSupport,sets:e.sets}))};
+ """)
+ assert result['ok'],result
+ assert result['primary']==['Romanian Deadlift','Lat Pulldown','Seated Leg Curl'],result
+ pull=next(e for e in result['work'] if e['name']=='Paused Deadlift')
+ assert pull['link']['coordinatedSecondary'] and pull['link']['weakPointTechnique'] and pull['link']['targetRpe']==6
+ assert len(pull['sets'])==2 and all(not s['done'] and float(s['weight'])<=82 for s in pull['sets'])
+ assert any(e['name']=='Close-Grip Bench Press' for e in result['work'])
+ assert not any(e['name'] in ('Pause Squat','Back Squat','Tempo Squat') for e in result['work'])
+ print('PASS: actual coordinated support logger import, protected fixed RDL and no third primary hinge',flush=True)
 finally:
  driver.quit()

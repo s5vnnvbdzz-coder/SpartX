@@ -2251,6 +2251,27 @@ html body #activeWorkout #exerciseList .sx-exercise-collapsed .sx-completed-exer
 html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 @media(max-width:390px){html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-complete>.exercise-title-row{gap:4px!important}html body #activeWorkout #exerciseList .sx-completed-exercise-toggle{padding:3px 4px!important;min-width:43px}}
 </style>
+<style id="sx-core-assistant-beta-style">
+#sxCoreAssistantEntry[hidden]{display:none!important}
+#sxCoreAssistantEntry{display:flex;justify-content:flex-end;position:relative;margin:8px 0 10px;min-height:40px}
+#sxCoreAssistantOpen[hidden]{display:none!important}
+#sxCoreAssistantOpen,#sxCoreAssistantScreen [data-back]{display:grid!important;place-items:center!important;width:var(--sx-shell-action,40px)!important;height:var(--sx-shell-action,40px)!important;min-width:var(--sx-shell-action,40px)!important;min-height:var(--sx-shell-action,40px)!important;padding:0!important;margin:0!important;border-radius:50%!important;background:var(--panel2)!important;border:1px solid var(--line)!important;color:var(--txt)!important;box-shadow:none!important}
+#sxCoreAssistantOpen{position:relative!important;display:flex!important;align-items:center;justify-content:center;gap:8px;width:auto!important;min-width:112px!important;height:40px!important;padding:0 12px!important;border-radius:20px!important;font-size:11px!important;font-weight:800!important;letter-spacing:.5px}
+#sxCoreAssistantOpen[hidden]{display:none!important}
+#sxCoreAssistantOpen svg,#sxCoreAssistantScreen [data-back] svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body:has(>main>#sxCoreAssistantScreen.active)>header,body:has(>main>#sxCoreAssistantScreen.active)>#sxMainHeaderSpacer,body:has(>main>#sxCoreAssistantScreen.active) #trackerNav{display:none!important}
+body:has(>main>#sxCoreAssistantScreen.active){padding-top:0!important}
+#sxCoreAssistantScreen{padding-top:calc(var(--sx-main-header-height,70px) + 14px)!important}
+#sxCoreAssistantScreen .sx-assistant-heading{position:fixed;inset:0 0 auto;z-index:15;height:var(--sx-main-header-height,70px);padding:env(safe-area-inset-top,0px) 14px 0;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;background:var(--bg);border-bottom:1px solid var(--line)}
+#sxCoreAssistantScreen .sx-assistant-heading .brand{font-size:21px;font-weight:950;letter-spacing:3px;line-height:1.1}
+#sxCoreAssistantScreen .sx-assistant-heading .sub{font-size:9px;font-weight:600;letter-spacing:1px;margin-top:3px}
+#sxCoreAssistantScreen .card{border-radius:13px!important;border:1px solid var(--line)!important}
+#sxCoreAssistantScreen textarea{width:100%;min-height:90px;resize:vertical;font-size:16px}
+#sxCoreAssistantScreen button:not([data-back]){width:100%;margin-top:8px}
+#sxCoreAssistantScreen [data-reply]{line-height:1.5;overflow-wrap:anywhere}
+#sxCoreAssistantScreen .sx-assistant-choice h3{font-size:16px;margin:0}
+#sxCoreAssistantScreen .sx-assistant-choice p{margin:8px 0;line-height:1.45}
+</style>
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -2461,6 +2482,7 @@ html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visib
 <section id="activeWorkout" class="screen">
  <div class="sx-active-workout-name"><h1 id="activeWorkoutName" role="button" tabindex="0" title="Tap to rename workout" aria-label="Rename active workout">Workout</h1></div>
 <div class="session-summary-sticky" id="sessionSummarySticky"><div class="session-summary-bar"><div class="summary-metric session-duration-metric"><span>DURATION</span><div class="session-duration-control"><strong id="sessionClock">00:00:00</strong><button type="button" id="sessionPauseButton" class="session-pause-button" aria-label="Pause workout timer" title="Pause workout timer">Ⅱ</button></div></div><div class="summary-metric"><span>VOLUME</span><strong id="liveVolume">0 kg</strong></div><div class="summary-metric"><span>SETS</span><strong id="liveSets">0</strong></div><button type="button" class="muscle-preview" id="openMuscleDiagram" aria-label="View muscles worked" title="View muscles worked"><div id="muscleDiagram"></div></button><button type="button" class="summary-dismiss" id="dismissSessionSummary" aria-label="Hide session summary">×</button></div></div><div id="discardWorkoutOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardWorkoutTitle"><div class="detail-panel" style="max-width:360px;text-align:center"><div class="eyebrow">END SESSION</div><h2 id="discardWorkoutTitle" style="font-size:22px;margin:10px 0">Are you sure?</h2><p class="muted" style="margin:0 0 20px">Do you want to discard this workout? Your exercises and logged sets will be lost.</p><div class="row" style="gap:10px"><button id="cancelDiscardWorkout" class="secondary" type="button" style="flex:1">NO</button><button id="confirmDiscardWorkout" type="button" style="flex:1;background:#e34b4b;color:#fff">YES</button></div></div></div><div id="muscleOverlay" class="detail-overlay hidden"><div class="detail-panel"><div class="row between"><h2>Muscles worked</h2><button class="secondary small" id="closeMuscleDiagram">Close</button></div><div id="muscleDiagramLarge" class="muscle-diagram"></div><div id="muscleLegend" class="muscle-legend"></div></div></div><div id="prOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prTitle"><div class="detail-panel sx-achievement-modal"><div class="row between"><div><div class="eyebrow">NEW PERSONAL RECORD</div><h2 id="prTitle">Achievements</h2></div><button type="button" class="secondary small" id="closePr" aria-label="Close achievement details">✕</button></div><div id="prDetails" aria-live="polite"></div></div></div>
+<div class="sx-core-assistant-entry" id="sxCoreAssistantEntry" hidden><button type="button" id="sxCoreAssistantOpen" aria-label="Ask CORE Assistant" title="Ask CORE Assistant" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M18.4 5.6l-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="5"/></svg><span>ASK CORE</span></button></div>
 <div id="exerciseList"></div>
 <button id="openExerciseLibrary" class="library-add-button">＋ ADD EXERCISE</button>
 <div id="regularWorkoutActions" class="row" style="display:flex;gap:10px;margin-top:16px;align-items:stretch"><button type="button" id="discardWorkout" class="secondary" style="flex:1;min-width:0;border-color:#a94444;color:#ff7777;padding:15px 8px;font-weight:850">DISCARD</button><button type="button" id="finishWorkoutBottom" class="start-workout-button" style="flex:1;min-width:0;margin:0;padding:15px 8px;font-weight:850">✓ FINISH &amp; SAVE</button></div>
@@ -2476,7 +2498,13 @@ html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visib
 <label for="editDurationMinutes">MINUTES<input id="editDurationMinutes" type="number" inputmode="numeric" min="0" max="59" step="1" value="0"></label>
 <label for="editDurationSeconds">SECONDS<input id="editDurationSeconds" type="number" inputmode="numeric" min="0" max="59" step="1" value="0"></label>
 </div><div class="row" style="gap:10px;margin-top:18px"><button type="button" class="secondary" id="cancelDurationEdit" style="flex:1">CANCEL</button><button type="button" id="saveDurationEdit" style="flex:1">SAVE</button></div></div></div>
-<section id="workoutSaveReview" class="screen sx-workout-save-review">
+<section id="sxCoreAssistantScreen" class="screen" aria-label="CORE Assistant beta">
+ <div class="sx-assistant-heading"><div><div class="brand">SPARTAN<span>X</span></div><div class="sub">CORE ASSISTANT · LOCAL BETA</div></div><button type="button" data-back aria-label="Back to active workout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button></div>
+ <div class="eyebrow">CONNECTED TRAINING INTELLIGENCE</div><h1>Ask CORE</h1><p class="tiny muted">Local substitution test · Today only · No external AI service. Main lifts, technique work and completed sets are protected.</p>
+ <form class="card"><label>ASK ABOUT AN EXERCISE<textarea rows="3" maxlength="500" placeholder="What can I substitute hip thrusts for?" aria-label="Ask CORE"></textarea></label><button type="submit">ASK CORE</button></form>
+ <div class="card"><label>OR CHOOSE AN EXERCISE<select aria-label="Choose exercise from current workout"></select></label><button type="button" class="secondary" data-find>FIND ALTERNATIVES</button></div>
+ <p data-reply role="status" aria-live="polite"></p><div data-results></div></section>
+ <section id="workoutSaveReview" class="screen sx-workout-save-review">
  <div class="sx-review-name-panel"><label for="sxReviewWorkoutName">WORKOUT NAME</label><input id="sxReviewWorkoutName" type="text" maxlength="90" autocomplete="off" spellcheck="false" placeholder="Workout name"><p>Tap the name to replace it.</p></div>
  <div class="sx-review-metrics" aria-label="Workout totals"><div><span>DURATION</span><strong id="sxReviewDuration">00:00:00</strong></div><div><span>VOLUME</span><strong id="sxReviewVolume">0 kg</strong></div><div><span>SETS</span><strong id="sxReviewSets">0</strong></div></div>
  <section class="sx-review-media-section"><div class="sx-review-media-heading"><h2>Photos &amp; videos</h2><span>Optional</span></div><p>Add moments from your session before saving. Media stays on this device.</p>
@@ -5439,7 +5467,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=489',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=502',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=488"></script><script src="./tools/531-native.js?v=488"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=480"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5854,7 +5882,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=501;
+ const BUILD=502;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -6205,6 +6233,27 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  window.addEventListener('spartx:ascensionCycleUpdated',schedule);
  window.addEventListener('spartx:adaptiveBlockSessionSaved',schedule);
  refresh();
+})();
+</script>
+<script src="./assets/core/assistant-beta.js?v=502"></script>
+<script id="sx-core-assistant-beta-bridge">
+(function(){
+ try{
+ const page=$('sxCoreAssistantScreen'),open=$('sxCoreAssistantOpen');
+ if(!window.SXCoreAssistantBeta||!page||!open)return;
+ const read=()=>({active:sessionActive,editing:editingSessionId!==null,work,restIndex:activeRestExercise});
+ const dependencies=()=>({intelligence:window.SXExerciseIntelligence,replacement:window.SpartanXExerciseReplacement,adaptive:window.SXAscensionAdaptive,cardio:window.SpartanXCardio,storage:localStorage,library:exerciseNames});
+ window.SXCoreAssistantBeta.mount({page,open,read,dependencies,navigate:()=>switchScreen('sxCoreAssistantScreen',{instant:true}),back:()=>{if(sessionActive){returnToScreen('activeWorkout');saveDraft();}},
+  apply:change=>{
+   if(!sessionActive||editingSessionId!==null||!page.classList.contains('active')||!work[change.index]||window.SXCoreAssistantBeta.blocked(work[change.index],{...read(),index:change.index}))return false;
+   // Same logger mutation as manual replacement; no programme writes.
+   work=window.SXActiveExerciseActions?.removePair(work,change.index)||work;
+   work[change.index]=change.exercise;
+   reconcileSupersetRest();renderWork();updateLiveStats();updateMinimizedSession();saveDraft();return true;
+  }});
+ const sync=()=>{open.hidden=!sessionActive||editingSessionId!==null||!$('activeWorkout').classList.contains('active');$('sxCoreAssistantEntry').hidden=open.hidden;};
+ new MutationObserver(sync).observe($('activeWorkout'),{attributes:true,attributeFilter:['class']});sync();
+ }catch(e){console.warn('CORE Assistant beta disabled',e);const open=$('sxCoreAssistantOpen');if(open)open.hidden=true;}
 })();
 </script>
 </body></html>

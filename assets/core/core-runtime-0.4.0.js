@@ -1610,7 +1610,7 @@ if(!window.SXAscensionAdaptive){
      if(link?.deloadSupport||Number(link?.week)===6||Number(parent?.week)===6||Number(session.cycleWeek)===4||[5,8].includes(Number(exercise.bodybuildingLink?.week??session.bodybuildingLink?.week))||/\b(?:deload|recovery week)\b/i.test(String(exercise.notes||'').replace(/Week 6 uses light technique work/gi,'')))continue;
      if(!allowTechnique&&(link?.weakPointTechnique||global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session)))continue;
      if(cycleId&&link?.cycleId===cycleId&&Number(link.week)>=week)continue;
-     if(name==='Bench Press'&&(!link||exercise.ascensionLink))continue;
+     if(['Bench Press','Back Squat'].includes(name)&&(!link||exercise.ascensionLink))continue;
      const equipment=String(exercise.equipmentId||'');
      if(equipmentId&&equipment!==equipmentId)continue;
      const sets=(Array.isArray(exercise.sets)?exercise.sets:[]).filter(s=>s?.done===true&&
@@ -2284,17 +2284,94 @@ if(!window.SXAscensionAdaptive){
   const active=activeCycle(scratch),prefs=read(id,scratch),slots=weeklyVolumePlan(active,prefs,1,scratch);
   return {slots,coverage:coverageAudit(slots,lifts,1)};
  }
+
+ // Coordinated Exposure Programming: whole-week, read-only assistance
+ // allocation. Never changes primary prescriptions or saved workouts.
+ function coordinateExposures(slots,c,prefs,week,storage){
+  if(week<1||week>=6||!c?.id)return slots;
+  let saved;try{saved=JSON.parse(storage.getItem(CYCLE_KEY)||'null')}catch(_){return slots}
+  const opt=saved?.cycle?.created===c.id?saved.cycle.optimisation:null;
+  if(!opt)return slots;
+  const fatigue=recentMainFatigue(c,storage),limited=opt.recovery==='limited';
+  const index=c.lifts.length,first=slots[index],profile=first?supportProfile(c,prefs,index,week,storage):null;
+  const squat=slots.find(s=>s.lift==='Back Squat'),bench=slots.find(s=>s.lift==='Bench Press'),dead=slots.find(s=>s.lift==='Deadlift');
+  const technique=slot=>slot?.exercises.find(e=>e.weakPointTechnique&&e.weakPointAdaptive);
+  const squatTech=technique(squat),benchTech=technique(bench),deadTech=technique(dead);
+  let sessions=[];try{sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[]}catch(_){}
+  if(!Array.isArray(sessions))sessions=[];
+  const completed=ex=>(ex.sets||[]).some(z=>z.done===true&&Number(z.reps)>0);
+  const performed=(lift,name)=>sessions.some(s=>(s.exercises||[]).some(ex=>{
+   const link=ex.sxStrengthSizeCompanion,parent=(s.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
+   return norm(ex.name)===norm(name)&&completed(ex)&&
+    ((link?.cycleId===c.id&&Number(link.week)===week&&link.lift===lift)||
+     (parent?.cycleId===c.id&&Number(parent.week)===week&&parent.lift===lift));
+  }));
+  const makeSecondary=(old,name,lift,{sets,reps,max=reps,target=6,fraction})=>{
+   const tm=currentTrainingMax(lift,storage),cap=tm>0?Math.max(2.5,Math.floor(tm*fraction/2.5)*2.5):null;
+   const item={...old,name,sets,min:reps,max,targetReps:reps,targetRpe:target,rir:10-target,sourceLift:lift,
+    tmPercent:null,weakPointTechnique:true,weakPointAdaptive:false,coordinatedSecondary:true,cost:2,
+    reason:'Coordinated secondary exposure · '+lift+' · controlled effort; no additional heavy primary work.'};
+   const history=techniqueLoad(item,c.id,week,storage);
+   item.suggestedKg=history?.suggestedKg>0?(cap==null?history.suggestedKg:Math.min(cap,history.suggestedKg)):cap;
+   item.loadSource=history?.suggestedKg>0?'variation-history-capped':'parent-tm-fallback';
+   item.evidence=history?.evidence||null;return item;
+  };
+  const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
+  // Main deadlift + fixed RDL already use the two hinge slots. Restore the
+  // direct leg curl and allocate a weak-point pull to a recovered support day.
+  if(deadTech&&/deadlift/i.test(deadTech.name)){
+   const curl=rawBaseLiftPlan('Deadlift',week,prefs.focus,c.id,storage).find(e=>e.name==='Seated Leg Curl');
+   const at=dead.exercises.indexOf(deadTech);
+   if(curl)dead.exercises.splice(at,1,{...curl,reason:curl.reason+' Direct hamstring work retained.'});
+   else dead.exercises.splice(at,1);
+   const done=performed('Deadlift',deadTech.name);
+   let moved=false;
+   if(first&&!limited&&!fatigue.lower&&!profile.shortNext&&!done){
+    const i=first.exercises.findIndex(squatPattern);
+    const ex=makeSecondary(deadTech,deadTech.name,'Deadlift',{sets:Math.min(2,deadTech.sets),reps:deadTech.targetReps||3,target:6,fraction:.40});
+    ex.reason+=' '+deadTech.reason+' Moved from primary deadlift day; fixed RDL and leg curl retained.';
+    if(i>=0){first.exercises.splice(i,1,ex);moved=true;}
+    else if(first.exercises.length<=5){first.exercises.unshift(ex);moved=true;}
+   }
+   if(!moved){
+    const cue=global.SXAscensionCycleIntelligence?.approvedTechnique?.(c.id,'Deadlift',storage,week)?.cue;
+    dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':'deferred: no suitable recovered support slot.')+(cue?' Primary deadlift technique cue: '+cue:'');
+   }
+  }
+  if(first){
+   const si=first.exercises.findIndex(squatPattern);
+   if(si>=0){
+    if(limited||fatigue.lower||profile.shortNext)first.exercises.splice(si,1);
+    else if(squatTech||week>=4){
+     const paused=Boolean(squatTech&&/pause/i.test(squatTech.name))||performed('Back Squat','Pause Squat');
+     const name=week>=4||paused?'Back Squat':'Pause Squat';
+     first.exercises[si]=makeSecondary(first.exercises[si],name,'Back Squat',{sets:week>=4?2:Math.min(3,first.exercises[si].sets),reps:4,target:6,fraction:week<=3?.60:week===4?.55:.50});
+    }
+   }
+   const bi=first.exercises.findIndex(e=>e.name==='Bench Press');
+   if(bi>=0){
+    if(limited||fatigue.upper)first.exercises.splice(bi,1);
+    else if(benchTech||week>=4){
+     const paused=Boolean(benchTech&&/paused bench/i.test(benchTech.name))||performed('Bench Press','Paused Bench Press');
+     const name=week<=3&&paused?'Close-Grip Bench Press':'Bench Press';
+     first.exercises[bi]=makeSecondary(first.exercises[bi],name,'Bench Press',{sets:week>=4?2:Math.min(3,first.exercises[bi].sets),reps:week>=4?5:6,max:week>=4?5:8,target:week<=3?7:6,fraction:week<=3?(name==='Close-Grip Bench Press'?.60:.65):week===4?.60:.55});
+    }
+   }
+  }
+  return slots;
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
+  coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
   if(!V||!primary||w<1||w>=6)return repairMuscularCoverage(slots,c,prefs,w,storage);
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
-  const protectedSet=(e,slot)=>e.weakPointTechnique===true||e.tmPercent===45||e.name==='Romanian Deadlift'||
+  const protectedSet=(e,slot)=>e.coordinatedSecondary===true||e.weakPointTechnique===true||e.tmPercent===45||e.name==='Romanian Deadlift'||
     (slot.lift===null&&['Bench Press','Pause Squat'].includes(e.name));
   // Preserve technical prescriptions, fixed RDLs, recovery-limited five-day
   // support and athlete-approved next-cycle overrides. Normal baseline is 3.
@@ -2385,6 +2462,17 @@ if(!window.SXAscensionAdaptive){
  }
  function supportTitle(c,prefs,index,week,storage=global.localStorage){
   const profile=supportProfile(c,prefs,index,week,storage);
+  const planned=weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
+  let reviewed=false;
+  try{const cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;reviewed=cycle?.created===c.id&&!!cycle.optimisation}catch(_){}
+  if(reviewed&&week<6){
+   const names=[];
+   if(planned.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)))names.push('Squat');
+   if(planned.some(e=>/^(?:Paused Deadlift|Tempo Deadlift)$/.test(e.name)))names.push('Deadlift');
+   if(planned.some(e=>/^(?:Bench Press|Close-Grip Bench Press|Paused Bench Press)$/.test(e.name)))names.push('Bench');
+   if(names.length)return 'Secondary '+names.join(' & ')+(names.length===1?' & Assistance':'')+' - Week '+week;
+   return profile.role.charAt(0).toUpperCase()+profile.role.slice(1)+' Assistance - Week '+week;
+  }
   const selected=global.SXAscensionSelection?.fourth?.({
    days:prefs.days,lifts:c.lifts,role:profile.role,week,fatigue:profile.fatigue
   });

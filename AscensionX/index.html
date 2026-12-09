@@ -642,6 +642,9 @@ body.sx-asc-workout-view #sxCycleViewDialog .sx-cycle-view-foot > *{
 .sx-cycle-adaptive-weekly-row:last-child{border-bottom:0}
 .sx-cycle-adaptive-weekly-row strong{font-size:12px;color:var(--text)}
 .sx-cycle-adaptive-weekly-row span{font-size:12px;color:var(--muted);line-height:1.5}
+.sx-cycle-support-roadmap{border-top:0;margin-top:12px;padding-top:0}
+.sx-cycle-support-exercises{display:grid;gap:5px;min-width:0}
+.sx-cycle-support-prescription{display:block;overflow-wrap:anywhere}
 #sxCycleManageLiveSnapshot .sx-cycle-adaptive-roster{margin:0 0 14px;background:var(--panel2)}
 #sxCycleManageLiveSnapshot .sx-cycle-adaptive-roster-day{background:var(--panel)}
 @media(max-width:450px){.sx-cycle-adaptive-roster{padding:12px!important}}
@@ -824,7 +827,7 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
  <div id="cycleDetails" class="cycle-details" hidden>
  <div class="eyebrow">THE SIX-WEEK ROADMAP</div><h2>Cycle Overview</h2>
  <div class="card"><div class="row between"><h2 style="margin:0">Weekly prescriptions</h2><span class="pill">PER EXERCISE</span></div><div style="overflow-x:auto"><table class="settable"><thead><tr><th>Week</th><th>Top set</th><th>Back-off sets</th><th>Focus</th></tr></thead><tbody id="cycleTable"></tbody></table></div></div>
- <div class="card"><h2>Lift-specific loading</h2><div class="fields"><div class="field"><label>Select lift</label><select id="cycleLift" onchange="renderCycleLoads()"><option>Back Squat</option><option>Bench Press</option><option>Deadlift</option><option>Overhead Press</option></select></div></div><div id="cycleLoads"></div></div>
+ <div class="card"><h2>Session-specific loading</h2><div class="fields"><div class="field"><label for="cycleLift">Select training day</label><select id="cycleLift" onchange="renderCycleLoads()"></select></div></div><div id="cycleLoads"></div></div>
  <div class="card"><h2>Progression rules</h2><div class="listitem"><div><strong>Progress</strong><div class="tiny">All prescribed work completed, sound technique, RPE within target.</div></div><span class="pill good">+ TM</span></div><div class="listitem"><div><strong>Hold</strong><div class="tiny">Completed, but effort overshot or recovery was poor.</div></div><span class="pill warn">Repeat</span></div><div class="listitem"><div><strong>Reduce</strong><div class="tiny">Missed reps or technique breakdown; review load and recovery.</div></div><span class="pill">− TM</span></div></div>
 </div>
  <div class="card"><h2>Method principles</h2><div class="listitem"><span>01 · Progressive intensity</span><span class="tiny">↑ load</span></div><div class="listitem"><span>02 · Descending reps</span><span class="tiny">↓ reps</span></div><div class="listitem"><span>03 · Managed volume</span><span class="tiny">↓ sets</span></div><div class="listitem"><span>04 · Performance-led progression</span><span class="tiny">Earn it</span></div></div>
@@ -1274,7 +1277,7 @@ function selectCycleStrengthLift(lift){
  $('cycleStrengthTmLabel').textContent='Calculated TM ('+unit()+')';
  $('cycleStrengthPercent').value=String(state.profile.tmPct);
  $('cycleStrengthRoundNote').textContent='TM rounded to '+kg(state.profile.rounding||2.5)+' increments · change rounding in Profile & Setup.';
- if($('cycleLift')){$('cycleLift').value=chosen;renderCycleLoads();}
+ if($('cycleLift')){if(lift&&selectedLifts().includes(chosen))$('cycleLift').value=chosen;renderCycleLoads();}
  updateCycleStrengthPreview();
 }
 function saveCycleStrengthOneRm(){
@@ -2176,8 +2179,63 @@ function renderCycle(){
  $('cycleTable').innerHTML=PLAN.map(p=>`<tr><td><strong>W${p.week}</strong></td><td>${p.deload?'3×5 @ 60%':`1×${p.topReps} @ ${p.topPct}%`}</td><td>${p.backSets?`${p.backSets}×${p.backReps} @ ${p.backPct}%`:'—'}</td><td>${p.name}</td></tr>`).join('');
  renderCycleLoads();
 }
+// Read-only session selector. The saved cycle owns selected lifts and CORE
+// owns assistance-day allocation; the roadmap never creates or saves workouts.
+function cycleRoadmapContext(){
+ const lifts=selectedLifts(),adaptive=window.SXAscensionAdaptive;
+ const cycle=state.cycle.created&&adaptive?.activeCycle?.();
+ const prefs=cycle&&cycle.id===state.cycle.created?adaptive.read(cycle.id):null;
+ const options=lifts.map(lift=>({value:lift,label:lift}));
+ if(prefs?.enabled&&typeof adaptive.weeklyVolumePlan==='function'){
+  const days=Math.max(lifts.length,Number(prefs.days)||lifts.length);
+  for(let index=lifts.length;index<days;index++)
+   options.push({value:'support:'+index,label:'Day '+(index+1)+' – Support',index});
+ }
+ return {lifts,adaptive,cycle,prefs,options};
+}
+function syncCycleRoadmapSelector(context){
+ const select=$('cycleLift'),previous=select.value;
+ const signature=JSON.stringify(context.options.map(o=>[o.value,o.label]));
+ if(select.dataset.roadmapOptions!==signature){
+  const options=context.options.map(item=>{
+   const option=document.createElement('option');
+   option.value=item.value;option.textContent=item.label;return option;
+  });
+  select.replaceChildren(...options);select.dataset.roadmapOptions=signature;
+ }
+ select.value=context.options.some(o=>o.value===previous)?previous:context.options[0]?.value||'';
+ return context.options.find(o=>o.value===select.value)||null;
+}
+function renderCycleSupportRoadmap(context,option){
+ const host=$('cycleLoads'),{adaptive,cycle,prefs}=context;
+ host.replaceChildren();
+ const section=document.createElement('section');section.className='sx-cycle-adaptive-weekly sx-cycle-support-roadmap';
+ const title=document.createElement('h3');title.textContent=option.label+' · Six-week roadmap';section.appendChild(title);
+ const note=document.createElement('p');note.className='tiny';note.textContent='Planned sessions based on current CORE prescriptions and logged performance. Future loads and exercise selection may adapt as you train. Deload or recovery weeks may have no support session.';section.appendChild(note);
+ for(const p of PLAN){
+  const slot=adaptive.weeklyVolumePlan(cycle,prefs,p.week)[option.index];
+  const exercises=Array.isArray(slot?.exercises)?slot.exercises:[];
+  const row=document.createElement('div');row.className='sx-cycle-adaptive-weekly-row';row.dataset.supportWeek=String(p.week);
+  const week=document.createElement('strong');week.textContent='W'+p.week;
+  const detail=document.createElement('div');detail.className='sx-cycle-support-exercises';
+  if(exercises.length){
+   for(const ex of exercises){
+    const line=document.createElement('span');line.className='sx-cycle-support-prescription';
+    line.textContent=adaptive.formatPrescription(ex,{showRpe:true,formatWeight:kg});
+    detail.appendChild(line);
+   }
+  }else{
+   const empty=document.createElement('span');empty.textContent='No support session prescribed · recovery';detail.appendChild(empty);
+  }
+  row.append(week,detail);section.appendChild(row);
+ }
+ host.appendChild(section);
+}
 function renderCycleLoads(){
- const lift=$('cycleLift').value,logs=activeCycleLogs().filter(log=>log.lift===lift);
+ const context=cycleRoadmapContext(),option=syncCycleRoadmapSelector(context);
+ if(!option){$('cycleLoads').textContent='No training days selected.';return;}
+ if(Number.isInteger(option.index)){renderCycleSupportRoadmap(context,option);return;}
+ const lift=option.value,logs=activeCycleLogs().filter(log=>log.lift===lift);
  let adjustmentNote='';
  const rows=PLAN.map(p=>{
   const x=prescribed(lift,p.week),saved=logs.find(log=>Number(log.week)===p.week);
@@ -2477,7 +2535,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=160').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=161').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2491,9 +2549,10 @@ init();
 <script src="../assets/science/evidence-engine.js?v=443"></script>
 <script src="../assets/science/volume-intelligence.js?v=443"></script>
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
-<script src="../assets/ascension/adaptive-set-guidance.js?v=474"></script>
-<script src="../assets/ascension/adaptive-programming.js?v=480"></script>
+<script src="../assets/ascension/adaptive-set-guidance.js?v=497"></script>
+<script src="../assets/ascension/adaptive-programming.js?v=496"></script>
 <script src="../assets/bodybuilding/ascension-companion.js?v=473"></script>
+<script>renderCycleLoads();</script>
 
 <script id="sx-ascension-first-party-route">
 /* First-party AscensionX programme page — no iframe or duplicate cycle. */

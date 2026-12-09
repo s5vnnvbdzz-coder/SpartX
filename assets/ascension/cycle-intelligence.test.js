@@ -191,7 +191,7 @@ check('weekly dedicated coverage survives technique changes, uses conservative d
    const audit=A.coverageAudit(slots,lifts,week);assert(audit.complete,JSON.stringify(audit));
    if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
    else{assert(slots.flatMap(s=>s.exercises).every(e=>e.deloadSupport&&e.sets<=2));}
-   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days>=4)assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'),JSON.stringify(slots[3]));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
+   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days===4)assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'),JSON.stringify(slots[3]));if(days===5)assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary),'Five-day upper support has no established squat slot to displace');assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
   }
  }
  A.save({enabled:true,focus:'strength',days:4},storage);

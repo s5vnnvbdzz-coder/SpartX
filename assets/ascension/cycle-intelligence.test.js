@@ -131,7 +131,7 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
  const {I,storage,window,ctx}=boot({'ascensionx_strength_v1':fresh});
  vm.runInContext(adaptiveSource,ctx,{filename:'adaptive-programming.js'});
  const A=window.SXAscensionAdaptive;A.save({enabled:true,focus:'strength',days:4},storage);
- for(const [lift,name] of [['Back Squat','Tempo Squat'],['Bench Press','Close-Grip Bench Press'],['Deadlift','Paused Deadlift']]){
+ for(const [lift,name] of [['Back Squat','Tempo Squat'],['Bench Press','Close-Grip Bench Press']]){
   const ex=A.plan(lift,1,{},storage).find(e=>e.name===name);
   assert(ex&&ex.weakPointTechnique&&ex.weakPointAdaptive&&ex.sets<=2&&ex.targetRpe===7);
   assert.equal(A.plan(lift,2,{},storage).find(e=>e.name===(lift==='Back Squat'?'Pause Squat':name)&&e.weakPointTechnique).targetRpe,7.5);
@@ -139,7 +139,7 @@ check('approved sticking points replace assistance only, not fixed RDL or deload
   assert(!A.plan(lift,4,{},storage).some(e=>e.weakPointTechnique));
   assert(A.plan(lift,6,{},storage).every(e=>e.deloadSupport&&e.sets<=2&&e.targetRpe===6));
  }
- const dl=A.plan('Deadlift',1,{},storage);assert.equal(dl[0].name,'Romanian Deadlift');assert.equal(dl[0].sets,3);assert.equal(dl[0].tmPercent,45);assert.equal(dl.length,4);assert(dl.some(e=>e.name==='Seated Leg Curl'&&e.sets===3&&e.coverageRestored));
+ const dl=A.plan('Deadlift',1,{},storage);assert.equal(dl[0].name,'Romanian Deadlift');assert.equal(dl[0].sets,3);assert.equal(dl[0].tmPercent,45);assert.equal(dl.length,3);assert(dl.some(e=>e.name==='Seated Leg Curl'&&e.sets===3));assert(!dl.some(e=>e.name==='Paused Deadlift'));const support=A.weeklyVolumePlan(A.activeCycle(storage),A.read(next,storage),1,storage)[3].exercises;assert(support.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary&&e.targetRpe===6&&e.sets<=2),JSON.stringify(support));
  assert.equal(storage.getItem('ascensionx_strength_v1'),fresh);
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['none']},'normal'),null);
  assert.equal(I.techniqueChoice('Deadlift',{'Deadlift':['off-floor']},'limited').working,false);
@@ -191,13 +191,13 @@ check('weekly dedicated coverage survives technique changes, uses conservative d
    const audit=A.coverageAudit(slots,lifts,week);assert(audit.complete,JSON.stringify(audit));
    if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
    else{assert(slots.flatMap(s=>s.exercises).every(e=>e.deloadSupport&&e.sets<=2));}
-   if(week<=3){assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
+   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days>=4)assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary),JSON.stringify(slots[3]));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
   }
  }
  A.save({enabled:true,focus:'strength',days:4},storage);
  const imported=window.SXAscensionCompanion.forImport({source:'AscensionX',cycleId:next,exercise:'Deadlift',week:1,tm:205},[],storage);
- assert(imported.some(e=>e.name==='Paused Deadlift'&&e.sxStrengthSizeCompanion.weakPointTechnique));
- assert(imported.some(e=>e.name==='Seated Leg Curl'&&e.sxStrengthSizeCompanion.coveragePattern==='knee-flexion'&&e.sets.length>=2));
+ assert(!imported.some(e=>e.name==='Paused Deadlift'),'No third primary hinge');
+ assert(imported.some(e=>e.name==='Seated Leg Curl'&&e.sets.length>=2));
  const before=JSON.stringify(storage.snapshot());
  const preview=A.previewOptimisation(JSON.parse(fresh),{inPlace:true,stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':['off-floor']},recovery:'normal',trainingMaxes:{'Back Squat':180,'Bench Press':150,'Deadlift':205}},storage);
  assert(preview.coverage.complete);assert.equal(JSON.stringify(storage.snapshot()),before);

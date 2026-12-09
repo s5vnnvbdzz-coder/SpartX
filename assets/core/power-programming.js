@@ -142,7 +142,12 @@ function scoreCandidate(plan,cfg,start){
 function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
  const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
  candidates.sort((a,b)=>a.issues.length-b.issues.length||a.score-b.score);
- const best=candidates[0];config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length};return best;
+ const top=candidates[0],prior=candidates.find(c=>c.split===config.split);
+ // Preserve a viable active split when estimated improvement is marginal.
+ const retain=start>0&&prior&&prior.issues.length===0&&top.issues.length===0&&prior.score-top.score<=Math.max(1,Math.abs(top.score)*.05);
+ const best=retain?prior:top;
+ config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length,architecture:{selected:best.split,previous:prior?.split||null,reason:best.issues.length?'No valid candidate; review validation errors.':retain?'Existing viable structure retained; estimated improvement is marginal.':'Lowest heuristic penalty among candidates with the fewest validation issues.',heuristic:true,candidates:candidates.map(c=>({split:c.split,score:Number(c.score.toFixed(2)),issues:c.issues.slice()}))}};
+ return best;
 }
 
 // Persist achieved loads, not suggestions; use comparable primary/secondary exposures.

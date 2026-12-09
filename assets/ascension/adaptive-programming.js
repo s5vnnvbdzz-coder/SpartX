@@ -1081,6 +1081,30 @@
   const prefs={...read(active.id,storage),focus,...(context?.prefs||{})};
   return weeklyVolumePlan(active,prefs,week,storage).find(s=>s.lift===lift)?.exercises||[];
  }
+ // Report the actual weekly planner; count distinct sessions, not variations.
+ function architectureReport(week=null,storage=global.localStorage){
+  const c=activeCycle(storage);if(!c)return null;
+  const prefs=read(c.id,storage);if(!prefs.enabled||prefs.days<c.lifts.length)return null;
+  const w=week==null?Math.min(...c.lifts.map(l=>weekFor(c,l))):Number(week);
+  if(!Number.isInteger(w)||w<1||w>6)return null;
+  const slots=weeklyVolumePlan(c,prefs,w,storage),coverage=coverageAudit(slots,c.lifts,w);
+  const family=e=>{
+   if(e.unilateral)return null;const k=norm(e.name);
+   if(/^(?:back|pause|paused|tempo|front|box|safetybar)squat$/.test(k))return 'Back Squat';
+   if(/^(?:benchpress|pausedbenchpress|closegripbenchpress|spotopress|pinbenchpress)$/.test(k))return 'Bench Press';
+   if(/^(?:deadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift)$/.test(k))return 'Deadlift';
+   if(/^(?:overheadpress|pausedoverheadpress)$/.test(k))return 'Overhead Press';
+   return null;
+  };
+  const days=slots.map((s,index)=>({day:index+1,primary:s.lift||null,exercises:[...(s.lift?[{name:s.lift}]:[]),...s.exercises].map(e=>({name:e.name,family:family(e),sets:e.sets??null,technical:!!(e.weakPointTechnique||e.coordinatedSecondary)}))}));
+  const exposure=c.lifts.map(lift=>({lift,days:days.filter(d=>d.exercises.some(e=>e.family===lift||d.primary===lift)).map(d=>d.day)}));
+  const decisions=slots.flatMap((s,index)=>s.exercises.flatMap(e=>e.architectureDecision?[{day:index+1,exercise:e.name,...e.architectureDecision}]:[]));
+  const issues=[];
+  for(const row of coverage.checks)if(row.status==='gap')issues.push('Dedicated '+row.pattern+' coverage below planning floor.');
+  for(const d of days)for(const lift of c.lifts)if(d.exercises.filter(e=>e.family===lift).length>2)issues.push('Day '+d.day+': more than two '+lift+' variations.');
+  for(const row of exposure)if(!row.days.length)issues.push('Missing primary '+row.lift+' exposure.');
+  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
+ }
  function supportExercises(c,prefs,index,week,storage=global.localStorage){
   return weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
  }
@@ -1455,7 +1479,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

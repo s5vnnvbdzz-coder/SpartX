@@ -2482,6 +2482,30 @@ if(!window.SXAscensionAdaptive){
   const prefs={...read(active.id,storage),focus,...(context?.prefs||{})};
   return weeklyVolumePlan(active,prefs,week,storage).find(s=>s.lift===lift)?.exercises||[];
  }
+ // Report the actual weekly planner; count distinct sessions, not variations.
+ function architectureReport(week=null,storage=global.localStorage){
+  const c=activeCycle(storage);if(!c)return null;
+  const prefs=read(c.id,storage);if(!prefs.enabled||prefs.days<c.lifts.length)return null;
+  const w=week==null?Math.min(...c.lifts.map(l=>weekFor(c,l))):Number(week);
+  if(!Number.isInteger(w)||w<1||w>6)return null;
+  const slots=weeklyVolumePlan(c,prefs,w,storage),coverage=coverageAudit(slots,c.lifts,w);
+  const family=e=>{
+   if(e.unilateral)return null;const k=norm(e.name);
+   if(/^(?:back|pause|paused|tempo|front|box|safetybar)squat$/.test(k))return 'Back Squat';
+   if(/^(?:benchpress|pausedbenchpress|closegripbenchpress|spotopress|pinbenchpress)$/.test(k))return 'Bench Press';
+   if(/^(?:deadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift)$/.test(k))return 'Deadlift';
+   if(/^(?:overheadpress|pausedoverheadpress)$/.test(k))return 'Overhead Press';
+   return null;
+  };
+  const days=slots.map((s,index)=>({day:index+1,primary:s.lift||null,exercises:[...(s.lift?[{name:s.lift}]:[]),...s.exercises].map(e=>({name:e.name,family:family(e),sets:e.sets??null,technical:!!(e.weakPointTechnique||e.coordinatedSecondary)}))}));
+  const exposure=c.lifts.map(lift=>({lift,days:days.filter(d=>d.exercises.some(e=>e.family===lift||d.primary===lift)).map(d=>d.day)}));
+  const decisions=slots.flatMap((s,index)=>s.exercises.flatMap(e=>e.architectureDecision?[{day:index+1,exercise:e.name,...e.architectureDecision}]:[]));
+  const issues=[];
+  for(const row of coverage.checks)if(row.status==='gap')issues.push('Dedicated '+row.pattern+' coverage below planning floor.');
+  for(const d of days)for(const lift of c.lifts)if(d.exercises.filter(e=>e.family===lift).length>2)issues.push('Day '+d.day+': more than two '+lift+' variations.');
+  for(const row of exposure)if(!row.days.length)issues.push('Missing primary '+row.lift+' exposure.');
+  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
+ }
  function supportExercises(c,prefs,index,week,storage=global.localStorage){
   return weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
  }
@@ -2856,7 +2880,7 @@ if(!window.SXAscensionAdaptive){
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);
@@ -3884,7 +3908,12 @@ function scoreCandidate(plan,cfg,start){
 function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
  const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
  candidates.sort((a,b)=>a.issues.length-b.issues.length||a.score-b.score);
- const best=candidates[0];config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length};return best;
+ const top=candidates[0],prior=candidates.find(c=>c.split===config.split);
+ // Preserve a viable active split when estimated improvement is marginal.
+ const retain=start>0&&prior&&prior.issues.length===0&&top.issues.length===0&&prior.score-top.score<=Math.max(1,Math.abs(top.score)*.05);
+ const best=retain?prior:top;
+ config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length,architecture:{selected:best.split,previous:prior?.split||null,reason:best.issues.length?'No valid candidate; review validation errors.':retain?'Existing viable structure retained; estimated improvement is marginal.':'Lowest heuristic penalty among candidates with the fewest validation issues.',heuristic:true,candidates:candidates.map(c=>({split:c.split,score:Number(c.score.toFixed(2)),issues:c.issues.slice()}))}};
+ return best;
 }
 
 // Persist achieved loads, not suggestions; use comparable primary/secondary exposures.

@@ -218,6 +218,11 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
  };
  const {A,storage,plan}=make();
  const snapshot=JSON.stringify(storage.snapshot());
+ const report=A.architectureReport(1,storage);
+ assert.equal(report.readOnly,true);assert.equal(report.exposure.find(x=>x.lift==='Back Squat').days.length,2);
+ assert.equal(report.exposure.find(x=>x.lift==='Bench Press').days.length,2);
+ assert.equal(report.exposure.find(x=>x.lift==='Deadlift').days.length,1);
+ assert.equal(report.issues.length,0);assert.equal(JSON.stringify(storage.snapshot()),snapshot);
  const support=w=>plan(w)[3].exercises;
  assert(support(1).some(e=>e.name==='Pause Squat'&&e.targetRpe===6));
  assert(support(2).some(e=>e.name==='Back Squat'&&e.targetRpe===6));

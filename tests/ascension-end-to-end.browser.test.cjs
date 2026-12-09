@@ -312,7 +312,8 @@ async function run(type,device){
    const api=window.SXAscensionAdaptive,companion=window.SXAscensionCompanion;
    const squat=api.plan('Back Squat',1),bench=api.plan('Bench Press',1),deadlift=api.plan('Deadlift',1);
    const imported=companion.forImport({source:'AscensionX',cycleId:saved.cycle.created,exercise:'Back Squat',week:1,tm:saved.cycle.trainingMaxes['Back Squat']});
-   return {saved,squat,bench,deadlift,imported};
+   const support=api.schedule().slots.find(s=>s.kind==='support');
+   return {saved,squat,bench,deadlift,imported,support};
   });
   assert.equal(renewed.saved.cycle.previousCycleId,before.cycle.created);
   assert.equal(renewed.saved.cycle.currentWeek,1);
@@ -320,8 +321,11 @@ async function run(type,device){
   assert.deepEqual(renewed.saved.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
   assert(renewed.squat.some(e=>e.name==='Tempo Squat'&&e.weakPointTechnique));
   assert(renewed.bench.some(e=>e.name==='Paused Bench Press'&&e.weakPointTechnique));
-  assert(renewed.deadlift.some(e=>e.name==='Paused Deadlift'&&e.weakPointTechnique));
-  assert(renewed.deadlift.some(e=>e.name==='Seated Leg Curl'&&e.coverageRestored&&e.sets>=2));
+  assert(!renewed.deadlift.some(e=>e.name==='Paused Deadlift'),'No third hinge on primary day');
+  assert(renewed.deadlift.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));
+  assert(renewed.deadlift.some(e=>e.name==='Seated Leg Curl'&&e.sets>=2));
+  assert(renewed.support?.exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary&&e.targetRpe===6&&e.sets<=2));
+  assert(renewed.support?.exercises.some(e=>e.name==='Close-Grip Bench Press'&&e.targetRpe===7));
   assert(renewed.squat.some(e=>e.name==='Leg Extension'&&e.sets>=2));
   assert(renewed.bench.some(e=>e.name==='Cable Crossover'&&e.sets>=2));
   const technique=renewed.imported.find(e=>e.name==='Tempo Squat');

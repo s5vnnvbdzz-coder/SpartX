@@ -71,5 +71,41 @@ try:
  wait.until(lambda _:run("return document.querySelector('#sxHubRegressionFixture .sx-programme-next').textContent")=='Next: Secondary Squat & Bench - Week 2')
  run("document.getElementById('sxHubRegressionFixture').remove()")
  print('PASS: mobile Training Hub card border and redundant week labels',flush=True)
+ # Actual View Cycle route with the athlete's selected SBD lifts.
+ run("""
+   const id='2026-12-01T00:00:00Z',lifts=['Back Squat','Bench Press','Deadlift'];
+   localStorage.setItem('ascensionx_strength_v1',JSON.stringify({
+    profile:{max:{'Back Squat':185,'Bench Press':160,'Deadlift':215,'Overhead Press':105},tmPct:95,rounding:2.5,unit:'kg'},
+    cycle:{created:id,currentWeek:1,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1])),accessories:{},trainingMaxes:{'Back Squat':175,'Bench Press':155,'Deadlift':202.5}},
+    logs:[],metrics:[],draft:null,theme:'dark',prestige:{level:0,xpOffset:0}
+   }));
+   localStorage.setItem('sx_ascension_adaptive_v1',JSON.stringify({[id]:{enabled:true,focus:'strength',days:4}}));
+ """)
+ driver.get('http://127.0.0.1:8765/AscensionX/?sxIntegrated=1&from=workout&mode=view')
+ wait.until(lambda _:run("return !!window.SXAscensionAdaptive && !!document.querySelector('#cycleLift option[value=\"support:3\"]')"))
+ def choices():
+  return run("return [...document.getElementById('cycleLift').options].map(o=>o.value)")
+ def choose(value):
+  run("const s=document.getElementById('cycleLift');s.value=arguments[0];s.dispatchEvent(new Event('change',{bubbles:true}))",value)
+ sbd=['Back Squat','Bench Press','Deadlift']
+ assert choices()==sbd+['support:3'],choices()
+ before=run("return [localStorage.getItem('ascensionx_strength_v1'),localStorage.getItem('sx_ascension_adaptive_v1'),localStorage.getItem('spartx_db')]")
+ choose('support:3')
+ assert run("return document.querySelectorAll('[data-support-week]').length")==6
+ assert run("return document.querySelector('[data-support-week=\"1\"] .sx-cycle-support-prescription').textContent.includes('RPE')")
+ assert run("return document.querySelector('[data-support-week=\"6\"]').textContent.includes('No support session prescribed')")
+ assert run("return [localStorage.getItem('ascensionx_strength_v1'),localStorage.getItem('sx_ascension_adaptive_v1'),localStorage.getItem('spartx_db')]")==before
+ run("const c=window.SXAscensionAdaptive.activeCycle();window.SXAscensionAdaptive.save({days:5});renderCycleLoads()")
+ assert choices()==sbd+['support:3','support:4'],choices()
+ choose('support:4')
+ assert run("return document.querySelectorAll('[data-support-week]').length")==6
+ assert run("return document.querySelector('.sx-cycle-support-roadmap h3').textContent.includes('Day 5')")
+ choose('Bench Press')
+ assert run("return document.querySelector('#cycleLoads table').textContent.includes('Main load')")
+ run("window.SXAscensionAdaptive.save({days:3});renderCycleLoads()")
+ assert choices()==sbd,choices()
+ run("state.cycle.exercises.push('Overhead Press');persist(false);window.SXAscensionAdaptive.save({days:5});renderCycleLoads()")
+ assert choices()==sbd+['Overhead Press','support:4'],choices()
+ print('PASS: View Cycle follows selected lifts and actual 3/4/5-day plans, six-week support roadmaps and read-only selection',flush=True)
 finally:
  driver.quit()

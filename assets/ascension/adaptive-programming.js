@@ -884,6 +884,27 @@
   return {slots,coverage:coverageAudit(slots,lifts,1)};
  }
 
+ // A stable, evidence-labelled architecture choice. Athlete-approved weak
+ // points are review inputs, not proof of stagnation. Retain the established
+ // squat exposure when priorities conflict or evidence is absent.
+ function supportArchitecture(opt,c,hasSquat,hasPull){
+  const selected=lift=>Array.isArray(opt?.stickingPoints?.[lift])&&opt.stickingPoints[lift].some(x=>x&&x!=='none');
+  const squatPriority=selected('Back Squat'),pullPriority=selected('Deadlift');
+  const candidates=[
+   {lift:'Back Squat',eligible:hasSquat,score:2+(squatPriority?3:0),reason:'Established secondary squat exposure; '+(squatPriority?'approved squat technical priority.':'continuity preferred when evidence is incomplete.')},
+   {lift:'Deadlift',eligible:hasPull&&pullPriority,score:pullPriority?3:0,reason:'Approved deadlift technical priority; no additional heavy primary work.'}
+  ];
+  const winner=candidates.filter(x=>x.eligible).sort((a,b)=>b.score-a.score)[0]||null;
+  return {winner:winner?.lift||null,candidates,heuristic:true,reason:winner?.reason||'No eligible technical support slot.'};
+ }
+ // Stable priority ordering: preserve the original order within each tier.
+ // Only explicitly prescribed barbell technique and secondary work moves;
+ // unilateral assistance is not treated as a competition-lift variation.
+ function sequenceTechnical(slots){
+  const tier=e=>e.coordinatedSecondary||e.weakPointTechnique&&!e.unilateral&&/^(?:pause|paused|tempo|closegrip|back|front|box|safetybar|deficit|block|pin|spoto|bench|deadlift|overhead)/.test(norm(e.name))?0:1;
+  for(const slot of slots)slot.exercises=slot.exercises.map((e,i)=>({e,i})).sort((a,b)=>tier(a.e)-tier(b.e)||a.i-b.i).map(x=>x.e);
+  return slots;
+ }
  // Coordinated Exposure Programming: whole-week, read-only assistance
  // allocation. Never changes primary prescriptions or saved workouts.
  function coordinateExposures(slots,c,prefs,week,storage){
@@ -916,6 +937,7 @@
    item.evidence=history?.evidence||null;return item;
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
+  const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),Boolean(deadTech&&/deadlift/i.test(deadTech.name)));
   // Main deadlift + fixed RDL already use the two hinge slots. Restore the
   // direct leg curl and allocate a weak-point pull to a recovered support day.
   if(deadTech&&/deadlift/i.test(deadTech.name)){
@@ -929,17 +951,18 @@
     const i=first.exercises.findIndex(squatPattern);
     const ex=makeSecondary(deadTech,deadTech.name,'Deadlift',{sets:Math.min(2,deadTech.sets),reps:deadTech.targetReps||3,target:6,fraction:.40});
     ex.reason+=' '+deadTech.reason+' Moved from primary deadlift day; fixed RDL and leg curl retained.';
-    if(i>=0){first.exercises.splice(i,1,ex);moved=true;}
-    else if(first.exercises.length<=5){first.exercises.unshift(ex);moved=true;}
+    if(i>=0&&architecture.winner==='Deadlift'){ex.architectureDecision=architecture;ex.reason+=' '+architecture.reason;first.exercises.splice(i,1,ex);moved=true;}
+    else if(i<0&&architecture.winner==='Deadlift'&&first.exercises.length<=5){ex.architectureDecision=architecture;first.exercises.unshift(ex);moved=true;}
    }
    if(!moved){
     const cue=global.SXAscensionCycleIntelligence?.approvedTechnique?.(c.id,'Deadlift',storage,week)?.cue;
-    dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':'deferred: no suitable recovered support slot.')+(cue?' Primary deadlift technique cue: '+cue:'');
+    dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':(architecture.winner==='Back Squat'?'deferred: secondary squat exposure retained after comparing approved technical priorities.':'deferred: no suitable recovered support slot.'))+(cue?' Primary deadlift technique cue: '+cue:'');
    }
   }
   if(first){
    const si=first.exercises.findIndex(squatPattern);
    if(si>=0){
+    first.exercises[si].architectureDecision=architecture;
     if(limited||fatigue.lower||profile.shortNext)first.exercises.splice(si,1);
     else if(squatTech||week>=4){
      const paused=Boolean(squatTech&&/pause/i.test(squatTech.name))||performed('Back Squat','Pause Squat');
@@ -947,6 +970,8 @@
      first.exercises[si]=makeSecondary(first.exercises[si],name,'Back Squat',{sets:week>=4?2:Math.min(3,first.exercises[si].sets),reps:4,target:6,fraction:week<=3?.60:week===4?.55:.50});
     }
    }
+   const retained=first.exercises.find(squatPattern);
+   if(retained&&architecture.winner==='Back Squat'){retained.architectureDecision=architecture;retained.reason+=' '+architecture.reason;}
    const bi=first.exercises.findIndex(e=>e.name==='Bench Press');
    if(bi>=0){
     if(limited||fatigue.upper)first.exercises.splice(bi,1);
@@ -966,7 +991,7 @@
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return repairMuscularCoverage(slots,c,prefs,w,storage);
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -1007,7 +1032,7 @@
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return repairMuscularCoverage(slots,c,prefs,w,storage);
+  return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read

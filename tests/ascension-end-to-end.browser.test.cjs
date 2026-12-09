@@ -324,7 +324,9 @@ async function run(type,device){
   assert(!renewed.deadlift.some(e=>e.name==='Paused Deadlift'),'No third hinge on primary day');
   assert(renewed.deadlift.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));
   assert(renewed.deadlift.some(e=>e.name==='Seated Leg Curl'&&e.sets>=2));
-  assert(renewed.support?.exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary&&e.targetRpe===6&&e.sets<=2));
+  assert(renewed.support?.exercises.some(e=>e.name==='Pause Squat'&&e.coordinatedSecondary&&e.targetRpe===6));
+  assert(!renewed.support?.exercises.some(e=>e.name==='Paused Deadlift'));
+  assert.equal(renewed.bench[0].name,'Paused Bench Press');
   assert(renewed.support?.exercises.some(e=>e.name==='Close-Grip Bench Press'&&e.targetRpe===7));
   assert(renewed.squat.some(e=>e.name==='Leg Extension'&&e.sets>=2));
   assert(renewed.bench.some(e=>e.name==='Cable Crossover'&&e.sets>=2));

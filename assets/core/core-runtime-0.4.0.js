@@ -2285,6 +2285,27 @@ if(!window.SXAscensionAdaptive){
   return {slots,coverage:coverageAudit(slots,lifts,1)};
  }
 
+ // A stable, evidence-labelled architecture choice. Athlete-approved weak
+ // points are review inputs, not proof of stagnation. Retain the established
+ // squat exposure when priorities conflict or evidence is absent.
+ function supportArchitecture(opt,c,hasSquat,hasPull){
+  const selected=lift=>Array.isArray(opt?.stickingPoints?.[lift])&&opt.stickingPoints[lift].some(x=>x&&x!=='none');
+  const squatPriority=selected('Back Squat'),pullPriority=selected('Deadlift');
+  const candidates=[
+   {lift:'Back Squat',eligible:hasSquat,score:2+(squatPriority?3:0),reason:'Established secondary squat exposure; '+(squatPriority?'approved squat technical priority.':'continuity preferred when evidence is incomplete.')},
+   {lift:'Deadlift',eligible:hasPull&&pullPriority,score:pullPriority?3:0,reason:'Approved deadlift technical priority; no additional heavy primary work.'}
+  ];
+  const winner=candidates.filter(x=>x.eligible).sort((a,b)=>b.score-a.score)[0]||null;
+  return {winner:winner?.lift||null,candidates,heuristic:true,reason:winner?.reason||'No eligible technical support slot.'};
+ }
+ // Stable priority ordering: preserve the original order within each tier.
+ // Only explicitly prescribed barbell technique and secondary work moves;
+ // unilateral assistance is not treated as a competition-lift variation.
+ function sequenceTechnical(slots){
+  const tier=e=>e.coordinatedSecondary||e.weakPointTechnique&&!e.unilateral&&/^(?:pause|paused|tempo|closegrip|back|front|box|safetybar|deficit|block|pin|spoto|bench|deadlift|overhead)/.test(norm(e.name))?0:1;
+  for(const slot of slots)slot.exercises=slot.exercises.map((e,i)=>({e,i})).sort((a,b)=>tier(a.e)-tier(b.e)||a.i-b.i).map(x=>x.e);
+  return slots;
+ }
  // Coordinated Exposure Programming: whole-week, read-only assistance
  // allocation. Never changes primary prescriptions or saved workouts.
  function coordinateExposures(slots,c,prefs,week,storage){
@@ -2317,6 +2338,7 @@ if(!window.SXAscensionAdaptive){
    item.evidence=history?.evidence||null;return item;
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
+  const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),Boolean(deadTech&&/deadlift/i.test(deadTech.name)));
   // Main deadlift + fixed RDL already use the two hinge slots. Restore the
   // direct leg curl and allocate a weak-point pull to a recovered support day.
   if(deadTech&&/deadlift/i.test(deadTech.name)){
@@ -2330,17 +2352,18 @@ if(!window.SXAscensionAdaptive){
     const i=first.exercises.findIndex(squatPattern);
     const ex=makeSecondary(deadTech,deadTech.name,'Deadlift',{sets:Math.min(2,deadTech.sets),reps:deadTech.targetReps||3,target:6,fraction:.40});
     ex.reason+=' '+deadTech.reason+' Moved from primary deadlift day; fixed RDL and leg curl retained.';
-    if(i>=0){first.exercises.splice(i,1,ex);moved=true;}
-    else if(first.exercises.length<=5){first.exercises.unshift(ex);moved=true;}
+    if(i>=0&&architecture.winner==='Deadlift'){ex.architectureDecision=architecture;ex.reason+=' '+architecture.reason;first.exercises.splice(i,1,ex);moved=true;}
+    else if(i<0&&architecture.winner==='Deadlift'&&first.exercises.length<=5){ex.architectureDecision=architecture;first.exercises.unshift(ex);moved=true;}
    }
    if(!moved){
     const cue=global.SXAscensionCycleIntelligence?.approvedTechnique?.(c.id,'Deadlift',storage,week)?.cue;
-    dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':'deferred: no suitable recovered support slot.')+(cue?' Primary deadlift technique cue: '+cue:'');
+    dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':(architecture.winner==='Back Squat'?'deferred: secondary squat exposure retained after comparing approved technical priorities.':'deferred: no suitable recovered support slot.'))+(cue?' Primary deadlift technique cue: '+cue:'');
    }
   }
   if(first){
    const si=first.exercises.findIndex(squatPattern);
    if(si>=0){
+    first.exercises[si].architectureDecision=architecture;
     if(limited||fatigue.lower||profile.shortNext)first.exercises.splice(si,1);
     else if(squatTech||week>=4){
      const paused=Boolean(squatTech&&/pause/i.test(squatTech.name))||performed('Back Squat','Pause Squat');
@@ -2348,6 +2371,8 @@ if(!window.SXAscensionAdaptive){
      first.exercises[si]=makeSecondary(first.exercises[si],name,'Back Squat',{sets:week>=4?2:Math.min(3,first.exercises[si].sets),reps:4,target:6,fraction:week<=3?.60:week===4?.55:.50});
     }
    }
+   const retained=first.exercises.find(squatPattern);
+   if(retained&&architecture.winner==='Back Squat'){retained.architectureDecision=architecture;retained.reason+=' '+architecture.reason;}
    const bi=first.exercises.findIndex(e=>e.name==='Bench Press');
    if(bi>=0){
     if(limited||fatigue.upper)first.exercises.splice(bi,1);
@@ -2367,7 +2392,7 @@ if(!window.SXAscensionAdaptive){
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return repairMuscularCoverage(slots,c,prefs,w,storage);
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -2408,7 +2433,7 @@ if(!window.SXAscensionAdaptive){
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return repairMuscularCoverage(slots,c,prefs,w,storage);
+  return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read
@@ -2494,7 +2519,1195 @@ if(!window.SXAscensionAdaptive){
     if(links.length)return links.every(l=>l.cycleId===c.id&&Number(l.week)===week&&String(l.day).toUpperCase()===day);
     if(ex.some(e=>e.ascensionLink||e.bodybuildingLink||e.sxStrengthSizeCompanion)||read(c.id,storage).days!==4||day!=='SAT')return false;
     const name=String(s.name||'').trim().replace(/[–—·]/g,'-');
-    return new RegExp('^(?:(?:Upper|Lower|Balanced|Adaptive) Assistance|Secondary Squat & Bench|Secondary Bench & Assistance|Secondary Squat & Assistance)\\s*-\\s*Week\\s+'+week+'$','i').test(name);
+    return new RegExp('^(?:(?:Upper|Lower|Balanced|Adaptive) Assistance|Secondary Squat & Bench|Secondary Bench & Assistance|Secondary Squat & Assistance)\\s*-\\s*Week\\s+'+week+'
+}
+/* AscensionX2/engine.js */
+if(!window.SX2Engine){
+/* AscensionX 2.0 — independent PR-first development engine.
+ * This file never reads, writes, imports or changes classic AscensionX data.
+ * Percentages, workload and fatigue rules are provisional coaching heuristics.
+ */
+(function(root){
+'use strict';
+const VERSION='2.0-dev.3';
+const LIFTS=['Back Squat','Bench Press','Deadlift'];
+const DAYS=['Squat','Bench Press','Deadlift','Secondary Squat & Bench','Upper Assistance'];
+const round=(n,step=2.5)=>Math.max(step,Math.round(n/step)*step);
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const number=(v,lo,hi,name)=>{const n=Number(v);if(v===''||v==null||!Number.isFinite(n)||n<lo||n>hi)throw Error(name+' must be between '+lo+' and '+hi+'.');return n;};
+const entry=(pct,reps,backPct,backSets,backReps,rpe,phase)=>({pct,reps,backPct,backSets,backReps,rpe,phase});
+const CONFIG={
+ 4:[entry(.75,5,.68,3,5,7,'Foundation'),entry(.84,3,.76,3,3,7.5,'Strength'),entry(.91,1,.80,2,2,8,'Peak practice'),entry(0,0,0,0,0,0,'Assessment')],
+ 8:[entry(.74,5,.68,3,5,7,'Volume'),entry(.78,5,.72,3,5,7.5,'Volume'),entry(.82,4,.75,3,4,7.5,'Build'),entry(.60,5,.55,0,5,6,'Deload'),entry(.85,3,.78,3,3,8,'Strength'),entry(.88,2,.81,2,3,8,'Strength'),entry(.93,1,.82,2,2,8,'Peak practice'),entry(0,0,0,0,0,0,'Assessment')],
+ 12:[entry(.74,5,.67,3,5,7,'Volume'),entry(.775,5,.70,3,5,7.5,'Volume'),entry(.80,4,.73,3,4,7.5,'Volume'),entry(.60,5,.55,0,5,6,'Deload'),entry(.825,4,.76,3,4,7.5,'Build'),entry(.85,3,.79,3,3,8,'Strength'),entry(.875,3,.81,2,3,8,'Strength'),entry(.65,3,.60,0,3,6,'Recovery'),entry(.90,2,.84,2,2,8,'Intensification'),entry(.94,1,.86,2,2,8,'Heavy singles'),entry(.78,2,.70,1,2,6.5,'Taper'),entry(0,0,0,0,0,0,'Assessment')]
+};
+function normalize(raw){
+ if(!raw||typeof raw!=='object')throw Error('Enter the athlete details.');
+ const weeks=number(raw.weeks,4,12,'Cycle length');if(!CONFIG[weeks])throw Error('Choose 4, 8 or 12 weeks.');
+ const days=number(raw.days,3,5,'Training days');if(!Number.isInteger(days))throw Error('Training days must be whole.');
+ const maxes={},goals={};for(const lift of LIFTS){
+  maxes[lift]=number(raw.maxes&&raw.maxes[lift],30,500,lift+' 1RM');
+  goals[lift]=number(raw.goals&&raw.goals[lift],30,550,lift+' goal');
+  if(goals[lift]<=maxes[lift])throw Error(lift+' PR goal must exceed your recorded 1RM.');
+ }
+ const step=number(raw.step==null?2.5:raw.step,0.5,5,'Plate increment');
+ const weekMinutes=number(raw.minutes==null?105:raw.minutes,45,180,'Session minutes');
+ const sleep=number(raw.sleep==null?7:raw.sleep,3,12,'Average sleep');
+ const recovery=['good','normal','limited'].includes(raw.recovery)?raw.recovery:'normal';
+ const equipment=['full','basic'].includes(raw.equipment)?raw.equipment:'full';
+ const choices={
+  'Back Squat':['out-of-hole','hips-first','torso','knees','depth'],
+  'Bench Press':['off-chest','midpoint','lockout','bar-path','tightness'],
+  'Deadlift':['off-floor','knees','lockout','back-position','tension']
+ };
+ const weakPoints={};for(const lift of LIFTS){
+  weakPoints[lift]=(Array.isArray(raw.weakPoints&&raw.weakPoints[lift])?raw.weakPoints[lift]:[])
+   .filter((v,i,a)=>choices[lift].includes(v)&&a.indexOf(v)===i);
+ }
+ const optional=(value,min,max,label)=>value==null||value===''?null:number(value,min,max,label);
+ const choice=(value,values,fallback)=>values.includes(value)?value:fallback;
+ const age=optional(raw.age,18,90,'Age');
+ const bodyweight=optional(raw.bodyweight,30,350,'Bodyweight');
+ const height=optional(raw.height,100,250,'Height');
+ const experience=choice(raw.experience,['beginner','intermediate','advanced'],'intermediate');
+ const job=choice(raw.job,['low','moderate','high'],'moderate');
+ const nutrition=choice(raw.nutrition,['deficit','maintenance','surplus'],'maintenance');
+ const activity=choice(raw.activity,['low','moderate','high'],'low');
+ const focus=choice(raw.focus,['strength','balanced'],'strength');
+ const allowed=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ const availability=Array.isArray(raw.availability)?allowed.filter(x=>raw.availability.includes(x)):[];
+ const trainingDays=Array.isArray(raw.trainingDays)?raw.trainingDays.filter(x=>allowed.includes(x)):[];
+ if(trainingDays.length&&
+   (trainingDays.length!==days||new Set(trainingDays).size!==days||trainingDays.some(x=>!availability.includes(x))))
+  throw Error('Training-day schedule must use '+days+' distinct available days.');
+ return {weeks,days,maxes,goals,step,minutes:weekMinutes,sleep,recovery,equipment,weakPoints,
+  age,bodyweight,height,experience,job,nutrition,activity,focus,availability,trainingDays};
+}
+function makeSet(type,kg,reps,rpe){return {type,kg,reps,rpe};}
+function main(lift,p,cfg,week){
+ const max=p.maxes[lift],step=p.step;
+ const phase=cfg.phase;
+ const pct=lift==='Deadlift'&&['Volume','Build'].includes(phase)?cfg.pct-.015:cfg.pct;
+ const mainKg=round(max*pct,step);
+ const backKg=round(max*cfg.backPct,step);
+ const warm=[.40,.55,.70,.85].map((ratio,i)=>makeSet('warmup',round(mainKg*ratio,step),[5,3,2,1][i]))
+  .filter((x,i,arr)=>x.kg<mainKg&&(i===0||x.kg>arr[i-1].kg));
+ const sets=[...warm,makeSet('top',mainKg,cfg.reps,cfg.rpe),
+  ...Array.from({length:cfg.backSets},()=>makeSet('backdown',Math.min(mainKg,backKg),cfg.backReps,Math.min(cfg.rpe,7.5)))];
+ return {name:lift,role:'primary',sets,rest:240,
+  rationale:'Competition-lift practice, phase-specific loading and top-set RPE used for review.'};
+}
+function support(name,sets,reps,rpe,reason){
+ return {name,role:'accessory',sets:Array.from({length:sets},()=>makeSet('work',null,reps,rpe)),rest:90,rationale:reason};
+}
+function variant(name,kg,sets,reps){
+ return {name,role:'secondary',sets:Array.from({length:sets},()=>makeSet('work',kg,reps,7)),rest:180,rationale:'Submaximal technical exposure; stop or adjust if the movement causes discomfort.'};
+}
+function addDay(label,items){return {name:label,exercises:items};}
+function workload(cfg,p){
+ const recovering=['Deload','Recovery','Taper','Assessment'].includes(cfg.phase);
+ // A high-activity job, high training-adjacent activity, or calorie deficit
+ // warrants a conservative initial assistance dose. Normal recovery does not
+ // lose sets solely because the athlete has a moderately physical job.
+ const lower=p.recovery==='limited'||p.sleep<6||p.job==='high'||
+  p.activity==='high'||p.nutrition==='deficit'||p.experience==='beginner';
+ return recovering?1:lower?2:3;
+}
+function weekPlan(p,index){
+ const w=index+1,cfg=CONFIG[p.weeks][index],phase=cfg.phase;
+ if(phase==='Assessment'){
+  const attempts={};
+  for(const lift of LIFTS){
+   const max=p.maxes[lift],goal=p.goals[lift],step=p.step;
+   const opener=round(max*.92,step),second=round(max*.99,step);
+   const third=Math.max(second+step,Math.min(goal,round(max*1.035,step)));
+   attempts[lift]={opener,second,third,goal,previousMax:max};
+  }
+  return {week:w,phase,assessment:true,attempts,
+   explanation:'Optional PR assessment, not an automatic maximum test. Attempt selection depends on warm-ups, bar speed, technique and readiness.',
+   sessions:[addDay('Test or submaximal assessment',LIFTS.map(lift=>({
+    name:lift,role:'assessment',
+    sets:[makeSet('opener',attempts[lift].opener,1,7.5),makeSet('second',attempts[lift].second,1,8.5),makeSet('candidate',attempts[lift].third,1,null)],
+    rest:300,rationale:'Candidate attempts only; never automatically attempt the third lift.'
+   })))]};
+ }
+ const n=workload(cfg,p),lean=['Deload','Recovery','Taper'].includes(phase);
+ const squat=main('Back Squat',p,cfg,w);
+ const bench=main('Bench Press',p,cfg,w);
+ const deadlift=main('Deadlift',p,cfg,w);
+ const squatWeak=p.weakPoints['Back Squat'];
+ const benchWeak=p.weakPoints['Bench Press'];
+ const quad=p.equipment==='full'?(squatWeak.includes('out-of-hole')?'Leg Press':'Hack Squat'):'Bulgarian Split Squat';
+ const chest=p.equipment==='full'?
+  (p.focus==='balanced'?'Incline Dumbbell Press':'Machine Chest Press'):
+  'Neutral-Grip Dumbbell Press';
+ const core=p.equipment==='full'?'Cable Crunch':'Dead Bug';
+ const arm=p.equipment==='full'?'Triceps Pushdown':'Dumbbell Triceps Extension';
+ const rows=p.equipment==='full'?'Chest-Supported Row':'Dumbbell Row';
+ const lat=p.equipment==='full'?'Lat Pulldown':'Pull-Up';
+ const days=[
+  addDay('Day 1 · Squat',[
+   squat,
+   support(quad,n,8,8,'Knee-dominant quad assistance with manageable axial demand.'),
+   ...(lean?[]:[support(w<=3?'Bulgarian Split Squat':'Leg Extension',n,10,7.5,'Single-leg or quad capacity; reduces near peaking.')]),
+   support('45° Back Extension',n,10,7,'Posterior-chain trunk endurance.'),
+   support(core,n,12,7.5,'Trunk stability without shoulder-loaded hanging.')
+  ]),
+  addDay('Day 2 · Bench Press',[
+   bench,support(chest,n,8,8,'Chest hypertrophy without excessive barbell specificity.'),
+   support(rows,n,10,8,'Horizontal pulling and scapular control.'),
+   support(arm,n,10,8,benchWeak.includes('lockout')?'Elbow-extension work complements lockout practice.':'Triceps capacity.'),
+   support('Reverse Pec Deck',n,12,8,'Rear-delt and upper-back coverage.')
+  ]),
+  addDay('Day 3 · Deadlift',[
+   deadlift,
+   ...(!lean&&w<=7?[support('Romanian Deadlift',p.recovery==='limited'?2:3,8,7,'Hip-hinge practice after deadlifts, moderated for fatigue.')]:[]),
+   support(lat,n,10,8,'Vertical pulling.'),
+   support(p.equipment==='full'?'Seated Leg Curl':'Sliding Leg Curl',n,10,8,'Knee flexion and hamstring coverage.')
+  ])
+ ];
+ if(p.days>=4){
+  const fatigue=lean||w>=9;
+  const secondaryReps=fatigue?3:w<=3?5:w<=7?4:3;
+  const secondaryCount=fatigue?2:3;
+  const pause=round(p.maxes['Back Squat']*(fatigue ? 0.55 : w<=3 ? 0.63 : w<=7 ? 0.68 : 0.70),p.step);
+  const close=round(p.maxes['Bench Press']*(fatigue ? 0.55 : w<=3 ? 0.65 : w<=7 ? 0.71 : 0.73),p.step);
+  days.push(addDay('Day 4 · Secondary Squat & Bench',[
+   variant(squatWeak.includes('hips-first')?'Tempo Squat':'Paused Back Squat',pause,secondaryCount,secondaryReps),
+   variant('Close-Grip Bench Press',close,secondaryCount,secondaryReps),
+   support(p.equipment==='full'?'Seated Cable Row':'Dumbbell Row',n,10,8,'Back volume.'),
+   support('Dumbbell Lateral Raise',n,12,8,'Deltoid coverage.'),
+   support('Dumbbell Curl',n,10,8,'Elbow flexors.'),
+   support(arm,n,10,8,'Triceps assistance.')
+  ]));
+ }else{
+  // Three-day athletes get modest secondary exposures without another day.
+  days[1].exercises.push(variant('Paused Back Squat',round(p.maxes['Back Squat']*.55,p.step),lean?1:2,4));
+  days[2].exercises.push(variant('Close-Grip Bench Press',round(p.maxes['Bench Press']*.60,p.step),lean?1:2,5));
+ }
+ if(p.days===5){
+  days.push(addDay('Day 5 · Upper Assistance',[
+   support(rows,n,10,8,'Upper back.'),
+   support(chest,lean?1:2,10,7,'Low-stress pressing.'),
+   support('Dumbbell Curl',n,10,8,'Biceps.'),
+   support(arm,n,10,8,'Triceps.')
+  ]));
+ }
+ if(lean)for(const d of days)d.exercises=d.exercises.filter(e=>e.role!=='accessory'||['45° Back Extension','Cable Crunch','Dead Bug','Chest-Supported Row','Dumbbell Row','Lat Pulldown','Pull-Up'].includes(e.name));
+ if(p.trainingDays?.length===days.length)
+  days.forEach((session,index)=>{session.day=p.trainingDays[index];});
+ const warnings=[];
+ for(const d of days){
+  const names=d.exercises.map(e=>e.name);
+  if(new Set(names).size!==names.length)warnings.push('Check repeated exercise in '+d.name);
+  // Keep session-length heuristics visible. Do not silently delete primary lifts.
+  const estimate=d.exercises.reduce((m,e)=>m+3+e.sets.reduce((time,set)=>time+(set.type==='warmup'?2.5:e.role==='primary'?5:e.role==='secondary'?4:3),0),5);
+  d.estimatedMinutes=Math.round(estimate);
+  if(estimate>p.minutes)warnings.push(d.name+' could exceed '+p.minutes+' minutes; consider assistance reductions.');
+ }
+ return {week:w,phase,assessment:false,sessions:days,warnings};
+}
+function generate(raw){
+ const profile=normalize(raw);
+ const weeks=Array.from({length:profile.weeks},(_,i)=>weekPlan(profile,i));
+ const warnings=[...new Set(weeks.flatMap(w=>w.warnings||[]))];
+ if(profile.sleep<6)warnings.unshift('Limited sleep: reduce working-set effort and consider a lower-volume split.');
+ if(profile.goals['Back Squat']>profile.maxes['Back Squat']*1.07)warnings.push('Squat PR goal is ambitious; programme does not guarantee this increase.');
+ return {version:VERSION,profile,weeks,
+  warnings,method:'PR-first powerlifting, phase-based loading, top-set RPE review, fatigue safeguards and optional testing.',
+  disclaimers:['Percentages and set counts are starting coaching heuristics, not personalised guarantees.',
+   'Optional PR attempts require fresh readiness and technique review.'],
+  independent:true};
+}
+/* Revise the current development cycle without touching logged training.
+ * Completed/logged weeks keep their original prescriptions. Future weeks
+ * are regenerated deliberately, while the cycle identity is preserved.
+ */
+function revise(active,input){
+ if(!active?.plan?.independent||!Array.isArray(active.plan.weeks)||!Array.isArray(active.logs))
+  throw Error('An active standalone 2.0 cycle is required.');
+ const old=active.plan.profile;
+ const next=generate(input),p=next.profile;
+ const cutoff=active.logs.reduce((highest,log)=>{
+  const week=Number(log?.week);
+  return Number.isInteger(week)&&week>=1&&week<=old.weeks?Math.max(highest,week):highest;
+ },0);
+ if(cutoff&&(p.weeks!==old.weeks||p.days!==old.days))
+  throw Error('Cycle length and training-day count are locked once sessions are logged. Start a new cycle to change them.');
+ const oldWeeks=active.plan.weeks;
+ if(cutoff>0)for(let i=0;i<Math.min(cutoff,next.weeks.length);i++)next.weeks[i]=oldWeeks[i];
+ return {plan:next,preservedThrough:cutoff};
+}
+function reviewTop(planned,actual,step=2.5){
+ if(!planned||!actual||!Number.isFinite(+actual.kg)||+actual.kg<=0||!Number.isInteger(+actual.reps)||
+   !Number.isFinite(+actual.rpe)||+actual.rpe<6||+actual.rpe>10)return {status:'insufficient',delta:0,reason:'Enter a valid top-set load, reps and RPE to review the next exposure.'};
+ const target=planned.sets.find(s=>s.type==='top');
+ if(!target)return {status:'assessment',delta:0,reason:'Test-week attempts are athlete-controlled.'};
+ if(+actual.reps<target.reps||+actual.rpe>=9.5)
+  return {status:'reduce-review',delta:-step,reason:'Missed reps or very high effort. Consider reducing upcoming load after reviewing technique and recovery.'};
+ if(+actual.reps>=target.reps&&+actual.rpe<=target.rpe-1)
+  return {status:'increase-candidate',delta:step,reason:'Work was easier than target. Consider a small upward adjustment after confirming repeated performance.'};
+ return {status:'on-target',delta:0,reason:'On target. Continue the phase plan unless recovery suggests otherwise.'};
+}
+root.SX2Engine=Object.freeze({VERSION,LIFTS,DAYS,CONFIG,normalize,generate,revise,reviewTop,round});
+if(typeof module!=='undefined'&&module.exports)module.exports=root.SX2Engine;
+})(typeof window!=='undefined'?window:globalThis);
+}
+/* assets/core/exercise-intelligence.js */
+if(!window.SXExerciseIntelligence){
+/* CORE Exercise Intelligence v0.5 foundation. Anatomy and training
+ * relationships are curated classifications; numerical scores are ordinal
+ * coaching heuristics, NOT measured fatigue, safety or hypertrophy outcomes. */
+(function(root){
+'use strict';
+const VERSION='0.5.0-exercise';
+const EVIDENCE=Object.freeze({
+ acsm:{type:'overview of reviews',url:'https://pubmed.ncbi.nlm.nih.gov/41843416/',scope:'General resistance training programming and elastic resistance; not exercise-specific scores.'},
+ elastic:{type:'systematic review',url:'https://pubmed.ncbi.nlm.nih.gov/30815258/',scope:'Elastic versus conventional resistance strength outcomes.'},
+ cuff:{type:'clinical exercise reference',url:'https://www.orthoinfo.org/bodypart/shoulder/rotator-cuff-and-shoulder-conditioning-program/',scope:'Shoulder internal and external rotation anatomy and conditioning; not a diagnosis or rehabilitation prescription.'},
+ rows:{type:'biomechanical study',url:'https://pubmed.ncbi.nlm.nih.gov/19197209/',scope:'Lumbar loading differences among the row variations tested.'},
+ curls:{type:'longitudinal study',url:'https://pubmed.ncbi.nlm.nih.gov/33009197/',scope:'Seated versus prone leg curls, not universal exercise superiority.'},
+ length:{type:'review',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12951042/',scope:'Muscle length and exercise selection including knee flexion and elbow extension.'},
+ rp:{type:'coaching guidance',url:'https://help.rpstrength.com/hc/en-us/articles/43549578923415-Exercise-Order',scope:'Exercise order by priority and stimulus-to-fatigue ratio.'},
+ nippard:{type:'coaching guidance',url:'https://jeffnippard.com/blogs/news/how-to-get-your-gains-back-after-a-training-break',scope:'Exercise selection and fatigue trade-offs in return-to-training context.'},
+ wolf:{type:'coaching guidance',url:'https://wolfcoaching.com/articles/best-exercises',scope:'Individual exercise suitability for hypertrophy.'},
+ teo:{type:'coaching guidance',url:'https://ganbarumethod.com/blogs/hybrid-bodybuilding/strength-training-with-mobility',scope:'Integrating warm-ups, movement selection and mobility with resistance training.'}
+});
+const BAND=['Band Pull-Apart','Band External Rotation','Band Internal Rotation','Band Face Pull','Band Lateral Raise','Band Lateral Walk','Band Pallof Press','Band Row','Band Chest Press','Band Biceps Curl','Band Triceps Pushdown','Band Good Morning','Band Glute Bridge','Band Squat'];
+const normal=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const registry=new Map();
+const families=new Map();
+const split=s=>s?s.split('|'):[];
+// Each family: pattern, primary, secondary, joint actions, local/systemic/axial/stability
+// scores 1–5, specificity by lift, target hypertrophy suitability, equipment, evidence.
+function add(names,pattern,primary,secondary,joints,scores,specificity,hypertrophy,equipment,refs=[],notes=''){
+ const family={pattern,primary:split(primary),secondary:split(secondary),jointActions:split(joints),fatigue:{local:scores[0],systemic:scores[1],axial:scores[2],stabilisation:scores[3]},specificity:{squat:specificity[0],bench:specificity[1],deadlift:specificity[2],overheadPress:specificity[3]},hypertrophySuitability:hypertrophy,equipment,evidence:['acsm',...refs],notes,confidence:{anatomy:'curated anatomical classification',ratings:'provisional heuristic'}};
+ for(const name of split(names)){const key=normal(name);if(registry.has(key))throw Error('Duplicate profile '+name);registry.set(key,Object.freeze({...family,name}));}
+ families.set(pattern,family);
+}
+add('Back Squat|Pause Squat|Tempo Squat|Box Squat|Safety Bar Squat','squat','Quadriceps|Gluteus maximus|Adductor magnus','Spinal erectors|Abdominal stabilisers','Knee extension|Hip extension|Ankle plantarflexion', [5,5,5,5],[5,0,2,0],4,'barbell',[],'Direct knee-flexion work is still needed; variations differ in specificity.');
+add('Front Squat','squat','Quadriceps|Gluteus maximus','Upper back|Spinal erectors|Core','Knee extension|Hip extension|Ankle plantarflexion',[5,4,4,5],[3,0,2,0],4,'barbell');
+add('Goblet Squat','squat','Quadriceps|Gluteus maximus','Core|Upper back','Knee extension|Hip extension|Ankle plantarflexion',[4,3,2,3],[2,0,1,0],4,'dumbbell');
+add('Smith Machine Squat|Hack Squat','squat','Quadriceps|Gluteus maximus','Adductors','Knee extension|Hip extension|Ankle plantarflexion',[5,3,3,2],[2,0,1,0],5,'machine',[],'External support reduces balance demands; spinal compression is not zero.');
+add('Leg Press|Single-Leg Leg Press','squat','Quadriceps|Gluteus maximus','Adductors','Knee extension|Hip extension',[5,3,1,1],[2,0,1,0],5,'machine');
+add('Leg Extension|Single-Leg Leg Extension','knee-extension','Quadriceps','','Knee extension',[4,1,1,1],[1,0,0,0],5,'machine');
+add('Bulgarian Split Squat|Reverse Lunge|Walking Lunge|Step-Up','single-leg','Quadriceps|Gluteus maximus','Adductors|Gluteus medius|Core','Knee extension|Hip extension|Hip stabilisation',[4,3,2,4],[2,0,1,0],5,'variable');
+add('Single-Leg Romanian Deadlift','hinge','Hamstrings|Gluteus maximus','Spinal erectors|Gluteus medius|Grip','Hip extension|Trunk stabilisation',[4,3,2,5],[1,0,3,0],4,'variable');
+add('Romanian Deadlift|Stiff-Leg Deadlift','hinge','Hamstrings|Gluteus maximus','Spinal erectors|Grip|Upper back','Hip extension|Trunk stabilisation',[5,4,4,4],[2,0,4,0],5,'barbell', ['length'],'Hip-extension stimulus does not replace knee flexion.');
+add('45° Back Extension','hinge','Gluteus maximus|Spinal erectors','Hamstrings','Hip extension|Trunk extension or stabilisation',[4,2,2,2],[1,0,2,0],4,'bodyweight or loaded');
+add('Deadlift|Conventional Deadlift|Paused Deadlift|Tempo Deadlift|Deficit Deadlift','deadlift','Gluteus maximus|Hamstrings|Quadriceps','Spinal erectors|Grip|Trapezius|Core','Hip extension|Knee extension|Trunk stabilisation',[5,5,5,5],[2,0,5,0],3,'barbell');
+add('Sumo Deadlift','deadlift','Gluteus maximus|Adductor magnus|Quadriceps','Hamstrings|Spinal erectors|Grip|Core','Hip extension|Knee extension|Trunk stabilisation',[5,5,4,4],[2,0,5,0],3,'barbell');
+add('Trap Bar Deadlift','deadlift','Quadriceps|Gluteus maximus','Hamstrings|Spinal erectors|Grip|Core','Hip extension|Knee extension|Trunk stabilisation',[5,4,4,4],[3,0,3,0],4,'trap bar');
+add('Hip Thrust|Single-Leg Hip Thrust|Glute Bridge','hip-extension','Gluteus maximus','Hamstrings|Core','Hip extension',[4,2,1,2],[1,0,2,0],5,'variable');
+add('Cable Kickback','hip-extension','Gluteus maximus','Core|Hamstrings','Hip extension',[3,1,1,2],[0,0,1,0],4,'cable');
+add('Lying Leg Curl|Single-Leg Curl','knee-flexion','Hamstrings','Gastrocnemius','Knee flexion',[4,1,1,1],[1,0,1,0],5,'machine',['curls']);
+add('Seated Leg Curl','knee-flexion','Hamstrings','Gastrocnemius','Knee flexion',[4,1,1,1],[1,0,1,0],5,'machine',['curls','length'],'Hip flexion lengthens the biarticular hamstrings; longer-length benefits are exercise-specific.');
+add('Standing Calf Raise','calf','Gastrocnemius|Soleus','','Ankle plantarflexion',[4,1,2,2],[0,0,0,0],5,'variable');
+add('Seated Calf Raise','calf','Soleus','Gastrocnemius','Ankle plantarflexion',[4,1,1,1],[0,0,0,0],4,'machine');
+add('Bench Press|Paused Bench Press','horizontal-press','Pectoralis major|Triceps','Anterior deltoid|Scapular stabilisers','Shoulder horizontal adduction|Elbow extension',[4,3,1,3],[0,5,0,2],4,'barbell');
+add('Bench Press Static Hold','press-isometric','Triceps|Anterior deltoid','Pectoralis major|Upper back','Elbow and shoulder isometric stabilisation',[3,3,1,4],[0,3,0,1],1,'barbell',[],'Timed hold, not a dynamic bench press repetition or 1RM.');
+add('Close-Grip Bench Press','horizontal-press','Triceps|Pectoralis major','Anterior deltoid','Shoulder horizontal adduction|Elbow extension',[4,3,1,3],[0,4,0,2],4,'barbell');
+add('Incline Barbell Bench Press','incline-press','Clavicular pectoralis major|Anterior deltoid|Triceps','Scapular stabilisers','Shoulder flexion and horizontal adduction|Elbow extension',[4,3,1,3],[0,3,0,3],5,'barbell');
+add('Decline Bench Press','horizontal-press','Pectoralis major|Triceps','Anterior deltoid','Shoulder horizontal adduction|Elbow extension',[4,3,1,3],[0,3,0,1],4,'barbell');
+add('Dumbbell Chest Press|Flat Dumbbell Press|Decline Dumbbell Press|Single-Arm Dumbbell Chest Press','horizontal-press','Pectoralis major|Triceps','Anterior deltoid|Scapular stabilisers','Shoulder horizontal adduction|Elbow extension',[4,3,1,4],[0,3,0,1],5,'dumbbell');
+add('Incline Dumbbell Chest Press|Incline Dumbbell Press','incline-press','Clavicular pectoralis major|Anterior deltoid|Triceps','Scapular stabilisers','Shoulder flexion and horizontal adduction|Elbow extension',[4,3,1,3],[0,3,0,2],5,'dumbbell');
+add('Machine Chest Press|Single-Arm Machine Chest Press','horizontal-press','Pectoralis major|Triceps','Anterior deltoid','Shoulder horizontal adduction|Elbow extension',[4,2,1,1],[0,2,0,1],5,'machine');
+add('Push-Up|Close-Grip Push-Up','horizontal-press','Pectoralis major|Triceps','Anterior deltoid|Serratus anterior|Core','Shoulder horizontal adduction|Elbow extension',[3,2,1,3],[0,2,0,1],4,'bodyweight');
+add('Weighted Dip|Bench Dip','dip','Triceps|Pectoralis major','Anterior deltoid','Shoulder extension and flexion|Elbow extension',[4,3,1,3],[0,2,0,1],4,'bodyweight or loaded',[],'Shoulder extension tolerance varies; do not force uncomfortable depth.');
+add('Chest Fly|Dumbbell Fly|Incline Dumbbell Fly','chest-fly','Pectoralis major','Anterior deltoid','Shoulder horizontal adduction',[4,1,1,3],[0,1,0,0],4,'variable');
+add('Machine Chest Fly','chest-fly','Pectoralis major','Anterior deltoid','Shoulder horizontal adduction',[4,1,1,1],[0,1,0,0],5,'machine');
+add('Cable Crossover|Single-Arm Cable Fly','chest-fly','Pectoralis major','Anterior deltoid|Core','Shoulder horizontal adduction',[4,1,1,2],[0,1,0,0],5,'cable');
+add('Overhead Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius|Core','Shoulder elevation|Elbow extension',[4,3,3,4],[0,2,0,5],4,'barbell');
+add('Seated Barbell Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,4],4,'barbell');
+add('Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,3],5,'dumbbell');
+add('Machine Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid','Shoulder elevation|Elbow extension',[4,2,1,1],[0,2,0,2],5,'machine');
+add('Lateral Raise|Dumbbell Lateral Raise|Single-Arm Dumbbell Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'dumbbell');
+add('Cable Lateral Raise|Single-Arm Cable Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'cable');
+add('Machine Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,1],[0,0,0,1],5,'machine');
+add('Rear Delt Fly','rear-delt','Posterior deltoid','Rhomboids|Middle trapezius','Shoulder horizontal abduction|Scapular retraction',[4,1,2,2],[0,1,0,0],4,'variable');
+add('Cable Rear Delt Fly|Single-Arm Cable Rear Delt Fly','rear-delt','Posterior deltoid','Rhomboids|Middle trapezius','Shoulder horizontal abduction|Scapular retraction',[4,1,1,2],[0,1,0,0],5,'cable');
+add('Iso Rear Delt Fly|Rear Delt Reverse Fly|Reverse Pec Deck','rear-delt','Posterior deltoid','Rhomboids|Middle trapezius','Shoulder horizontal abduction|Scapular retraction',[4,1,1,1],[0,1,0,0],5,'machine');
+add('Face Pull','face-pull','Posterior deltoid|Middle trapezius|Rhomboids','External rotators|Biceps','Shoulder horizontal abduction|Scapular retraction|External rotation',[3,1,1,2],[0,1,0,0],4,'cable');
+add('Upright Row','upright-row','Lateral deltoid|Upper trapezius','Biceps','Shoulder abduction|Elbow flexion',[4,2,2,2],[0,0,0,1],4,'variable');
+add('Barbell Row|Pendlay Row','row','Latissimus dorsi|Rhomboids|Middle trapezius','Biceps|Posterior deltoid|Spinal erectors|Grip','Shoulder extension|Elbow flexion|Trunk stabilisation',[4,4,4,4],[1,1,2,0],4,'barbell',['rows']);
+add('Dumbbell Row|Single-Arm Dumbbell Row','row','Latissimus dorsi|Upper back','Biceps|Posterior deltoid|Grip|Core','Shoulder extension|Elbow flexion|Trunk stabilisation',[4,3,2,3],[0,1,1,0],5,'dumbbell',[],'Support and trunk position influence fatigue.');
+add('Chest-Supported Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row','row','Latissimus dorsi|Rhomboids|Middle trapezius','Biceps|Posterior deltoid|Grip','Shoulder extension|Scapular retraction|Elbow flexion',[4,2,1,1],[0,1,1,0],5,'machine',[],'Assumes chest support where provided.');
+add('Single-Arm Cable Row|Seated Cable Row|Wide-Grip Seated Cable Row','row','Latissimus dorsi|Upper back','Biceps|Posterior deltoid|Core','Shoulder extension|Scapular retraction|Elbow flexion',[4,2,2,2],[0,1,1,0],5,'cable');
+add('Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown','vertical-pull','Latissimus dorsi|Teres major','Biceps|Upper back|Grip','Shoulder adduction and extension|Elbow flexion',[4,2,1,2],[0,1,1,0],5,'cable');
+add('Pull-Up|Chin-Up|Assisted Pull-Up','vertical-pull','Latissimus dorsi|Biceps','Teres major|Upper back|Grip|Core','Shoulder adduction and extension|Elbow flexion',[4,3,1,3],[0,1,1,0],5,'bodyweight or assisted');
+add('Straight-Arm Pulldown','shoulder-extension','Latissimus dorsi|Teres major','Triceps long head|Core','Shoulder extension',[4,1,1,2],[0,0,0,0],4,'cable');
+add('Barbell Curl|EZ-Bar Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis|Grip','Elbow flexion',[4,1,1,2],[0,0,0,0],5,'barbell');
+add('Dumbbell Curl|Alternating Dumbbell Curl|Concentration Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis|Grip','Elbow flexion|Forearm supination',[4,1,1,2],[0,0,0,0],5,'dumbbell');
+add('Hammer Curl|Cross-Body Hammer Curl','elbow-flexion','Brachialis|Brachioradialis|Biceps brachii','Grip','Elbow flexion',[4,1,1,2],[0,0,0,0],5,'dumbbell');
+add('Preacher Curl|Single-Arm Preacher Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[4,1,1,1],[0,0,0,0],5,'variable');
+add('Single-Arm Cable Curl|Cable Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[4,1,1,1],[0,0,0,0],5,'cable');
+add('Triceps Pushdown|Triceps Pushdown (Bar)|Triceps Pushdown (Rope)|Single-Arm Triceps Pushdown','elbow-extension','Triceps','','Elbow extension',[4,1,1,1],[0,1,0,1],5,'cable');
+add('Overhead Triceps Extension|Single-Arm Overhead Triceps Extension','overhead-elbow-extension','Triceps long head|Triceps lateral and medial heads','Shoulder stabilisers','Elbow extension|Sustained shoulder flexion',[4,1,1,2],[0,1,0,1],5,'variable',['length']);
+add('Skull Crusher|Dumbbell Skull Crusher','elbow-extension','Triceps','Shoulder stabilisers','Elbow extension',[4,1,1,2],[0,1,0,1],5,'variable');
+add('Ab Wheel','anti-extension','Rectus abdominis|Obliques','Lats|Shoulders','Trunk anti-extension|Shoulder flexion',[4,2,1,4],[1,0,1,0],4,'ab wheel');
+add('Cable Crunch','trunk-flexion','Rectus abdominis','Obliques','Trunk flexion',[4,1,1,1],[0,0,0,0],5,'cable');
+add('Decline Sit-Up','trunk-flexion','Rectus abdominis|Hip flexors','Obliques','Trunk flexion|Hip flexion',[4,2,1,2],[0,0,0,0],4,'bodyweight or loaded');
+add('Hanging Knee Raise|Hanging Leg Raise','hip-flexion','Hip flexors|Rectus abdominis','Grip|Shoulder stabilisers','Hip flexion|Posterior pelvic tilt',[4,2,1,4],[0,0,0,0],4,'bodyweight');
+add('Plank','anti-extension','Rectus abdominis|Obliques','Glutes|Shoulder stabilisers','Trunk anti-extension',[3,1,1,3],[1,0,1,0],3,'bodyweight');
+add('Side Plank','anti-lateral-flexion','Obliques|Quadratus lumborum','Gluteus medius|Shoulder stabilisers','Trunk anti-lateral-flexion',[3,1,1,3],[1,0,1,0],3,'bodyweight');
+add('Pallof Press','anti-rotation','Obliques|Trunk stabilisers','Shoulders','Trunk anti-rotation',[3,1,1,2],[1,0,1,0],3,'cable');
+add('Single-Arm Farmer Carry|Farmer Carry','carry','Grip|Trapezius|Trunk stabilisers','Glutes|Calves','Trunk stabilisation|Grip isometric',[4,3,4,4],[1,0,2,0],3,'dumbbell');
+add('Band Pull-Apart','rear-delt','Posterior deltoid|Rhomboids|Middle trapezius','External rotators','Shoulder horizontal abduction|Scapular retraction',[3,1,1,1],[0,1,0,0],3,'band',['elastic']);
+add('Band External Rotation','external-rotation','Infraspinatus|Teres minor','Posterior deltoid','Shoulder external rotation',[3,1,1,1],[0,0,0,0],3,'band',['elastic','cuff']);
+add('Band Internal Rotation','internal-rotation','Subscapularis','Pectoralis major|Latissimus dorsi|Anterior deltoid','Shoulder internal rotation',[3,1,1,1],[0,0,0,0],3,'band',['elastic','cuff']);
+add('Band Face Pull','face-pull','Posterior deltoid|Rhomboids|Middle trapezius','External rotators|Biceps','Shoulder horizontal abduction|Scapular retraction|External rotation',[3,1,1,2],[0,1,0,0],3,'band',['elastic']);
+add('Band Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[3,1,1,2],[0,0,0,0],4,'band',['elastic']);
+add('Band Lateral Walk','hip-abduction','Gluteus medius|Gluteus minimus','Tensor fasciae latae|Core','Hip abduction|Hip stabilisation',[3,1,1,2],[0,0,0,0],3,'band',['elastic']);
+add('Band Pallof Press','anti-rotation','Obliques|Trunk stabilisers','Shoulders','Trunk anti-rotation',[3,1,1,2],[0,0,0,0],3,'band',['elastic']);
+add('Band Row','row','Latissimus dorsi|Upper back','Biceps|Posterior deltoid','Shoulder extension|Elbow flexion',[3,1,1,2],[0,1,0,0],4,'band',['elastic']);
+add('Band Chest Press','horizontal-press','Pectoralis major|Triceps','Anterior deltoid','Shoulder horizontal adduction|Elbow extension',[3,1,1,2],[0,1,0,0],4,'band',['elastic']);
+add('Band Biceps Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[3,1,1,1],[0,0,0,0],4,'band',['elastic']);
+add('Band Triceps Pushdown','elbow-extension','Triceps','','Elbow extension',[3,1,1,1],[0,1,0,0],4,'band',['elastic']);
+add('Band Good Morning','hinge','Hamstrings|Gluteus maximus','Spinal erectors|Core','Hip extension|Trunk stabilisation',[3,2,2,3],[1,0,1,0],3,'band',['elastic']);
+add('Band Glute Bridge','hip-extension','Gluteus maximus','Hamstrings|Core','Hip extension',[3,1,1,1],[0,0,1,0],4,'band',['elastic']);
+add('Band Squat','squat','Quadriceps|Gluteus maximus','Adductors|Core','Knee extension|Hip extension',[3,2,2,2],[1,0,0,0],3,'band',['elastic']);
+const aliases={squat:'Back Squat',pausedbacksquat:'Pause Squat',pausedsquat:'Pause Squat',calfraise:'Standing Calf Raise',backextension:'45° Back Extension',dumbbellshoulderpress:'Seated Dumbbell Shoulder Press',chestsupportedrow:'Chest-Supported Row',tricepspushdown:'Triceps Pushdown (Bar)'};
+function get(name){return registry.get(normal(name))||registry.get(normal(aliases[normal(name)]))||null;}
+function isBand(name){return get(name)?.equipment==='band';}
+function register(profile){
+ // New movements must supply a reviewed complete profile; never fabricate one.
+ if(!profile?.name||!profile.pattern||!Array.isArray(profile.primary)||!profile.primary.length||!Array.isArray(profile.secondary)||!Array.isArray(profile.jointActions)||!profile.jointActions.length||!profile.equipment||!profile.confidence||!Array.isArray(profile.evidence)||!profile.evidence.length||profile.evidence.some(id=>!EVIDENCE[id])||!['local','systemic','axial','stabilisation'].every(k=>Number.isInteger(profile.fatigue?.[k])&&profile.fatigue[k]>=1&&profile.fatigue[k]<=5)||!['squat','bench','deadlift','overheadPress'].every(k=>Number.isInteger(profile.specificity?.[k])&&profile.specificity[k]>=0&&profile.specificity[k]<=5)||!Number.isInteger(profile.hypertrophySuitability)||profile.hypertrophySuitability<1||profile.hypertrophySuitability>5)throw Error('Incomplete exercise intelligence profile.');
+ const key=normal(profile.name);if(registry.has(key))throw Error('Profile already exists.');
+ registry.set(key,Object.freeze(JSON.parse(JSON.stringify(profile))));return get(profile.name);
+}
+function relationship(a,b){
+ const x=get(a),y=get(b);if(!x||!y)return {known:false};
+ const shared=x.primary.filter(m=>y.primary.includes(m));
+ const patternOverlap=x.pattern===y.pattern,axialOverlap=Math.min(x.fatigue.axial,y.fatigue.axial)>=3;
+ const complementary=(x.pattern==='hinge'||x.pattern==='deadlift'||x.pattern==='squat')&&y.pattern==='knee-flexion'||(y.pattern==='hinge'||y.pattern==='deadlift'||y.pattern==='squat')&&x.pattern==='knee-flexion';
+ return {known:true,sharedPrimary:shared,patternOverlap,axialOverlap,complementary,review:!complementary&&(axialOverlap||patternOverlap&&shared.length>0),note:complementary?'Hip and knee demands are complementary.':axialOverlap?'Review combined trunk/spinal demand.':patternOverlap?'Review duplication, volume and purpose.':'No obvious pattern duplication; evaluate dose and individual response.'};
+}
+function audit(sessions=[],options={}){
+ const issues=[],unknown=new Set(),demand=[];
+ const working=e=>Array.isArray(e.sets)?e.sets.filter(s=>!/^warm[\s-]*up$/i.test(s.type||'')).length:Math.max(0,Number(e.sets)||0);
+ for(const day of sessions){
+  const entries=(day.exercises||[]).map(e=>({e,p:get(e.name),sets:working(e)})).filter(x=>x.sets>0);
+  const total={day:day.name||day.title||day.id,axial:0,systemic:0,local:{}};
+  for(const x of entries){if(!x.p){unknown.add(x.e.name);continue;}const effort=Number(x.e.targetRpe)||8,scale=Math.max(.4,Math.min(1.2,(effort-4)/4));const dose=x.sets*scale;total.axial+=x.p.fatigue.axial*dose;total.systemic+=x.p.fatigue.systemic*dose;for(const m of x.p.primary)total.local[m]=(total.local[m]||0)+dose*x.p.fatigue.local;}
+  for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+   const a=entries[i],b=entries[j],rel=relationship(a.e.name,b.e.name);
+   if(!rel.known||!rel.review||a.sets+b.sets<5)continue;
+   issues.push({day:total.day,exercises:[a.e.name,b.e.name],code:rel.axialOverlap?'axial-overlap':'pattern-overlap',message:rel.note,advisory:true});
+  }
+  demand.push(total);
+ }
+ const days=options.trainingDays||[],dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6},known=days.length===demand.length&&days.every(d=>Object.hasOwn(dow,d))&&new Set(days).size===days.length;
+ if(known&&!options.recovery)for(let i=0;i<demand.length;i++)for(let j=0;j<demand.length;j++)if((dow[days[j]]-dow[days[i]]+7)%7===1&&demand[i].axial>=15&&demand[j].axial>=15)issues.push({code:'adjacent-axial',day:demand[i].day+' / '+demand[j].day,message:'Review adjacent demanding trunk workloads.',advisory:true});
+ return {version:VERSION,goal:options.goal||'unspecified',issues,unknown:[...unknown],demand,scheduleKnown:known,heuristic:true};
+}
+const api=Object.freeze({VERSION,EVIDENCE,coachingPrinciples:Object.freeze(['rp','nippard','wolf','teo']),BAND:Object.freeze(BAND),get,isBand,register,relationship,audit,list:()=>[...registry.values()],coverage:names=>({missing:names.filter(n=>!get(n)),covered:names.filter(n=>!!get(n)).length})});
+root.SXExerciseIntelligence=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+}
+/* assets/core/programme-optimisation.js */
+if(!window.SXCoreOptimisation){
+/* CORE 0.5: evidence-linked, bounded candidate correction. Pure, deterministic.
+ * Ordinal scores and starting ranges are heuristics, not physiological measurements.
+ * No active/completed prescriptions or mandatory strength lifts are modified. */
+(function(root){
+'use strict';
+const VERSION='0.5.0',I=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
+if(!I)throw Error('Exercise Intelligence required');
+const EVIDENCE=Object.freeze({
+ ACSM:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/41843416/',claim:'Progressive resistance training; heavier loading favours strength; sufficient volume supports hypertrophy.'},
+ DOSE:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/41343037/',claim:'Volume response has diminishing returns; indirect sets matter.'},
+ ORDER:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/32077380/',claim:'Strength gains tend to favour exercises placed earlier.'},
+ MACHINE:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/37582807/',claim:'Machine and free weight hypertrophy are comparable on average; strength is specific.'},
+ VARIATION:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/35438660/',claim:'Purposeful rather than random exercise variation.'},
+ EFFORT:{grade:'A',url:'https://pubmed.ncbi.nlm.nih.gov/38970765/',claim:'Exploratory meta-regression: proximity to failure may affect hypertrophy and strength differently.'},
+ CURL:{grade:'B',url:'https://doi.org/10.1249/MSS.0000000000002523',claim:'Seated curls outperformed prone curls for biarticular hamstring growth in one trial.'},
+ TRICEPS:{grade:'B',url:'https://pubmed.ncbi.nlm.nih.gov/35819335/',claim:'Overhead elbow extension outperformed neutral arm position in one trial.'},
+ GLUTES:{grade:'B',url:'https://pubmed.ncbi.nlm.nih.gov/37877099/',claim:'Squats and hip thrusts produced similar glute growth but distinct thigh and strength adaptations in the study.'},
+ RECOVERY:{grade:'B',url:'https://pubmed.ncbi.nlm.nih.gov/30779596/',claim:'Similar recovery time course after tested squat, bench and deadlift protocols.'},
+ FAILURE:{grade:'B',url:'https://pubmed.ncbi.nlm.nih.gov/28965198/',claim:'Training to failure may increase recovery demand relative to nonfailure protocols.'},
+ ROW:{grade:'C',url:'https://pubmed.ncbi.nlm.nih.gov/19197209/',claim:'Lumbar loading differs across the tested rowing variants.'},
+ OREB:{grade:'D',url:'https://www.youtube.com/watch?v=tjC6ilWMEMM',claim:'Coaching guidance on exercise sequencing, structural balance and redundancy.'},
+ RP:{grade:'D',url:I.EVIDENCE.rp.url,claim:'Coaching framework for exercise priority and stimulus-to-fatigue tradeoffs.'},
+ NIPPARD:{grade:'D',url:I.EVIDENCE.nippard.url,claim:'Coaching perspective on exercise selection and fatigue.'},
+ WOLF:{grade:'D',url:I.EVIDENCE.wolf.url,claim:'Coaching perspective on individual exercise suitability.'},
+ TEO:{grade:'D',url:I.EVIDENCE.teo.url,claim:'Coaching perspective on movement selection and preparation.'},
+ HEURISTIC:{grade:'E',url:null,claim:'Engine-specific scoring weights, volume bands and correction limits are not validated physiological constants.'}
+});
+const norm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const finite=v=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(Number(v));
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const copy=o=>JSON.parse(JSON.stringify(o));
+const groups=['Chest','Back','Quads','Hamstrings','Glutes','Front delts','Side delts','Rear delts','Biceps','Triceps','Calves','Core'];
+const targets={bodybuilding:{Chest:[8,16],Back:[8,16],Quads:[8,16],Hamstrings:[6,12],Glutes:[5,12],'Front delts':[3,10],'Side delts':[4,12],'Rear delts':[4,12],Biceps:[4,12],Triceps:[4,12],Calves:[4,10],Core:[4,10]},powerbuilding:{Chest:[7,14],Back:[8,15],Quads:[6,13],Hamstrings:[5,11],Glutes:[4,11],'Front delts':[3,8],'Side delts':[4,10],'Rear delts':[4,10],Biceps:[4,10],Triceps:[4,10],Calves:[3,9],Core:[3,9]},powerlifting:{Chest:[4,12],Back:[5,12],Quads:[4,11],Hamstrings:[4,10],Glutes:[3,10],'Front delts':[2,8],'Side delts':[2,8],'Rear delts':[2,8],Biceps:[2,8],Triceps:[3,9],Calves:[2,8],Core:[3,8]}};
+function band(g,goal,experience){const [lo,hi]=(targets[goal]||targets.powerbuilding)[g];const f=experience==='beginner'?.7:experience==='advanced'?1.1:experience==='experienced'?1.03:1;return {min:Math.max(2,Math.round(lo*f)),max:Math.max(3,Math.round(hi*f))};}
+function evidenceFor(name){const p=I.get(name);if(!p)return null;const refs=['ACSM','MACHINE','VARIATION','HEURISTIC'];if(p.pattern==='knee-flexion')refs.push('CURL');if(['elbow-extension','overhead-elbow-extension'].includes(p.pattern))refs.push('TRICEPS');if(['squat','hip-extension'].includes(p.pattern))refs.push('GLUTES');if(p.pattern==='row')refs.push('ROW');return {name:p.name,anatomy:{grade:'C',status:'curated; exercise-level source review incomplete'},ratings:{grade:'E',status:'ordinal coaching heuristics'},claims:refs.map(id=>({id,...EVIDENCE[id]}))};}
+const isWarm=s=>/^(warm[\s-]*up|w)$/i.test(String(s?.type||''));
+const valid=s=>s&&!isWarm(s)&&s.done!==false&&finite(s.weight)&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&finite(s.rpe)&&Number(s.rpe)>=6&&Number(s.rpe)<=10;
+function athleteResponse(logs=[],opts={}){
+ const records=new Map(),until=finite(opts.beforeWeek)?Number(opts.beforeWeek):Infinity;
+ for(const l of logs){if(l.skipped||l.week===12||Number(l.week)>=until||!Number.isFinite(Date.parse(l.completedAt||l.date||'')))continue;
+  for(const e of l.exercises||[]){if(e.compound||e.calibration||e.phase==='Recovery & review'||!finite(e.targetRpe)||!finite(e.targetReps)||!Number.isInteger(e.sets)||e.sets<1)continue;
+   const a=(e.actual||[]).filter(valid);if(a.length!==e.sets)continue;
+   const kg=Number(a[0].weight);if(!a.every(s=>Number(s.weight)===kg))continue;
+   const reps=a.reduce((v,s)=>v+Number(s.reps),0)/a.length,rpe=a.reduce((v,s)=>v+Number(s.rpe),0)/a.length;
+   const key=[norm(e.name),e.equipmentId||'',e.sets].join('|');const date=Date.parse(l.completedAt||l.date);const row={key,date,week:l.week,kg,reps,rpe,count:e.sets,target:Number(e.targetRpe),goal:Number(e.targetReps),hard:a.some(s=>Number(s.reps)<Number(e.targetReps)||Number(s.rpe)>Number(e.targetRpe)+1),name:e.name};
+   const id=key+'|'+String(l.id??date);const prev=records.get(id);if(!prev||prev.date<date)records.set(id,row);
+  }
+ }
+ const byExercise={};for(const r of records.values())(byExercise[r.key]??=[]).push(r);
+ const results={};for(const [k,rs] of Object.entries(byExercise)){const recent=rs.sort((a,b)=>a.date-b.date).slice(-3);if(recent.length<3)continue;
+  const [a,b,c]=recent;const comparable=recent.every(r=>r.kg===a.kg&&r.goal===a.goal&&Math.abs(r.target-a.target)<=.5);
+  if(!comparable)continue;
+  const hard=b.hard&&c.hard;const improving=c.reps>a.reps+.25||c.rpe<a.rpe-.5;const stable=Math.abs(c.reps-a.reps)<=.25&&Math.abs(b.reps-a.reps)<=.25&&recent.every(r=>!r.hard&&r.rpe<=r.target);
+  results[k]={observations:3,status:hard?'repeated-difficulty':improving?'improving':stable?'stable-tolerated':'uncertain',confidence:'limited comparable history',lastWeek:c.week};
+ }
+ return {observations:records.size,byExercise:results};
+}
+function dose(ex,profile,max){
+ const reps=finite(ex.targetReps)?Number(ex.targetReps):parseInt(ex.reps,10)||8;
+ const rpe=finite(ex.targetRpe)?Number(ex.targetRpe):8;
+ const relative=finite(ex.weight)&&Number(max)>0?clamp(Number(ex.weight)/Number(max),.2,1.1):null;
+ const effort=clamp(.55+(rpe-6)*.17,.4,1.3);
+ const axial=profile.fatigue.axial*ex.sets*effort*(relative===null?1:clamp(.65+relative*.55,.75,1.25));
+ const systemic=profile.fatigue.systemic*ex.sets*effort*clamp(.8+reps/40,.85,1.35);
+ return {axial,systemic,effort,relative,reps};
+}
+function measure(sessions,options){
+ const {role,profile=I.get,goal,experience,trainingDays=[],lifts={}}=options,coverage=Object.fromEntries(groups.map(g=>[g,{direct:0,indirect:0,effective:0}]));
+ let score=0;const issues=[],days=[];
+ for(const s of sessions){let axial=0,systemic=0;const local={},items=s.exercises||[];
+  for(const e of items){const p=profile(e.name),r=role(e.name);if(coverage[r.m]){coverage[r.m].direct+=e.sets;local[r.m]=(local[r.m]||0)+e.sets;}
+   for(const [g,v] of Object.entries(r.secondary||{}))if(coverage[g]){coverage[g].indirect+=v*e.sets;local[g]=(local[g]||0)+v*e.sets;}
+   if(!p)continue;const cost=dose(e,p,lifts[e.name]?.max);axial+=cost.axial;systemic+=cost.systemic;
+  }
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i],b=items[j],rel=I.relationship(a.name,b.name);if(!rel.known||rel.complementary)continue;
+   if(rel.axialOverlap&&a.sets+b.sets>=5){const penalty=1.7*Math.min(a.sets,b.sets);score+=penalty;issues.push({code:'axial-overlap',day:s.id,exercises:[a.name,b.name],penalty,evidence:['ROW','OREB','HEURISTIC']});}
+   if(rel.patternOverlap&&rel.sharedPrimary.length&&a.sets+b.sets>6){const penalty=(a.sets+b.sets-6)*.7;score+=penalty;issues.push({code:'redundant-pattern',day:s.id,exercises:[a.name,b.name],penalty,evidence:['VARIATION','OREB','HEURISTIC']});}
+  }
+  days.push({id:s.id,axial,systemic,local});
+ }
+ for(const g of groups){const v=coverage[g];v.effective=v.direct+v.indirect;const b=band(g,goal,experience);v.range=b;const low=Math.max(0,b.min-v.effective),high=Math.max(0,v.effective-b.max);
+  if(low){const penalty=low**2*(goal==='bodybuilding'?1.1:.8);score+=penalty;issues.push({code:'low-stimulus',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
+  if(high){const penalty=high**2*.8;score+=penalty;issues.push({code:'high-workload',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
+ }
+ const dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
+ if(trainingDays.length===days.length&&new Set(trainingDays).size===days.length&&trainingDays.every(x=>Object.hasOwn(dow,x)))for(let i=0;i<days.length;i++)for(let j=0;j<days.length;j++)if((dow[trainingDays[j]]-dow[trainingDays[i]]+7)%7===1){
+  const a=days[i],b=days[j];const penalty=Math.max(0,Math.min(a.axial,b.axial)-16)*.6; if(penalty){score+=penalty;issues.push({code:'adjacent-axial',days:[a.id,b.id],penalty,evidence:['RECOVERY','HEURISTIC']});}
+  for(const g of groups){const overlap=Math.min(a.local[g]||0,b.local[g]||0);score+=Math.max(0,overlap-3)**2*.35;}
+ }
+ const patterns=sessions.flatMap(s=>s.exercises).map(e=>I.get(e.name)?.pattern);
+ if(!patterns.includes('knee-flexion')){score+=25;issues.push({code:'missing-knee-flexion',penalty:25,evidence:['CURL','GLUTES']});}
+ return {score,coverage,issues,days,heuristic:true};
+}
+function optimisePowerWeek(sessions,options={}){
+ const {role,cap,goal='powerbuilding',experience='intermediate',week=1,start=0,lockedId,logs=[],lifts={},allowedNames=[],prescribe}=options;
+ if(typeof role!=='function'||typeof prescribe!=='function'||!Number.isFinite(cap)||week===12||options.recovery)return {sessions,changes:[],skipped:true};
+ const o={...options,goal,experience},original=copy(sessions),work=copy(sessions),before=measure(original,o),changes=[];
+ const response=athleteResponse(logs,{beforeWeek:week});
+ const eligible=s=>s.id>=start&&s.id!==lockedId;
+ const protect=e=>e.compound||e.protectedPrescription||e.calibration;
+ const total=s=>s.exercises.reduce((a,e)=>a+e.sets,0);
+ const directFloor=Object.fromEntries(groups.map(g=>[g,Math.min(before.coverage[g].direct,g==='Side delts'||g==='Rear delts'||g==='Hamstrings'||g==='Calves'||g==='Core'?2:1)]));
+ const legal=plan=>plan.every(s=>total(s)<=cap&&s.exercises.length&&new Set(s.exercises.map(e=>norm(e.name))).size===s.exercises.length);
+ const floorOk=m=>groups.every(g=>m.coverage[g].direct>=directFloor[g]);
+ let current=before;const touched=new Set(),changedMuscle=new Set();
+ const alternatives={'Barbell Row':'Chest-Supported Row','Pendlay Row':'Chest-Supported Row','Single-Arm Dumbbell Row':'Chest-Supported Row','Lying Leg Curl':'Seated Leg Curl','Dumbbell Shoulder Press':'Machine Shoulder Press','Triceps Pushdown':'Overhead Triceps Extension'};
+ const comparableHistory=name=>logs.some(l=>!l.skipped&&(l.exercises||[]).some(e=>norm(e.name)===norm(name)&&(e.actual||[]).some(valid)));
+ // A bounded local search. No automatic reduction of productive work simply to erase an advisory.
+ for(let iteration=0;iteration<4;iteration++){
+  let best=null;
+  function tryCandidate(si,ei,replacement,kind,reason,refs,bonus=0){
+   const s=work[si],e=s.exercises[ei],key=s.id+'|'+norm(e.name),g=role(e.name).m;
+   if(touched.has(key)||changedMuscle.has(g)||!eligible(s)||protect(e))return;
+   const trial=copy(work);trial[si].exercises[ei]=replacement;
+   if(!legal(trial))return;
+   const m=measure(trial,o);if(!floorOk(m))return;
+   // No correction may worsen the aggregate objective merely to receive a preference bonus.
+   const gain=current.score-m.score;
+   if(gain<-.00001||gain+bonus<.05)return;
+   const rank=gain+bonus;
+   if(!best||rank>best.rank+1e-8)best={si,ei,replacement,kind,reason,refs,rank,m,key,g,before:e};
+  }
+  for(let si=0;si<work.length;si++){const s=work[si];if(!eligible(s))continue;
+   for(let ei=0;ei<s.exercises.length;ei++){const e=s.exercises[ei];if(protect(e)||!I.get(e.name))continue;
+    const g=role(e.name).m,v=current.coverage[g];if(!v)continue;
+    const k=[norm(e.name),e.equipmentId||'',e.sets].join('|'),r=response.byExercise[k];
+    const alt=alternatives[e.name];
+    if(alt&&allowedNames.includes(alt)&&!s.exercises.some(x=>x.name===alt)&&!comparableHistory(e.name)){
+     const seated=e.name==='Lying Leg Curl',hasSeated=work.some(d=>d.exercises.some(x=>x.name==='Seated Leg Curl'));
+     const axial=current.issues.some(x=>x.code==='axial-overlap'&&x.day===s.id&&x.exercises.includes(e.name));
+     const overhead=e.name==='Triceps Pushdown'&&goal!=='powerlifting'&&experience!=='beginner'&&!work.some(d=>d.exercises.some(x=>x.name==='Overhead Triceps Extension'));
+     if((seated&&!hasSeated&&goal!=='powerlifting')||axial||overhead){
+      const fresh=prescribe({...e,name:alt,weight:null},week,logs);
+      tryCandidate(si,ei,fresh,'substitution',seated?'Prefer seated knee flexion where suitable; retain variation when already covered.':overhead?'Include overhead elbow extension where suitable; preserve established alternatives.':'Retain movement stimulus with lower unsupported trunk demand.',seated?['CURL','VARIATION']:overhead?['TRICEPS','VARIATION']:['ROW','MACHINE','OREB'],seated||overhead?.25:0);
+     }
+    }
+    if(e.sets>2&&v.effective>v.range.max&&r?.status!=='improving')tryCandidate(si,ei,{...e,sets:e.sets-1},'volume-reduce','Reduce an above-range accessory dose while retaining direct coverage.',['DOSE','HEURISTIC']);
+    if(e.sets>2&&r?.status==='repeated-difficulty'&&r.lastWeek===week-1&&v.effective-1>=v.range.min)tryCandidate(si,ei,{...e,sets:e.sets-1},'response-reduce','Three comparable observations; two recent difficult exposures. Trial one fewer set.',['FAILURE','HEURISTIC'],.3);
+    if(e.sets<4&&v.effective<v.range.min&&total(s)<cap&&r?.status!=='repeated-difficulty'&&I.get(e.name).fatigue.axial<=2&&r?.status!=='improving'){
+     // Cold-start correction fills clear coverage gaps within existing session budget.
+     if(!logs.length||r?.status==='stable-tolerated')tryCandidate(si,ei,{...e,sets:e.sets+1},'volume-add','Address low estimated stimulus within the existing session budget.',['DOSE','HEURISTIC']);
+    }
+   }
+  }
+  if(!best)break;
+  const e=best.replacement;work[best.si].exercises[best.ei]={...e,adaptiveReason:[e.adaptiveReason,best.reason].filter(Boolean).join(' '),coreOptimisation:{version:VERSION,reason:best.reason,evidence:best.refs}};
+  changes.push({day:work[best.si].id,kind:best.kind,from:best.before.name,to:e.name,setsBefore:best.before.sets,setsAfter:e.sets,reason:best.reason,evidence:best.refs});
+  touched.add(best.key);changedMuscle.add(best.g);current=best.m;
+ }
+ return {sessions:work,changes,before:before.score,after:current.score,remaining:current.issues,coverage:current.coverage,response,heuristic:true};
+}
+const api=Object.freeze({VERSION,EVIDENCE,evidenceFor,band,athleteResponse,dose,measure,optimisePowerWeek});
+root.SXCoreOptimisation=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+}
+/* assets/core/programming-engine.js */
+if(!window.SXCore){
+/* CORE authoritative AscensionX programming intelligence. Pure functions; no storage writes.
+ * Counts working sets only. Exposure and fatigue scores are coaching heuristics,
+ * not measurements or universal physiological limits. */
+(function(root){
+'use strict';
+if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require('../science/evidence-engine.js');
+const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
+if(!volume)throw Error('CORE requires the shared volume intelligence module.');
+const VERSION='0.4.0';
+const exerciseIntelligence=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
+const optimisation=root.SXCoreOptimisation||(typeof require==='function'?require('./programme-optimisation.js'):null);
+if(typeof module!=='undefined'&&module.exports){
+ if(!root.SXAscensionSelection)require('../ascension/selection-quality.js');
+ if(!root.SXAscensionCycleIntelligence)require('../ascension/cycle-intelligence.js');
+ if(!root.SXAdaptiveSetGuidance)require('../ascension/adaptive-set-guidance.js');
+ if(!root.SXAscensionAdaptive)require('../ascension/adaptive-programming.js');
+ if(!root.SXAscensionLoadGuard)require('../ascension/load-guard.js');
+ if(!root.SXAscensionPrescription)require('../ascension/workout-prescription.js');
+ if(!root.SX2Engine)require('../../AscensionX2/engine.js');
+}
+// The original implementations are the authority; no copied rules.
+// Keep application storage outside this read-only history adapter.
+function isolatedHistory(history=[],equipment={}){
+ const values=new Map([['spartx_db',JSON.stringify({sessions:Array.isArray(history)?history:[]})],['sx_ascension_equipment_v1',JSON.stringify(equipment||{})]]);
+ return Object.freeze({getItem:key=>values.get(key)??null});
+}
+function recommendAssistance(spec,history=[],options={}){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.recommend)throw Error('CORE native recommendation unavailable');
+ const week=Math.max(1,Math.min(5,Number(options.effortWeek)||1));
+ return source.recommend({...spec},null,week,isolatedHistory(history,options.equipment));
+}
+function substituteAssistance(previous,name,history=[],options={}){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.prescribeSubstitution)throw Error('CORE native substitution unavailable');
+ const week=Math.max(1,Math.min(5,Number(options.effortWeek)||1));
+ return source.prescribeSubstitution(previous,name,week,{plannedSets:options.plannedSets,targetRpe:options.targetRpe},null,isolatedHistory(history,options.equipment));
+}
+function warmup(lift,top,options={}){
+ const original=root.SXAscensionPrescription;
+ if(!original?.warmupPlan)throw Error('CORE native warm-up unavailable');
+ return original.warmupPlan(lift,options.recovery?6:Math.max(1,Math.min(5,Number(options.effortWeek)||1)),top,options.step||2.5,options.oneRM??null);
+}
+function inheritedSupport(input,history,equipment){
+ const source=root.SXAscensionAdaptive;
+ if(!source?.coreSupportPlan)throw Error('Original AscensionX intelligence is unavailable.');
+ return source.coreSupportPlan(input,history,equipment);
+}
+function inheritedCoverage(sessions,effortWeek){
+ const source=root.SXAscensionAdaptive;
+ const slots=sessions.map(d=>({lift:d.exercises.find(e=>e.role==='primary')?.lift||null,exercises:d.exercises.filter(e=>e.role!=='primary').map(e=>({...e,sets:workingCount(e)}))}));
+ const result=source.coverageAudit(slots,['Back Squat','Bench Press','Deadlift'],effortWeek);
+ return {...result,exposure:null}; // actual working-set exposure is audited separately
+}
+function inheritedLoadAdvice(name,sets,options){
+ return root.SXAdaptiveSetGuidance?.sessionLoad(name,sets,options)||null;
+}
+const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const num=v=>v==null||v===''?NaN:Number(v);
+const variants={
+ pausesquat:'Back Squat',pausedsquat:'Back Squat',pausedbacksquat:'Back Squat',temposquat:'Back Squat',highbarsquat:'Back Squat',
+ pausedbenchpress:'Bench Press',closegripbenchpress:'Bench Press',pauseddeadlift:'Deadlift',tempodeadlift:'Deadlift',
+ conventionaldeadlift:'Deadlift',romaniandeadlift:'Romanian Deadlift'
+};
+function profile(name){
+ const k=norm(name),info=volume.classify(variants[k]||name);
+ if(!info)return null;
+ let pattern=info.pattern;
+ if(/latpulldown|pullup|chinup/.test(k))pattern='verticalPull';
+ else if(/row/.test(k))pattern='row';
+ else if(/reardelt|reversefly|reversepecdeck|facepull/.test(k))pattern='rearDelts';
+ else if(/lateralraise/.test(k))pattern='lateral';
+ else if(/chestfly|cablefly|crossover|pecdeck/.test(k))pattern='chestIsolation';
+ else if(/legextension/.test(k))pattern='quadIsolation';
+ return {...info,pattern};
+}
+const TECHNIQUE={"Back Squat":[["out-of-hole","Out of the hole","Paused Back Squat","Practise a controlled pause at depth."],["hips-first","Hips rise before chest","Tempo Squat","Practise coordinated hip and chest rise."],["torso","Torso folds forward","Tempo Squat","Maintain bracing and torso position."],["knees","Knees cave inward","Paused Back Squat","Practise controlled knee tracking."],["depth","Inconsistent depth","Paused Back Squat","Use consistent competition depth."],["midpoint","Stalls above parallel","Paused Back Squat","Maintain force and position through the ascent."],["bracing","Lose brace or upper-back tightness","Tempo Squat","Reset brace before each rep."]],"Bench Press":[["off-chest","Off the chest","Paused Bench Press","Maintain tension during the pause."],["midpoint","Mid-range stall","Paused Bench Press","Practise consistent bar path through mid-range."],["lockout","Lockout","Close-Grip Bench Press","Practise controlled elbow extension."],["bar-path","Inconsistent bar path","Paused Bench Press","Practise repeatable touch point and press path."],["tightness","Lose upper-back tightness","Paused Bench Press","Maintain stable upper-back setup."],["leg-drive","Lose leg drive","Paused Bench Press","Practise continuous leg drive without lifting hips."],["touch-point","Inconsistent touch point","Paused Bench Press","Use a repeatable touch point."]],"Deadlift":[["off-floor","Breaking from the floor","Paused Deadlift","Pause briefly just off the floor while maintaining position."],["knees","Stalls around the knees","Paused Deadlift","Pause just below the knees without losing tension."],["lockout","Lockout","Romanian Deadlift","Practise controlled hip extension without leaning back."],["back-position","Lose back position","Paused Deadlift","Practise bracing and position at submaximal effort."],["tension","Lose tension before liftoff","Paused Deadlift","Take slack out before initiating the pull."],["hips-first","Hips shoot up","Paused Deadlift","Maintain coordinated hip and shoulder rise."],["bar-drift","Bar drifts away from body","Paused Deadlift","Keep the bar close throughout the pull."],["grip","Grip gives way",null,"Review grip setup; use appropriate grip practice without forcing failed pulls."]]};
+const techniqueOptions=lift=>(TECHNIQUE[lift]||[]).map(([id,label,exercise,cue])=>({id,label,exercise,cue}));
+function techniquePriorities(raw={}){
+ return Object.keys(TECHNIQUE).map(lift=>{const selected=Array.isArray(raw.weakPoints?.[lift])?raw.weakPoints[lift]:[];const items=TECHNIQUE[lift].filter(x=>selected.includes(x[0]));return {lift,items,labels:items.map(x=>x[1])};}).filter(x=>x.items.length);
+}
+function selectTechnique(lift,id){return techniqueOptions(lift).find(x=>x.id===id)||null;}
+
+function workingCount(ex){
+ if(Array.isArray(ex?.sets))return ex.sets.filter(s=>s&&!/^warm[\s-]*up$/i.test(String(s.type||''))).length;
+ return Number.isInteger(ex?.sets)&&ex.sets>0?ex.sets:0;
+}
+function assessTop(target,actual,options={}){
+ const reps=num(actual?.reps),rpe=num(actual?.rpe),kg=num(actual?.kg??actual?.weight),goal=num(target?.reps),effort=num(target?.rpe);
+ if(!Number.isInteger(reps)||reps<1||!Number.isFinite(kg)||kg<=0||rpe<6||rpe>10||!Number.isFinite(rpe)||!Number.isInteger(goal)||goal<1||effort<6||effort>10||!Number.isFinite(effort))
+  return {valid:false,hard:false,easier:false,strong:false,estimate:null};
+ const excess=Number.isFinite(options.excessRpe)?options.excessRpe:1;
+ return {valid:true,hard:reps<goal||rpe>=9.5||rpe>effort+excess,easier:reps>=goal&&rpe<effort,strong:reps>=goal+2&&rpe<=effort-1,estimate:kg*(1+(Math.min(10,reps)+10-rpe)/30)};
+}
+function auditWeek(sessions,options={}){
+ const days=Array.isArray(sessions)?sessions:[],unknown=[],kneeFlexion=[],dayDemand=[],candidates=[];
+ const goal=['powerlifting','powerbuilding','bodybuilding'].includes(options.goal)?options.goal:'powerlifting';
+ const lean=options.recovery===true||options.assessment===true;
+ const normalized=days.map((day,i)=>{
+  let axial=0,hinge=0,squat=0;
+  const exercises=(day.exercises||[]).flatMap(ex=>{
+   const sets=workingCount(ex);if(!sets)return [];
+   const info=profile(ex.name);if(!info){unknown.push({day:day.name||day.id||i+1,name:ex.name});return [];}
+   axial+=(Number(info.axial)||0)*sets;
+   if(/deadlift|hinge/i.test(info.pattern)||/deadlift/i.test(ex.name))hinge+=sets;
+   if(/squat/i.test(info.pattern)||/squat/i.test(ex.name))squat+=sets;
+   if(/hamcurl/i.test(info.pattern)||/legcurl|nordic/i.test(norm(ex.name)))kneeFlexion.push({day:day.name||day.id||i+1,sets});
+   if(!lean&&['accessory','assistance'].includes(ex.role)&&!info.main)candidates.push({day:day.name||day.id||i+1,name:ex.name,sets,info,dayIndex:i});
+   return [{name:variants[norm(ex.name)]||ex.name,sets}];
+  });
+  dayDemand.push({day:day.name||day.id||i+1,axial,hinge,squat});
+  return {exercises};
+ });
+ const exposure=volume.countExposure(normalized);
+ const warnings=[];
+ if(unknown.length)warnings.push({code:'unknown-exercise',message:'Some exercise profiles are unclassified; exposure may be underestimated.'});
+ if(!lean&&!kneeFlexion.length&&exposure.Hamstrings?.direct>0)warnings.push({code:'knee-flexion-gap',message:'Review direct knee-flexion work; hinge exposure alone does not provide the same training stimulus.'});
+ const schedule=options.trainingDays||[];
+ const dayNo={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
+ const known=schedule.length===days.length&&schedule.every(d=>Object.hasOwn(dayNo,d))&&new Set(schedule).size===schedule.length;
+ if(!lean&&known)for(let i=0;i<days.length;i++)for(let j=0;j<days.length;j++){
+  if((dayNo[schedule[j]]-dayNo[schedule[i]]+7)%7!==1)continue;
+  const a=dayDemand[i],b=dayDemand[j];
+  if((a.hinge>=3&&b.squat>=3)||(a.squat>=3&&b.hinge>=3))warnings.push({code:'adjacent-squat-hinge',message:a.day+' and '+b.day+' have consecutive squat/hinge work; review effort and recovery, not an automatic conflict.'});
+ }
+ if(!lean)for(const [muscle,v] of Object.entries(exposure)){
+  const band=volume.bandFor(muscle,{goal,experience:options.experience,priority:options.priority});
+  if(v.effective<band.min)warnings.push({code:'below-starting-range',muscle,message:muscle+': '+v.effective+' estimated sets, below the provisional starting range of '+band.min+'–'+band.max+'.'});
+  if(v.effective>band.max)warnings.push({code:'above-starting-range',muscle,message:muscle+': '+v.effective+' estimated sets, above the provisional starting range of '+band.min+'–'+band.max+'.'});
+ }
+ const recommendations=candidates.map(x=>{
+  const suggestion=volume.recommendWorkingSets({name:variants[norm(x.name)]||x.name,goal,experience:options.experience,priority:options.priority,existingSets:x.sets,weeklyExposure:Math.max(0,(exposure[x.info.primary]?.effective||0)-x.sets),remainingSlots:candidates.filter(y=>y.info.primary===x.info.primary).length,lowReadiness:options.lowReadiness===true,afterHeavyLift:dayDemand[x.dayIndex].axial>=6});
+  return {day:x.day,name:x.name,currentSets:x.sets,suggestedSets:suggestion.sets,reason:suggestion.reason};
+ }).filter(x=>x.currentSets!==x.suggestedSets);
+ return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,exerciseIntelligence:exerciseIntelligence?.audit(days,{...options,goal})||null,advisory:true};
+}
+// Derived only from completed, linked, comparable logger records. No writes.
+function athleteModel(history=[],options={}){
+ const before=Number(options.beforeWeek),id=options.programmeId,records=new Map();
+ for(const session of Array.isArray(history)?history:[]){
+  const date=Date.parse(session?.date||'');if(!Number.isFinite(date))continue;
+  for(const ex of session.exercises||[]){
+   const l=ex.programmeLink||{},week=Number(l.week),target=num(l.targetRpe),min=num(l.repsMin),count=num(l.plannedSets);
+   if(l.system!=='adaptive-block'||!l.programmeId||!Number.isInteger(week)||week<1||l.recovery||!['assistance','primary','secondary'].includes(l.role)||norm(l.exerciseName)!==norm(ex.name))continue;
+   if(id&&l.programmeId===id&&Number.isFinite(before)&&week>=before)continue;
+   if(!Number.isInteger(count)||count<1||!Number.isFinite(target)||target<6||target>9||!Number.isInteger(min)||min<1)continue;
+   const work=(ex.sets||[]).filter(s=>s?.done===true&&!/^warm[\s-]*up$/i.test(s.type||''));
+   if(work.length!==count||work.some(s=>!Number.isFinite(num(s.weight))||num(s.weight)<0||!Number.isInteger(num(s.reps))||num(s.reps)<1||!Number.isFinite(num(s.rpe))||num(s.rpe)<6||num(s.rpe)>10))continue;
+   const key=[l.programmeId,week,l.dayId,norm(ex.name),ex.equipmentId||''].join('|'),old=records.get(key);
+   if(old&&old.date>=date)continue;
+   const average=field=>work.reduce((a,s)=>a+num(s[field]),0)/work.length;
+   records.set(key,{programmeId:l.programmeId,week,dayId:l.dayId,name:ex.name,equipmentId:ex.equipmentId||'',role:l.role,date,count,target,min,meanKg:average('weight'),meanReps:average('reps'),meanRpe:average('rpe'),hard:work.some(s=>num(s.reps)<min||num(s.rpe)>=9.5||num(s.rpe)>target+1),onTarget:work.every(s=>num(s.reps)>=min&&num(s.rpe)<=target)});
+  }
+ }
+ const exposures=[...records.values()].sort((a,b)=>a.date-b.date||a.week-b.week);
+ const byExercise=Object.create(null);for(const x of exposures){const key=norm(x.name);(byExercise[key]??=[]).push(x);}
+ return {version:VERSION,programmeCount:new Set(exposures.map(x=>x.programmeId)).size,exposureCount:exposures.length,byExercise};
+}
+function volumeDecision(ex,model,options={}){
+ const count=workingCount(ex),hold=reason=>({sets:count,delta:0,reason});
+ if(!['accessory','assistance'].includes(ex.role)||count<2||options.recovery||options.assessment||options.protected||ex.protectedPrescription)return hold('Preserve current prescription.');
+ if(!options.programmeId||!Number.isInteger(options.week))return hold('Insufficient linked performance history.');
+ const info=profile(ex.name);if(!info||info.main)return hold('Preserve primary or unclassified exercise.');
+ const history=(model.byExercise[norm(ex.name)]||[]).filter(x=>x.role==='assistance'&&x.programmeId===options.programmeId&&x.week<options.week&&x.dayId===options.dayId&&x.equipmentId===(ex.equipmentId||''));
+ const unique=new Map();for(const x of history)unique.set(x.week,x);
+ const recent=[...unique.values()].sort((a,b)=>b.week-a.week).slice(0,2);
+ if(recent.length!==2||recent[0].week!==options.week-1||recent[1].week!==options.week-2)return hold('Require two recent comparable completed exposures.');
+ const [last,prior]=recent;
+ if(last.count!==prior.count||last.count!==count)return hold('Volume recently changed; collect comparable evidence.');
+ if(last.hard&&prior.hard&&count>2)return {sets:count-1,delta:-1,reason:'Two consecutive difficult exposures at comparable volume; trial one fewer assistance set.'};
+ const stable=last.meanKg>0&&Math.abs(last.meanKg-prior.meanKg)<=.01&&Math.abs(last.meanReps-prior.meanReps)<=.01;
+ const band=volume.bandFor(info.primary,{goal:options.goal,experience:options.experience});
+ const max=Number.isInteger(options.maxSets)?options.maxSets:4;
+ if(options.allowIncrease&&options.lowReadiness!==true&&last.onTarget&&prior.onTarget&&stable&&count<max&&Number.isFinite(options.weeklyExposure)&&options.weeklyExposure+1<=band.max&&options.weeklyExposure<band.min&&info.axial<2){
+  return {sets:count+1,delta:1,reason:'Two stable, manageable exposures and low weekly stimulus estimate; trial one additional assistance set.'};
+ }
+ return hold('Maintain baseline volume while collecting performance evidence.');
+}
+function optimiseWeek(sessions,history=[],options={}){
+ const copy=(sessions||[]).map(d=>({...d,exercises:(d.exercises||[]).map(e=>({...e,sets:Array.isArray(e.sets)?e.sets.map(s=>({...s})):e.sets}))}));
+ const model=athleteModel(history,{programmeId:options.programmeId,beforeWeek:options.week});
+ const changes=[],touched=new Set();let additions=0;
+ if(options.enabled&&!options.recovery&&!options.assessment){
+  for(const d of copy){
+   if(d.blocked)continue;
+   let dayAddition=false;
+   for(const e of d.exercises){
+    if(!Array.isArray(e.sets)||!['accessory','assistance'].includes(e.role))continue;
+    const info=profile(e.name);if(!info||touched.has(info.primary))continue;
+    const audit=auditWeek(copy,options);
+    const decision=volumeDecision(e,model,{...options,dayId:d.id,weeklyExposure:audit.exposure[info.primary]?.effective,allowIncrease:options.allowIncrease&&!dayAddition&&additions<2});
+    if(!decision.delta)continue;
+    const work=e.sets.filter(s=>!/^warm[\s-]*up$/i.test(s.type||''));
+    if(decision.delta<0){const index=e.sets.findLastIndex(s=>!/^warm[\s-]*up$/i.test(s.type||''));if(index<0)continue;e.sets.splice(index,1);}
+    else{const sample=work.at(-1);if(!sample)continue;e.sets.push({...sample});dayAddition=true;additions++;}
+    touched.add(info.primary);
+    const field=Object.hasOwn(e,'rationale')?'rationale':'reason';
+    e[field]=[e[field],decision.reason].filter(Boolean).join(' ');
+    changes.push({day:d.id,name:e.name,...decision});
+   }
+  }
+ }
+ return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
+}
+const api=Object.freeze({VERSION,
+ // Full original implementations are accessible under one CORE namespace.
+ get exerciseIntelligence(){return exerciseIntelligence;},
+ get optimisation(){return optimisation;},
+ get programme(){return root.SX2Engine;},
+ get powerProgramme(){return root.SXPowerProgramme;},
+ get periodisedProgramme(){return root.SXNextEngine||(typeof require==='function'?require('../../AscensionX2/next-engine.js'):null);},
+ get assistance(){return root.SXAscensionAdaptive;},
+ get loading(){return root.SXAdaptiveSetGuidance;},
+ get selection(){return root.SXAscensionSelection;},
+ get classicPrescription(){return root.SXAscensionPrescription;},
+ get recoveryGuard(){return root.SXAscensionLoadGuard;},
+ get volume(){return volume;},
+ get science(){return root.SXScientificEngine;},
+ // Analytics ownership remains Spartan Intelligence; CORE consumes results.
+ get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
+ profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+}
+/* AscensionX2/next-engine.js */
+if(!window.SXNextEngine){
+/* Independent next-generation programme preview. No storage or live workout writes.
+ * Uses SX2Engine for technique-informed exercise selection and scheduling;
+ * primary lifts use explicit TM-based phase tables. */
+(function(root){
+'use strict';
+const base=root.SX2Engine||(typeof require==='function'?require('./engine.js'):null);
+const core=root.SXCore||(typeof require==='function'?require('../assets/core/programming-engine.js'):null);
+const LIFTS=base.LIFTS;
+const priorities=core.techniquePriorities;
+
+const E=(phase,pct,reps,backPct,backSets,backReps,rpe)=>({phase,pct,reps,backPct,backSets,backReps,rpe});
+const P={
+ 4:[E('Foundation',.85,5,.75,3,5,7),E('Strength',.90,3,.80,3,3,7.5),E('Intensification',.95,1,.85,3,2,8),E('Deload',.60,5,.55,2,5,6)],
+ 8:[E('Accumulation',.80,5,.70,3,5,7),E('Accumulation',.85,5,.75,3,5,7.5),E('Build',.90,4,.78,3,4,8),E('Deload',.60,5,.55,2,5,6),E('Strength',.925,3,.82,3,3,8),E('Intensification',.975,2,.85,2,3,8),E('Peak practice',1,1,.82,2,2,8),E('Assessment',.90,1,.65,1,2,7)],
+ 12:[E('Accumulation',.775,5,.68,3,5,7),E('Accumulation',.825,5,.72,3,5,7),E('Accumulation',.85,5,.75,3,5,7.5),E('Deload',.60,5,.55,2,5,6),E('Build',.875,4,.78,3,4,7.5),E('Strength',.925,3,.82,3,3,8),E('Strength',.95,3,.83,3,3,8),E('Recovery',.65,3,.60,1,3,6),E('Intensification',.975,2,.85,2,2,8),E('Heavy singles',1.025,1,.85,2,2,8),E('Taper',.85,1,.65,1,2,6.5),E('Assessment',.90,1,.65,1,2,7)]
+};
+const B={
+ 4:[E('Accumulation',.775,6,.68,3,8,7),E('Development',.825,5,.72,3,7,7.5),E('Rep strength',.875,4,.75,3,6,8),E('Deload',.60,6,.55,1,6,6)],
+ 8:[E('Accumulation',.75,8,.65,3,8,7),E('Accumulation',.775,7,.68,3,8,7),E('Build',.825,6,.72,3,8,7.5),E('Deload',.60,6,.55,1,6,6),E('Strength & size',.85,5,.75,3,6,8),E('Strength & size',.875,5,.77,3,6,8),E('Rep strength',.90,4,.78,3,6,8),E('Rep assessment',.875,5,.70,1,6,8)],
+ 12:[E('Accumulation',.75,8,.65,3,8,7),E('Accumulation',.775,8,.68,3,8,7),E('Accumulation',.80,7,.70,3,8,7.5),E('Deload',.60,6,.55,1,6,6),E('Build',.825,6,.72,3,8,7.5),E('Strength & size',.85,6,.75,3,7,8),E('Strength & size',.875,5,.77,3,6,8),E('Recovery',.65,6,.55,1,6,6),E('Rep strength',.875,5,.77,3,6,8),E('Rep strength',.90,4,.78,3,6,8),E('Taper',.75,5,.65,1,6,6),E('Rep assessment',.875,5,.70,1,6,8)]
+};
+const isLean=phase=>/Deload|Recovery|Taper|Assessment/i.test(phase);
+const round=(n,step)=>Math.max(step,Math.round(n/step)*step);
+const support=(name,n,reps,rpe,reason)=>({name,role:'accessory',rest:90,rationale:reason,sets:Array.from({length:n},()=>({type:'work',kg:null,reps,rpe}))});
+function generate(raw){
+ const discipline=raw.discipline;
+ if(!['powerlifting','powerbuilding'].includes(discipline))throw Error('Choose a training discipline.');
+ const tmRatio=Number(raw.tmRatio??.9);
+ if(![.85,.9,.925].includes(tmRatio))throw Error('Choose a conservative training max ratio.');
+ const pb=discipline==='powerbuilding';
+ const techniquePriorities=priorities(raw);
+ const plan=base.generate({...raw,focus:pb?'balanced':'strength'}),p=plan.profile,step=p.step;
+ const tables=(pb?B:P)[p.weeks];
+ const tm=Object.fromEntries(LIFTS.map(l=>[l,round(p.maxes[l]*tmRatio,step)]));
+ const low=p.sleep<6||p.recovery==='limited'||p.job==='high'||p.activity==='high'||p.nutrition==='deficit'||p.experience==='beginner';
+ const weeks=tables.map((cfg,i)=>{
+  const lean=isLean(cfg.phase),assessment=/Assessment/i.test(cfg.phase);
+  // Reuse full normal session template for assessment and the four-week deload,
+  // since the former standalone engine returned a one-day test instead.
+  const template=plan.weeks[i].assessment?plan.weeks[Math.max(0,i-1)]:plan.weeks[i];
+  const sessions=JSON.parse(JSON.stringify(template.sessions));
+  const count=lean?1:low?2:3;
+  for(const d of sessions){
+   for(const ex of d.exercises){
+    if(ex.role==='primary'){
+     const lift=ex.name,scale=low&&!lean?.96:1,dead=lift==='Deadlift'&&!lean?.985:1;
+     const top=round(tm[lift]*cfg.pct*scale*dead,step),back=round(tm[lift]*cfg.backPct*scale*dead,step);
+     const warm=[.40,.55,.70,.85].map((r,k)=>({type:'warmup',kg:round(top*r,step),reps:[5,3,2,1][k],rpe:null})).filter((s,k,a)=>s.kg<top&&(k===0||s.kg>a[k-1].kg));
+     const rpe=low?Math.min(cfg.rpe,7):cfg.rpe;
+     ex.sets=[...warm,{type:'top',kg:top,reps:cfg.reps,rpe},...Array.from({length:Math.max(1,cfg.backSets-(low&&!lean?1:0))},()=>({type:'backdown',kg:Math.min(top,back),reps:cfg.backReps,rpe:Math.min(rpe,7.5)}))];
+     ex.rationale=assessment?(pb?'Submaximal comparable rep assessment; do not force a PB.':'Readiness check; any maximum attempt is optional and separately athlete-controlled.'):'TM-based phase prescription. Reduce the load if the RPE ceiling is exceeded.';
+    }else if(ex.role==='secondary'){
+     const ref=/squat/i.test(ex.name)?'Back Squat':'Bench Press';
+     ex.sets=Array.from({length:lean?1:low?2:3},()=>({type:'work',kg:round(tm[ref]*(lean?.55:pb?.68:.72),step),reps:lean?3:pb?6:4,rpe:lean?6:7}));
+    }else{
+     ex.sets=Array.from({length:count},()=>({...ex.sets[0],rpe:lean?6:Math.min(ex.sets[0].rpe||8,low?7:8)}));
+     if(/Romanian Deadlift/i.test(ex.name)){ex.sets=Array.from({length:count},()=>({type:'work',kg:round(tm.Deadlift*.45,step),reps:8,rpe:lean?6:7}));}
+    }
+   }
+   // Apply selected squat/bench variations to existing secondary slots. Deadlift
+   // technique replaces the optional back-extension slot on squat day; no extra
+   // heavy pulling is added to deadlift day or to recovery phases.
+   for(const priority of techniquePriorities){
+    const selected=priority.items[0],cue=priority.items.map(x=>x[3]).join(' ');
+    const main=d.exercises.find(e=>e.role==='primary'&&e.name===priority.lift);
+    if(main)main.rationale+=' Technique focus: '+cue;
+    if(lean)continue;
+    if(priority.lift==='Deadlift'){
+     if(selected[2]==='Romanian Deadlift'){
+      const rdl=d.exercises.find(e=>/Romanian Deadlift/i.test(e.name));
+      if(rdl)rdl.rationale+=' '+cue;
+     }else if(selected[2]&&!low&&/Squat$/.test(d.name)){
+      const idx=d.exercises.findIndex(e=>/Back Extension/.test(e.name));
+      if(idx>=0)d.exercises[idx]={name:selected[2],role:'secondary',rest:180,rationale:'Low-fatigue technique practice. '+cue,sets:Array.from({length:2},()=>({type:'work',kg:round(tm.Deadlift*.55,step),reps:3,rpe:6}))};
+     }
+    }else{
+     const variation=d.exercises.find(e=>e.role==='secondary'&&(priority.lift==='Back Squat'?/squat/i.test(e.name):/bench/i.test(e.name)));
+     if(variation&&selected[2]){variation.name=selected[2];variation.rationale='Submaximal technique practice. '+cue;}
+    }
+   }
+   if(lean)d.exercises=d.exercises.filter(e=>e.role==='primary'||e.role==='secondary'||/Row|Pulldown|Pull-Up|Leg Curl|Crunch|Dead Bug/.test(e.name)).slice(0,4);
+   if(pb&&!lean){
+    const add=(name,reps,reason)=>{if(!d.exercises.some(e=>e.name===name))d.exercises.push(support(name,count,reps,low?7:8,reason))};
+    if(/Squat$/.test(d.name))add('Standing Calf Raise',12,'Direct calf development.');
+    if(/Bench Press$/.test(d.name)){add('Dumbbell Lateral Raise',12,'Direct lateral-delt development.');if(p.equipment==='full')add('Cable Fly',12,'Additional chest hypertrophy.');}
+    if(/Deadlift$/.test(d.name)){add('Dumbbell Curl',10,'Direct elbow-flexor development.');}
+   }
+   // Estimated duration is advisory. Preserve the big lifts; remove the last
+   // optional isolation slots first if the available session time is short.
+   const duration=()=>Math.round(5+d.exercises.reduce((m,e)=>m+3+e.sets.reduce((t,s)=>t+(s.type==='warmup'?2.5:e.role==='primary'?5:e.role==='secondary'?4:3),0),0));
+   while(duration()>p.minutes){let k=d.exercises.findLastIndex((e,j)=>e.role==='accessory'&&j>=3);if(k<0)break;d.exercises.splice(k,1);}
+   d.estimatedMinutes=duration();
+  }
+  return {week:i+1,phase:cfg.phase,assessment,sessions,topPercent:cfg.pct,coreAudit:core.optimiseWeek(sessions,[],{goal:discipline,experience:p.experience,lowReadiness:low,recovery:lean,assessment,trainingDays:p.trainingDays,enabled:false}).audit};
+ });
+ return {discipline,profile:p,trainingMaxes:tm,weeks,lowReadiness:low,techniquePriorities,independent:true,preview:true};
+}
+function advice(target,actual,step=2.5){
+ const result=core.assessTop(target,actual,{excessRpe:10});
+ if(!result.valid)return {status:'insufficient',delta:0};
+ if(result.hard)return {status:'reduce-review',delta:0};
+ if(+actual.rpe>target.rpe)return {status:'consolidate',delta:0};
+ if(+actual.reps>=target.reps&&+actual.rpe<target.rpe)return {status:'increase-candidate',delta:step};
+ return {status:'on-target',delta:0};
+}
+const api=Object.freeze({generate,advice,LIFTS});root.SXNextEngine=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+}
+/* assets/core/power-programming.js */
+if(!window.SXPowerProgramme){
+/* CORE optional-lift powerbuilding methodology — extracted from the existing POWER v0.20 source.
+ * No browser storage, DOM, UI state or application persistence. Uses the same native
+ * AscensionX loading, exercise selection, prescription and validation runtime. */
+(function(root){
+'use strict';
+const sharedCORE=root.SXCore;
+if(!sharedCORE)throw Error('CORE must load before its powerbuilding methodology');
+const LIFTS=['Squat','Deadlift','Bench Press','Overhead Press'];
+const META={
+'Squat':{m:'Quads',s:['Glutes','Core'],type:'compound',pattern:'lower'},'Deadlift':{m:'Posterior chain',s:['Glutes','Hamstrings','Back','Core'],type:'compound',pattern:'hinge'},'Bench Press':{m:'Chest',s:['Triceps','Shoulders'],type:'compound',pattern:'push'},'Overhead Press':{m:'Shoulders',s:['Triceps'],type:'compound',pattern:'push'},
+'Leg Press':{m:'Quads',s:['Glutes']},'Leg Extension':{m:'Quads',s:[]},'Seated Leg Curl':{m:'Hamstrings',s:[]},'Lying Leg Curl':{m:'Hamstrings',s:[]},'Hip Thrust':{m:'Glutes',s:['Hamstrings']},'Calf Raise':{m:'Calves',s:[]},'Cable Crunch':{m:'Core',s:[]},'Chest-Supported Row':{m:'Back',s:['Biceps']},'Lat Pulldown':{m:'Back',s:['Biceps']},'Machine Chest Press':{m:'Chest',s:['Triceps','Shoulders']},'Incline Dumbbell Press':{m:'Chest',s:['Triceps','Shoulders']},'Machine Chest Fly':{m:'Chest',s:[]},'Machine Shoulder Press':{m:'Shoulders',s:['Triceps']},'Lateral Raise':{m:'Shoulders',s:[]},'Reverse Pec Deck':{m:'Shoulders',s:['Back']},'Triceps Pushdown':{m:'Triceps',s:[]},'Overhead Triceps Extension':{m:'Triceps',s:[]},'Dumbbell Curl':{m:'Biceps',s:[]},'Preacher Curl':{m:'Biceps',s:[]},'Back Extension':{m:'Posterior chain',s:['Glutes','Hamstrings']},'Dumbbell Shoulder Press':{m:'Shoulders',s:['Triceps']},'Cable Lateral Raise':{m:'Shoulders',s:[]},'Cable Curl':{m:'Biceps',s:[]},'Single-Arm Dumbbell Row':{m:'Back',s:['Biceps']}};
+const E=(name,sets=3)=>({name,sets});
+const U1=[E('Machine Chest Press'),E('Chest-Supported Row'),E('Lat Pulldown'),E('Lateral Raise'),E('Triceps Pushdown'),E('Dumbbell Curl')];
+const U2=[E('Incline Dumbbell Press'),E('Chest-Supported Row'),E('Machine Chest Fly'),E('Lat Pulldown'),E('Machine Shoulder Press'),E('Reverse Pec Deck'),E('Overhead Triceps Extension'),E('Preacher Curl')];
+const L1=[E('Leg Press'),E('Leg Extension'),E('Seated Leg Curl'),E('Hip Thrust'),E('Calf Raise'),E('Cable Crunch')];
+const L2=[E('Leg Press'),E('Lying Leg Curl'),E('Hip Thrust'),E('Leg Extension'),E('Calf Raise'),E('Cable Crunch')];
+const PUSH=[E('Machine Chest Press'),E('Machine Chest Fly'),E('Machine Shoulder Press'),E('Lateral Raise'),E('Triceps Pushdown')];
+const PUSH2=[E('Incline Dumbbell Press'),E('Machine Chest Fly'),E('Machine Shoulder Press'),E('Lateral Raise'),E('Overhead Triceps Extension')];
+const PULL=[E('Chest-Supported Row'),E('Lat Pulldown'),E('Reverse Pec Deck'),E('Dumbbell Curl')];
+const PULL2=[E('Chest-Supported Row'),E('Lat Pulldown'),E('Reverse Pec Deck'),E('Preacher Curl')];
+const clone=x=>JSON.parse(JSON.stringify(x));
+const round=x=>Math.max(0,Math.round(x/2.5)*2.5);const floor=x=>Math.max(0,Math.floor(x/2.5)*2.5);const epley=(w,r)=>r===1?w:w*(1+r/30);const f=x=>Number.isFinite(x)?Number(x.toFixed(1)):'—';
+const makeConfig=()=>({days:4,split:'upper',experience:'intermediate',splitWeeks:{},splitSchema:4,lifts:Object.fromEntries(LIFTS.map(n=>[n,{active:n==='Bench Press',max:null,source:null,added:0,history:[]}]))});
+function defaultTemplates(days){let t;if(days===3)t=[['Full Body A',[E('Leg Press'),E('Machine Chest Press'),E('Chest-Supported Row'),E('Seated Leg Curl'),E('Lateral Raise'),E('Triceps Pushdown'),E('Calf Raise')]],['Full Body B',[E('Hip Thrust'),E('Machine Shoulder Press'),E('Lat Pulldown'),E('Leg Extension'),E('Dumbbell Curl'),E('Machine Chest Fly'),E('Cable Crunch')]],['Full Body C',[E('Leg Press'),E('Incline Dumbbell Press'),E('Chest-Supported Row'),E('Lying Leg Curl'),E('Reverse Pec Deck'),E('Preacher Curl'),E('Overhead Triceps Extension'),E('Calf Raise')]]];if(days===4)t=[['Upper A',U1],['Lower A',L1],['Upper B',U2],['Lower B',L2]];if(days===5)t=[['Upper',U1],['Lower A',L1],['Push',PUSH2],['Pull',PULL],['Lower B',L2]];if(days===6)t=[['Push A',PUSH],['Pull A',PULL],['Legs A',L1],['Push B',PUSH2],['Pull B',PULL2],['Legs B',L2]];return clone(t);}
+function defaultPositions(days){return days===3?{'Bench Press':[0,2],'Squat':[0],'Deadlift':[2],'Overhead Press':[1]}:days===4?{'Bench Press':[0,2],'Squat':[1],'Deadlift':[3],'Overhead Press':[2]}:days===5?{'Bench Press':[0,2],'Squat':[1],'Deadlift':[4],'Overhead Press':[2]}:{'Bench Press':[0,3],'Squat':[2],'Deadlift':[5],'Overhead Press':[3]};}
+
+const splitNames={full:'Full Body',upper:'Upper/Lower',ppl:'Push/Pull/Legs (PPL)'};
+function splitOptions(days){return ['full','upper','ppl'];}
+function preferredSplit(days){return days===3?'full':days===6?'ppl':'upper';}
+function supportedSplit(value,days){return splitOptions(days).includes(value)?value:preferredSplit(days);}
+function splitAt(config,week){return config.splitWeeks?.[week]||config.split||supportedSplit(config.splits?.[Math.min(2,Math.floor((week-1)/4))],config.days);}
+// POWER scheduling adapter for CORE: movement-pattern split with lower-body work on both halves.
+const PP_PUSH_A=[E('Machine Chest Press'),E('Leg Press'),E('Machine Shoulder Press'),E('Lateral Raise'),E('Triceps Pushdown'),E('Calf Raise'),E('Cable Crunch',2)];
+const PP_PUSH_B=[E('Incline Dumbbell Press'),E('Leg Press'),E('Leg Extension'),E('Machine Chest Fly'),E('Lateral Raise'),E('Overhead Triceps Extension'),E('Calf Raise'),E('Cable Crunch',2)];
+const PP_PULL_A=[E('Chest-Supported Row'),E('Lat Pulldown'),E('Hip Thrust'),E('Seated Leg Curl'),E('Reverse Pec Deck'),E('Dumbbell Curl')];
+const PP_PULL_B=[E('Lat Pulldown'),E('Chest-Supported Row'),E('Hip Thrust'),E('Lying Leg Curl'),E('Reverse Pec Deck'),E('Preacher Curl')];
+// Suggested calendar spacing; users still choose the actual days they train.
+function plannedOffsets(days){return ({3:[0,2,5],4:[0,2,4,5],5:[0,1,3,4,5],6:[0,1,2,3,4,5]})[days];}
+function suggestedDay(days,index){return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][plannedOffsets(days)[index]];}
+function pushPullLayout(config,week){
+ const days=config.days,odd=days%2===1,startsPull=odd&&week%2===0,t=[],push=[],pull=[];
+ for(let d=0;d<days;d++){
+  const isPush=(d%2===0)!==startsPull,list=isPush?push:pull,variant=list.length%2;
+  let base=clone(isPush?(variant?PP_PUSH_B:PP_PUSH_A):(variant?PP_PULL_B:PP_PULL_A));
+  // Single weekly exposure must still include both shoulder press and knee extension patterns.
+  if(days===3&&((startsPull&&isPush)||(!startsPull&&!isPush))){if(isPush)base.push(E('Leg Extension',2));}
+  if(days>=5)base=base.map(x=>({...x,sets:Math.min(2,x.sets)}));
+  list.push(d);t.push([`${isPush?'Push':'Pull'} ${String.fromCharCode(65+list.length-1)}`,base]);
+ }
+ const offsets=plannedOffsets(days),squatDay=offsets[push[0]],gap=d=>{const delta=Math.abs(offsets[d]-squatDay);return Math.min(delta,7-delta)};const dead=config.lifts.Squat.active&&config.lifts.Deadlift.active?pull.slice().sort((a,b)=>gap(b)-gap(a)||a-b).slice(0,1):pull.slice(0,1);const pos={'Bench Press':push.slice(0,2),'Squat':push.slice(0,1),'Deadlift':dead,'Overhead Press':push.length>1?[push[1]]:push.slice(0,1)};
+ return {t,pos};
+}
+function legacyLayout(config,week,split){const days=config.days;if(split==='pp')return pushPullLayout(config,week);if(split==='auto'||split==='full'&&days===3)return {t:defaultTemplates(days),pos:defaultPositions(days)};
+let t,pos;const upper=(a)=>[a?'Upper B':'Upper A',a?U2:U1],lower=(a)=>[a?'Lower B':'Lower A',a?L2:L1];
+if(split==='upper'){
+ if(days===4)return {t:defaultTemplates(4),pos:defaultPositions(4)};
+ if(days===5){t=[upper(false),lower(false),upper(true),lower(true),['Full Body C',defaultTemplates(3)[2][1].map(x=>({...x,sets:2}))]];pos={'Bench Press':[0,2],'Squat':[1],'Deadlift':[3],'Overhead Press':[2]};}
+ if(days===6){t=[upper(false),lower(false),upper(true),lower(true),['Upper C',U1],['Lower C',L2]].map(([n,a])=>[n,a.map(x=>({...x,sets:2}))]);pos={'Bench Press':[0,4],'Squat':[1],'Deadlift':[3],'Overhead Press':[2]};}
+} else if(split==='ppl'){
+ if(days===3){t=[['Push',PUSH],['Pull',PULL],['Legs',L1]];pos={'Bench Press':[0],'Squat':[2],'Deadlift':[1],'Overhead Press':[0]};}
+ if(days===4){t=[['Push',PUSH],['Pull',PULL],['Legs',L1],['Full Body',[E('Incline Dumbbell Press'),E('Leg Press'),E('Lat Pulldown'),E('Lying Leg Curl'),E('Lateral Raise'),E('Calf Raise'),E('Cable Crunch')]]];pos={'Bench Press':[0,3],'Squat':[2],'Deadlift':[1],'Overhead Press':[0]};}
+ if(days===5){t=[['Push',PUSH],['Pull',PULL],['Legs',L1],upper(true),lower(true)];pos={'Bench Press':[0,3],'Squat':[2],'Deadlift':[4],'Overhead Press':[3]};}
+ if(days===6)return {t:defaultTemplates(6),pos:defaultPositions(6)};
+}return t?{t:clone(t),pos}:{t:defaultTemplates(days),pos:defaultPositions(days)};}
+// Each selectable split preserves its named structure at every frequency.
+const FULL_VARIANTS=[
+ ['Leg Press','Hip Thrust','Seated Leg Curl','Machine Chest Press','Chest-Supported Row','Lateral Raise','Triceps Pushdown','Calf Raise','Cable Crunch'],
+ ['Leg Press','Hip Thrust','Lying Leg Curl','Incline Dumbbell Press','Lat Pulldown','Reverse Pec Deck','Dumbbell Curl','Calf Raise','Cable Crunch'],
+ ['Leg Press','Hip Thrust','Seated Leg Curl','Machine Chest Press','Chest-Supported Row','Machine Shoulder Press','Lateral Raise','Preacher Curl','Overhead Triceps Extension']
+];
+function baseLayout(config,week){const days=config.days,split=splitAt(config,week);if(split.startsWith('legacy:'))return legacyLayout(config,week,split.slice(7));
+ const t=[],pos={'Bench Press':[],'Squat':[],'Deadlift':[],'Overhead Press':[]};
+ const offsets=plannedOffsets(days),distance=(a,b)=>{const n=Math.abs(offsets[a]-offsets[b]);return Math.min(n,7-n);};
+ const apart=(slots,from)=>slots.slice().sort((a,b)=>distance(b,from)-distance(a,from)||b-a)[0];
+ if(split==='full'){
+  for(let d=0;d<days;d++){const names=FULL_VARIANTS[d%3];const base=names.map((n,i)=>E(n,days>=5&&i>=5?1:days>=5&&n==='Hip Thrust'?1:2));t.push(['Full Body '+String.fromCharCode(65+d),base]);}
+  pos['Bench Press']=[0,Math.floor(days/2)+1].filter(d=>d<days);pos.Squat=[0];pos.Deadlift=[apart(Array.from({length:days},(_,i)=>i).slice(1),0)];pos['Overhead Press']=[1];return {t,pos};
+ }
+ // Restart a rotation at a new block when the split changes; otherwise keep it continuous.
+ let beginning=week;while(beginning>1&&splitAt(config,beginning-1)===split)beginning--;
+ const sequence=split==='upper'?['Upper','Lower']:['Push','Pull','Legs'];const groups=Object.fromEntries(sequence.map(n=>[n,[]]));
+ for(let d=0;d<days;d++){
+  const absolute=(week-beginning)*days+d,kind=sequence[absolute%sequence.length],occ=Math.floor(absolute/sequence.length),variant=occ%2;
+  let base;
+  if(kind==='Upper'){base=clone(variant?U2:U1);for(const n of ['Lateral Raise','Reverse Pec Deck'])if(!base.some(x=>x.name===n))base.push(E(n,2));}
+  else if(kind==='Lower'||kind==='Legs')base=clone(variant?L2:L1);
+  else if(kind==='Push')base=clone(variant?PUSH2:PUSH);
+  else base=clone(variant?PULL2:PULL);
+  if(days>=5)base=base.map(x=>({...x,sets:Math.min(2,x.sets)}));
+  groups[kind].push(d);t.push([kind+' '+String.fromCharCode(65+variant),base]);
+ }
+ const push=groups.Upper||groups.Push,legs=groups.Lower||groups.Legs;
+ pos['Bench Press']=push.slice(0,2);pos.Squat=legs.slice(0,1);pos['Overhead Press']=[push[1]??push[0]];
+ // Prefer a distinct lower day for deadlifts. In PPL with a single leg day, use the pull day furthest from squats.
+ if(split==='upper')pos.Deadlift=[legs.length>1?apart(legs.slice(1),legs[0]):legs[0]];
+ else pos.Deadlift=[legs.length>1?apart(legs.slice(1),legs[0]):apart(groups.Pull,legs[0])];
+ return {t,pos};
+}
+
+// CORE scheduling adapter: select compatible compound slots using relative effort and recovery.
+function layout(config,week){
+ const out=baseLayout(config,week),{t,pos}=out,days=config.days,offset=plannedOffsets(days);
+ if(splitAt(config,week).startsWith('legacy:'))return out;
+ const active=n=>config.lifts[n]?.active;
+ const dist=(a,b)=>{const d=Math.abs(offset[a]-offset[b]);return Math.min(d,7-d);};
+ const upper=t.map(([n],i)=>/^(Upper|Push|Full Body)/.test(n)?i:-1).filter(i=>i>=0);
+ const lower=t.map(([n],i)=>/^(Lower|Legs|Full Body)/.test(n)?i:-1).filter(i=>i>=0);
+ const pull=t.map(([n],i)=>/^Pull/.test(n)?i:-1).filter(i=>i>=0);
+ const choose=(slots,score)=>slots.slice().sort((a,b)=>score(a)-score(b)||a-b)[0];
+ if(active('Squat')&&active('Deadlift')){
+   let best=null;for(const a of lower)for(const b of [...lower,...pull]){const d=dist(a,b);const score=(a===b?30:0)+(d<2?12:0)-d*2+(pull.includes(b)?1:0);if(!best||score<best.score)best={a,b,score};}
+   if(best){pos.Squat=[best.a];pos.Deadlift=[best.b];}
+ }else if(active('Deadlift')){const slots=lower.length?lower:pull; if(slots.length)pos.Deadlift=[choose(slots,i=>active('Bench Press')&&pos['Bench Press'].includes(i)?2:0)];}
+ if(active('Overhead Press')&&active('Bench Press')&&upper.length>1){const first=pos['Bench Press'][0];const oh=choose(upper.filter(i=>i!==first),i=>(pos['Bench Press'].includes(i)?2:0)-dist(i,first));pos['Overhead Press']=[oh];}
+ // Avoid duplicating demanding hip-extension assistance on a deadlift day. Preserve direct curls and glute work elsewhere.
+ if(active('Deadlift'))for(const i of pos.Deadlift){if(i==null||!t[i])continue;const other=t.some(([,a],j)=>j!==i&&a.some(x=>x.name==='Hip Thrust'));if(other)t[i][1]=t[i][1].filter(x=>x.name!=='Hip Thrust'&&x.name!=='Back Extension');}
+ return out;
+}
+// Rank complete candidate programmes, not just split labels. Weights are heuristics, not validated physiological scores.
+function scoreCandidate(plan,cfg,start){
+ const level=levelKey(cfg.experience),begin=Math.max(1,Math.ceil(start/cfg.days)+1),offset=plannedOffsets(cfg.days);let score=0;
+ const active=LIFTS.filter(n=>cfg.lifts[n].active),targets={Chest:8,Back:10,Quads:8,Hamstrings:6,Glutes:5,'Front delts':3,'Side delts':4,'Rear delts':4,Biceps:4,Triceps:4,Calves:4,Core:4};
+ const scale=level==='beginner'?.75:level==='advanced'?1.15:level==='experienced'?1.05:1;
+ const upcoming=plan.filter(s=>s.id>=start&&s.week!==12);const stress=[];
+ for(const s of upcoming){const a=programmeAudit([s]);const loads={...a.direct};for(const [m,v] of Object.entries(a.indirect))loads[m]=(loads[m]||0)+v*.65;
+  const mains=s.exercises.filter(e=>e.compound);const axial=mains.filter(e=>['Squat','Deadlift'].includes(e.name));let demand=0;
+  for(const e of mains){const max=cfg.lifts[e.name].max;const intensity=max&&e.weight?e.weight/max:.65;const cost=e.name==='Deadlift'?1.45:e.name==='Squat'?1.3:1;demand+=e.sets*cost*(intensity**2)*(1+(e.targetRpe-6)*.14);}
+  score+=Math.max(0,mains.length-1)*1.5+Math.max(0,axial.length-1)*25+Math.max(0,demand-4)**2*2;
+  score+=Math.max(0,a.sets[0]-sessionCap(cfg.days,cfg)*.88)**2*.3;
+  stress.push({day:(s.week-1)*7+offset[s.day-1],loads,axial:axial.length,mains:mains.map(e=>e.name),demand});
+ }
+ for(let w=begin;w<=11;w++){const sessions=plan.filter(s=>s.week===w);const a=programmeAudit(sessions);const mean=a.sets.reduce((x,y)=>x+y,0)/sessions.length;
+  score+=a.sets.reduce((v,x)=>v+(x-mean)**2,0)*.13;
+  for(const [m,target] of Object.entries(targets)){const direct=a.direct[m]||0,weighted=direct+(a.indirect[m]||0)*.6;const goal=target*scale;score+=Math.max(0,goal-weighted)**2*.5+Math.max(0,weighted-goal*1.65)**2*.65;}
+  for(const n of active){if((w-1)*cfg.days<cfg.lifts[n].added)continue;const count=sessions.filter(s=>s.exercises.some(e=>e.name===n&&e.compound)).length;const target=n==='Bench Press'&&cfg.days>=4?2:1;score+=Math.max(0,target-count)**2*12;}
+ }
+ for(let i=1;i<stress.length;i++){const prev=stress[i-1],now=stress[i];if(now.day-prev.day>1)continue; if(prev.axial&&now.axial)score+=18;for(const m of Object.keys(now.loads))score+=Math.max(0,Math.min(now.loads[m],prev.loads[m]||0)-1.5)**2*1.15;for(const n of now.mains)if(prev.mains.includes(n))score+=5;}
+ // Mild structural preferences break near ties; athlete performance and actual workload dominate.
+ const preference=cfg.days===3?'full':cfg.days===4?'upper':cfg.days===6?'ppl':'upper';if(cfg.split!==preference)score+=3;
+ return score;
+}
+function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
+ const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
+ candidates.sort((a,b)=>a.issues.length-b.issues.length||a.score-b.score);
+ const best=candidates[0];config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length};return best;
+}
+
+// Persist achieved loads, not suggestions; use comparable primary/secondary exposures.
+function previousExercise(logs,name,secondary){return logs.slice().reverse().filter(l=>l.week!==12&&!l.skipped).flatMap(l=>(l.exercises||[]).filter(e=>e.name===name&&(!e.compound||!!e.secondary===!!secondary)&&e.actual?.length).map(e=>({e,week:l.week}))).find(v=>v.e.actual.some(a=>validActual(a)));}
+const ROLE={
+ 'Squat':{tier:0,m:'Quads',secondary:{Glutes:.5,Core:.25}},'Deadlift':{tier:0,m:'Posterior chain',secondary:{Glutes:.5,Hamstrings:.5,Back:.25,Core:.25}},'Bench Press':{tier:0,m:'Chest',secondary:{Triceps:.5,'Front delts':.5}},'Overhead Press':{tier:0,m:'Front delts',secondary:{Triceps:.5,'Side delts':.25}},
+ 'Leg Press':{tier:1,m:'Quads',secondary:{Glutes:.5}},'Hip Thrust':{tier:1,m:'Glutes',secondary:{}},'Chest-Supported Row':{tier:1,m:'Back',secondary:{Biceps:.5,'Rear delts':.5}},'Lat Pulldown':{tier:1,m:'Back',secondary:{Biceps:.5}},'Machine Chest Press':{tier:1,m:'Chest',secondary:{Triceps:.5,'Front delts':.5}},'Incline Dumbbell Press':{tier:1,m:'Chest',secondary:{Triceps:.5,'Front delts':.5}},'Machine Shoulder Press':{tier:1,m:'Front delts',secondary:{Triceps:.5,'Side delts':.25}},'Back Extension':{tier:1,m:'Posterior chain',secondary:{Glutes:.5,Hamstrings:.5}},
+ 'Lateral Raise':{tier:2,m:'Side delts',secondary:{}},'Reverse Pec Deck':{tier:2,m:'Rear delts',secondary:{}},'Leg Extension':{tier:2,m:'Quads',secondary:{}},'Seated Leg Curl':{tier:2,m:'Hamstrings',secondary:{}},'Lying Leg Curl':{tier:2,m:'Hamstrings',secondary:{}},'Machine Chest Fly':{tier:2,m:'Chest',secondary:{}},'Triceps Pushdown':{tier:3,m:'Triceps',secondary:{}},'Overhead Triceps Extension':{tier:3,m:'Triceps',secondary:{}},'Dumbbell Curl':{tier:3,m:'Biceps',secondary:{}},'Preacher Curl':{tier:3,m:'Biceps',secondary:{}},'Calf Raise':{tier:3,m:'Calves',secondary:{}},'Cable Crunch':{tier:3,m:'Core',secondary:{}},'Dumbbell Shoulder Press':{tier:1,m:'Front delts',secondary:{Triceps:.5,'Side delts':.25}},'Cable Lateral Raise':{tier:2,m:'Side delts',secondary:{}},'Cable Curl':{tier:3,m:'Biceps',secondary:{}},'Single-Arm Dumbbell Row':{tier:1,m:'Back',secondary:{Biceps:.5,'Rear delts':.5}}
+};
+const role=n=>ROLE[n]||{tier:3,m:META[n]?.m||'Other',secondary:{}};
+const EXPERIENCE={beginner:{label:'Beginner',description:'Learning technique and building a consistent training base.',caps:[18,16,16,16],mainSets:2,pctShift:-.05,rpe:[6.5,7,7.5],reps:[8,8,6],assistRpe:[6.5,7,7.5]},intermediate:{label:'Intermediate',description:'Consistent lifting experience; ready for structured progression.',caps:[21,18,18,18],mainSets:3,pctShift:0,rpe:[7,7.5,8],reps:[8,6,4],assistRpe:[8,8,8]},experienced:{label:'Experienced',description:'Established technique and tolerance for progressive strength and hypertrophy work.',caps:[22,20,19,19],mainSets:3,pctShift:.015,rpe:[7,7.5,8.5],reps:[8,6,4],assistRpe:[7.5,8,8.5]},advanced:{label:'Advanced',description:'Well-developed technique and training history; more demanding, controlled programming.',caps:[24,22,20,20],mainSets:3,pctShift:.045,rpe:[7.5,8,8.5],reps:[6,5,3],assistRpe:[8,8,8.5]}};
+function levelKey(v){return Object.hasOwn(EXPERIENCE,v)?v:'intermediate';}
+function levelProfile(config){return EXPERIENCE[levelKey(config?.experience)];}
+function sessionCap(days,config){return levelProfile(config).caps[days-3];}
+function levelExercises(base,config,week,day,title){const variantB=title.endsWith(" B")||title.endsWith(" D")||title.endsWith(" F");const level=levelKey(config.experience),frequency=config.days;const beginner={'Incline Dumbbell Press':'Machine Chest Press','Lying Leg Curl':'Seated Leg Curl','Preacher Curl':'Dumbbell Curl','Overhead Triceps Extension':'Triceps Pushdown'};const out=[];for(const original of base){let x={...original};if(level==='beginner'){x.name=beginner[x.name]||x.name;x.sets=Math.min(x.sets,2);if(frequency>=5&&role(x.name).tier>=2)x.sets=1;}else if(level==='experienced'||level==='advanced'){if(variantB&&x.name==='Chest-Supported Row')x.name='Single-Arm Dumbbell Row';if(x.name==='Machine Chest Press'&&variantB)x.name='Incline Dumbbell Press';if(level==='advanced'&&variantB){const variant={'Machine Shoulder Press':'Dumbbell Shoulder Press','Lateral Raise':'Cable Lateral Raise','Dumbbell Curl':'Cable Curl'};x.name=variant[x.name]||x.name;}}if(!out.some(y=>y.name===x.name))out.push(x);}return out;}
+
+function exposure(sessions){const direct={},indirect={};for(const s of sessions)for(const x of s.exercises){const r=role(x.name),n=x.sets;direct[r.m]=(direct[r.m]||0)+n;for(const [m,f] of Object.entries(r.secondary))indirect[m]=(indirect[m]||0)+n*f;}return {direct,indirect};}
+// Reduce redundant assistance first, preserving exercises and all main-lift prescriptions.
+// The cap is a conservative starting heuristic, not a physiological recovery threshold.
+function optimiseWeek(sessions,config,start,locked){
+ const eligible=sessions.filter(s=>s.id>=start&&s.id!==locked?.id);
+ for(const s of eligible){
+  const cap=sessionCap(config.days,config);let total=s.exercises.reduce((a,x)=>a+x.sets,0);
+  while(total>cap){const {direct,indirect}=exposure(sessions);const score=x=>(direct[role(x.name).m]||0)+(indirect[role(x.name).m]||0)*.5+role(x.name).tier*.25;let options=s.exercises.filter(x=>!x.compound&&x.sets>2);if(!options.length)options=s.exercises.filter(x=>!x.compound&&x.sets>1&&sessions.some(other=>other.id!==s.id&&other.exercises.some(y=>role(y.name).m===role(x.name).m)));options=options.map(x=>({x,score:score(x)})).sort((a,b)=>b.score-a.score);
+   if(!options.length)break;options[0].x.sets--;total--;
+  }
+ }
+}
+function programmeAudit(sessions){const {direct,indirect}=exposure(sessions);return {direct,indirect,sets:sessions.map(s=>s.exercises.reduce((a,x)=>a+x.sets,0))};}
+
+// POWER extensions to the native CORE functions. Only saved, comparable working sets
+// can change training dose. No cross-athlete data or physiological fatigue estimates.
+const COREExperience=Object.freeze({
+ profile:levelProfile,
+ select(base,config,week,day,title,logs){
+  const level=levelKey(config.experience),out=levelExercises(base,config,week,day,title);
+  // Preserve familiar movements for beginners, and retain successful exercise history
+  // rather than rotating merely because the athlete is experienced.
+  const variants={'Single-Arm Dumbbell Row':'Chest-Supported Row','Incline Dumbbell Press':'Machine Chest Press','Dumbbell Shoulder Press':'Machine Shoulder Press','Cable Lateral Raise':'Lateral Raise','Cable Curl':'Dumbbell Curl'};
+  return out.map(x=>{const original=variants[x.name];if(!original)return x;
+   const saved=logs.filter(l=>l.completedAt);const own=previousExercise(saved,x.name,false),prior=previousExercise(saved,original,false);
+   if(prior&&!own&&prior.e.actual.length&&level!=='beginner')return {...x,name:original};
+   return x;
+  }).filter((x,i,a)=>a.findIndex(y=>y.name===x.name)===i);
+ },
+ prescribe(x,config,week){
+  if(x.calibration||week===12)return x;
+  const level=levelKey(config.experience);
+  // Advanced primary/secondary exposures have different rep and effort purposes;
+  // beginner prescriptions remain simple and technique-focused.
+  if(level==='beginner')return {...x,trainingIntent:'Technique and repeatable working sets'};
+  if(x.secondary){if(level==='advanced'||level==='experienced'){const oldReps=parseInt(x.reps,10),newReps=Math.max(oldReps,8);const weight=x.weight>0&&newReps>oldReps?Math.max(2.5,round(x.weight*(1+oldReps/30)/(1+newReps/30))):x.weight;return {...x,reps:String(newReps),weight,targetRpe:Math.min(x.targetRpe,7),trainingIntent:'Moderate-load hypertrophy and technique exposure'};}return {...x,trainingIntent:'Lower-load repetition practice'};}
+  return {...x,trainingIntent:level==='advanced'?'Strength-focused, evidence-led progression':'Progressive strength development'};
+ }
+});
+const COREIndividualResponse=Object.freeze({
+ records(logs,name,secondary,experience){
+  const out=[];
+  for(const l of logs.slice().sort((a,b)=>a.id-b.id)){
+   if(l.skipped||l.week===12||!l.completedAt)continue; // never use a draft for volume changes
+   for(const e of l.exercises||[]){
+    if(e.name!==name||e.calibration||e.compound&&!!e.secondary!==!!secondary||e.experience&&experience&&e.experience!==experience)continue;
+    const rows=(e.actual||[]).filter(validActual),goal=e.targetReps??parseInt(e.reps,10),target=Number(e.targetRpe),count=Number(e.sets);
+    if(!Number.isFinite(goal)||!Number.isFinite(target)||!Number.isInteger(count)||count<1)continue;
+    const full=rows.length>=count,known=full&&rows.every(hasRpe),miss=rows.some(a=>a.reps<goal);
+    const high=known&&(rows.filter(a=>a.rpe>target+.5||a.rpe>=9.5).length>=Math.ceil(rows.length/2)||rows.some(a=>a.rpe>=9.5));
+    const mean=known?rows.reduce((v,a)=>v+Number(a.rpe),0)/rows.length:null;
+    const same=rows.length>0&&rows.every(a=>Number(a.weight)===Number(rows[0].weight));
+    out.push({id:l.id,week:l.week,full,known,miss,high,mean,count,goal,target,weight:same?Number(rows[0].weight):null,reps:rows.length?Math.min(...rows.map(a=>Number(a.reps))):null,lastWeight:rows.length?Number(rows.at(-1).weight):null,peak:rows.length?Math.max(...rows.map(a=>Number(a.weight))):null,decision:e.coreDecision||null});
+   }
+  }
+  return out.slice(-5);
+ },
+ assess(records){
+  const last=records.at(-1),two=records.slice(-2),three=records.slice(-3);
+  if(!last)return {kind:'learning',reason:'Establishing a performance baseline.',exposures:0};
+  // A skipped or partial session is not a failed exercise; absent RPE is unknown.
+  const bad=r=>r.full&&(r.miss||r.high);
+  if(two.length===2&&two.every(bad)&&two[0].count===two[1].count)return {kind:'recovery',reason:'Two full exposures with missed targets or repeatedly high effort at the same set dose.',exposures:2,last,severe:two.every(r=>r.miss||r.known&&r.mean>=9.5)};
+  const comparable=three.length===3&&three.every(r=>r.full&&r.known&&!r.miss&&!r.high&&r.weight!==null&&r.weight===last.weight&&r.reps===last.reps&&r.goal===last.goal&&r.count===last.count&&Math.abs(r.target-last.target)<.01);
+  const plateau=comparable&&three.every(r=>r.mean>=r.target-.5&&r.mean<=r.target+.25)&&Math.abs(three[0].mean-last.mean)<.5;
+  if(plateau)return {kind:'plateau',reason:'Three complete comparable exposures without improvement in load, reps or effort.',exposures:3,last};
+  if(!last.full||!last.known)return {kind:'learning',reason:'Incomplete sets or RPE; no automatic volume increase.',exposures:records.length,last};
+  if(last.miss||last.high)return {kind:'hold',reason:'Recent effort or missed repetitions: consolidate before increasing training demand.',exposures:records.length,last};
+  return {kind:'progress',reason:'Controlled performance; retain the effective dose and use native load/repetition progression.',exposures:records.length,last};
+ }
+});
+const COREStimulusFatigue=Object.freeze({
+ apply(sessions,config,logs,start,locked){
+  const eligible=sessions.filter(s=>s.id>=start&&s.id!==locked?.id&&s.week!==12);
+  if(!eligible.length||!logs.length)return;
+  const level=levelKey(config.experience),audit=exposure(sessions),nativeWarnings=new Set(CORE.accessoryReview(logs).map(r=>r.name));
+  const targets={Chest:8,Back:10,Quads:8,Hamstrings:6,Glutes:5,'Front delts':3,'Side delts':4,'Rear delts':4,Biceps:4,Triceps:4,Calves:4,Core:4};
+  let added=0;const addedMuscles=new Set();
+  for(const s of eligible)for(const x of s.exercises){
+   if(x.calibration)continue;
+   const evidence=COREIndividualResponse.records(logs,x.name,x.secondary,level),response=COREIndividualResponse.assess(evidence),last=response.last;
+   if(!last)continue;
+   const muscle=role(x.name).m,min=x.compound?2:1;
+   const nativeRecovery=!x.compound&&nativeWarnings.has(x.name)&&last.full&&last.known&&last.mean>=9;
+   if(response.kind==='recovery'||nativeRecovery){
+    const before=x.sets,priorWeight=x.weight;
+    x.sets=Math.max(min,Math.min(x.sets,Math.max(min,last.count-1)));
+    if(x.compound&&response.severe&&x.weight>0&&last.lastWeight>0){const anchor=Math.min(x.weight,last.lastWeight);x.weight=Math.max(2.5,floor(anchor*.95));}
+    else if(x.compound&&x.weight>0&&last.lastWeight>0)x.weight=Math.min(x.weight,last.lastWeight);
+    if(!x.compound&&x.targetReps>parseInt(x.reps,10))x.targetReps=Math.max(parseInt(x.reps,10),x.targetReps-1);
+    x.coreDecision={kind:'recovery',reason:(nativeRecovery?'Native CORE high-effort review. ':response.reason+' ')+(before>x.sets?'Reduce planned dose by one set where possible. ':'Hold dose; review effort. ')+(x.compound&&x.weight<priorWeight?'Conservative load reduction.':'Consolidate; no automatic equipment increment.'),anchor:last.id};
+   }else if(last.decision?.kind==='recovery'&&!(evidence.slice(-2).length===2&&evidence.slice(-2).every(r=>r.full&&r.known&&!r.miss&&!r.high))){
+    x.sets=Math.min(x.sets,last.count);if(x.compound&&last.lastWeight>0&&x.weight>0)x.weight=Math.min(x.weight,last.lastWeight);
+    x.coreDecision={kind:'recovery',reason:'Maintain reduced training dose until two controlled exposures are recorded.',anchor:last.id};
+   }else if(last.decision?.kind==='volume'&&!x.compound&&last.full&&last.known&&!last.miss&&!last.high&&s.week<=10&&last.count===x.sets+1&&added<1&&!addedMuscles.has(muscle)&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
+    x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
+    x.coreDecision={kind:'volume',reason:'Additional set tolerated at target effort. Retain the trial dose; do not increase it again without new evidence.',anchor:last.id};
+   }else if(response.kind==='plateau'&&!x.compound&&level!=='beginner'&&s.week<=10&&added<1&&!addedMuscles.has(muscle)&&!nativeRecovery&&last.decision?.kind!=='volume'&&x.sets>=last.count&&x.sets<4&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
+    x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
+    x.coreDecision={kind:'volume',reason:'Three controlled plateau exposures and low estimated muscle exposure: trial one additional assistance set; reassess recovery.',anchor:last.id};
+   }else if(response.kind==='hold'||response.kind==='plateau'){
+    if(x.compound&&last.lastWeight>0&&x.weight>0&&response.kind==='hold')x.weight=Math.min(x.weight,last.lastWeight);
+    x.coreDecision={kind:response.kind,reason:response.reason,anchor:last.id};
+   }
+  }
+ }
+});
+const CORE=Object.freeze({name:'CORE',version:sharedCORE.VERSION,powerAdapterVersion:'0.20',experience:COREExperience,response:COREIndividualResponse,stimulusFatigue:COREStimulusFatigue,source:'AscensionX',native:sharedCORE.loading,selection:sharedCORE.selection,review:sharedCORE.athleteFeedback,engine:sharedCORE,
+ accessoryReview(logs){const cycle='power-active-cycle';return this.review.accessorySuggestions(cycle,logs.filter(l=>!l.skipped&&l.week!==12).map(l=>({id:l.id,date:l.completedAt,exercises:(l.exercises||[]).filter(e=>!e.compound).map(e=>({name:e.name,sxPowerbuildingSupport:{cycleId:cycle},sets:(e.actual||[]).map(a=>({...a,done:true,type:'Working Set'}))}))})));},
+ session(e){const rows=(e.actual||[]).filter(validActual).map(a=>({...a,done:true,type:'Working Set'}));const min=e.targetReps??parseInt(e.reps,10);if(!rows.length||!min)return null;const count=e.sets,target=e.targetRpe;
+  return this.native.sessionLoad(e.name,rows,{min,max:min,target,count,step:e.compound?2.5:0,late:e.phase==='Intensification'});},
+ next(e,a,week,base){const w=Number(a.weight),r=hasRpe(a)?Number(a.rpe):null,reps=Number(a.reps),target=e.targetReps??parseInt(e.reps,10);if(!e.compound||week===12||e.coreDecision?.kind==='recovery'||r===null||r>=e.targetRpe||reps<target)return w;
+  const ceiling=Math.min(base*1.20,w*1.10);const native=this.native.increaseKg(e.name,w,reps,r,target,target,e.targetRpe,{step:2.5,late:e.phase==='Intensification',ceiling});
+  // POWER low-load main-lift adapter: allow a single 2.5 kg increment only if <=10%, and <=20% above starting load. Native assistance policy remains unchanged.
+  return native>w?native:(r<=e.targetRpe-1&&e.phase!=='Intensification'&&w+2.5<=ceiling+1e-7?w+2.5:w);},
+ order(base,main,week){const aliases={'Seated Cable Row':'Chest-Supported Row','Rear Delt Reverse Fly':'Reverse Pec Deck','Triceps Pushdown (Bar)':'Triceps Pushdown'};const preferred=main.some(x=>x.name==='Bench Press')?this.selection.bench('hypertrophy',Math.min(5,week)).map(n=>aliases[n]||n):[];const priority=n=>{const i=preferred.indexOf(n);return i<0?100:i;};return base.slice().sort((a,b)=>role(a.name).tier-role(b.name).tier||priority(a.name)-priority(b.name));}
+});
+const sharedName=name=>({'Squat':'Back Squat','Chest-Supported Row':'Chest Supported Row','Triceps Pushdown':'Triceps Pushdown (Bar)','Reverse Pec Deck':'Rear Delt Reverse Fly','Calf Raise':'Standing Calf Raise','Back Extension':'45° Back Extension'}[name]||name);
+function sharedHistory(logs){return (logs||[]).filter(l=>!l.skipped&&l.week!==12&&Number.isFinite(Date.parse(l.completedAt||l.date||''))).map(l=>({id:l.id,date:l.completedAt||l.date,exercises:(l.exercises||[]).filter(e=>!e.compound).map(e=>({name:sharedName(e.name),equipmentId:e.equipmentId||'',sets:(e.actual||[]).filter(validActual).map(a=>({...a,done:true,type:'Working Set'}))}))}));}
+function sharedWeekAudit(sessions,config,week){const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];const trainingDays=plannedOffsets(config.days).map(i=>days[i]);return sharedCORE.auditWeek(sessions.map(s=>({name:s.title,exercises:s.exercises.map(e=>({name:sharedName(e.name),sets:e.sets,targetRpe:e.targetRpe,role:e.compound?(e.secondary?'secondary':'primary'):'assistance'}))})),{goal:config.coreOptimisation==='0.5.0'?config.goal||'powerbuilding':'powerbuilding',experience:levelKey(config.experience)==='experienced'?'intermediate':levelKey(config.experience),recovery:week===12,trainingDays});}
+function loadEvidence(e){const rows=(e.actual||[]).filter(validActual),min=e.targetReps??parseInt(e.reps,10),target=e.targetRpe;if(!rows.length)return null;const native=CORE.session(e);if(!native)return null;return {weight:native.weight,achieved:native.previousKg,reps:native.reps,allEasy:native.increased||!!native.increaseSuggested,hold:!native.increased,effort:native.rpe,core:true};}
+function compoundCarry(x,logs,week){if(x.calibration||week===12)return x;const prior=previousExercise(logs,x.name,x.secondary);if(!prior)return x;const old=prior.e;if(old.calibration)return x;if(old.experience&&old.experience!==x.experience&&x.targetRpe<old.targetRpe)return x;const actual=(old.actual||[]).filter(validActual),last=actual.at(-1);const ev=loadEvidence(old);if(!ev){if(!last)return x;const target=old.targetReps??parseInt(old.reps,10);return {...x,weight:Math.max(2.5,round(Math.min(x.weight||last.weight,last.weight))),adaptiveReference:last.weight,adaptiveReason:last.reps<target?'Missed repetitions: no automatic increase':'No confirmed effort-based progression'};}const oldReps=parseInt(old.reps,10),newReps=parseInt(x.reps,10);if(!oldReps||!newReps)return x;let weight=ev.weight; // phase change keeps the performance reference but adjusts for rep demand.
+ if(newReps!==oldReps){const ratio=(1+oldReps/30)/(1+newReps/30);weight=round(weight*ratio);weight=Math.min(weight,ev.achieved+5);}
+ // Never force a jump on a hold. Future rows are provisional and refreshed after each exposure.
+ return {...x,nominalWeight:x.weight,weight:Math.max(2.5,round(weight)),adaptiveReference:ev.achieved,adaptiveReason:ev.allEasy?'All sets below target':'Carry successful session load'};}
+
+const replacements={'Bench Press':['Machine Chest Press','Incline Dumbbell Press'],'Squat':['Leg Press'],'Deadlift':['Hip Thrust','Back Extension'],'Overhead Press':['Machine Shoulder Press','Dumbbell Shoulder Press']};
+function globalPhase(w){return w<=4?'Foundation':w<=8?'Development':w<=11?'Intensification':'Recovery & review';}
+function liftPrescription(name,profile,week,slot,config){const elapsed=Math.max(0,slot-profile.added),startWeek=Math.floor(profile.added/config.days)+1,age=Math.max(1,week-startWeek+1);const remain=13-startWeek;const known=profile.max>0;const calibration=!known;let phase=age<=3?'Foundation':age<=7?'Development':'Intensification';if(week===12)phase='Recovery & review';if(remain<=5&&week<12)phase=age<=2?'Foundation':'Development';const secondary=name==='Bench Press'&&slot%config.days===layout(config,week).pos[name][1];let reps=phase==='Foundation'?8:phase==='Development'?6:phase==='Intensification'?4:6;let rpe=phase==='Foundation'?7:phase==='Development'?7.5:phase==='Intensification'?8:6;let pct=phase==='Foundation'?.72+Math.min(age-1,2)*.015:phase==='Development'?.80+Math.min(age-4,3)*.012:phase==='Intensification'?.88+Math.min(Math.max(age-8,0),2)*.01:.65;const level=levelProfile(config),stage=phase==='Foundation'?0:phase==='Development'?1:2;if(week!==12){reps=level.reps[stage];rpe=level.rpe[stage];pct+=level.pctShift;}if(secondary){reps=Math.min(10,reps+2);pct-=.08;rpe=Math.min(rpe,7);}let tm=known?floor(profile.max*.9):null;if(known&&tm<=0)tm=profile.max*.9;const weight=known?Math.max(2.5,round(tm*pct)):null;return {name,sets:week===12?2:level.mainSets,reps:calibration?'3–5':String(reps),targetRpe:calibration?Math.min(7,rpe):rpe,weight:calibration?null:weight,phase:calibration?'Calibration':phase,calibration,secondary,compound:true,age,tm,experience:levelKey(config.experience)};}
+function accessoryPrescription(ex,week,logs,config=makeConfig()){const sets=week===12?Math.min(2,ex.sets):ex.sets;const isolation=role(ex.name).tier>=2;const level=levelProfile(config),stage=week<=4?0:week<=8?1:2,effort=week===12?6:level.assistRpe[stage];const specialised=isolation&&['experienced','advanced'].includes(levelKey(config.experience))&&['Side delts','Rear delts','Calves'].includes(role(ex.name).m);const min=specialised?12:isolation?10:8,max=specialised?20:isolation?15:12;let weight=null,targetReps=min,adaptiveReason='';const prior=previousExercise(logs,ex.name,false);if(prior){const prev=prior.e,a=prev.actual.filter(validActual),ev=loadEvidence(prev),last=a.at(-1);weight=ev?.achieved??(prev.weight>0?prev.weight:(a.find(v=>v.reps>=min&&(!hasRpe(v)||v.rpe<=9))?.weight??null));const atLoad=a.filter(v=>v.weight===weight&&hasRpe(v));const previousGoal=prev.targetReps??parseInt(prev.reps,10);targetReps=Math.max(min,Math.min(max,previousGoal));if(week!==12&&atLoad.length&&a.length>=prev.sets&&atLoad.length===a.length&&atLoad.every(v=>v.reps>=targetReps&&v.rpe<=effort)){if(targetReps<max){targetReps=Math.min(max,Math.max(targetReps+1,Math.min(...atLoad.map(v=>v.reps))));adaptiveReason='Progress repetitions';}else if(atLoad.every(v=>v.rpe<=effort)){adaptiveReason='Use next available equipment increment if appropriate';}}if(week===12){targetReps=min;if(weight)weight=Number((weight*.85).toFixed(1));}}if(week!==12){const advice=sharedCORE.recommendAssistance({name:sharedName(ex.name),equipmentId:ex.equipmentId||'',sets,min,max,targetRpe:effort},sharedHistory(logs),{effortWeek:week<=4?Math.min(3,week):week<=8?4:5});if(advice.evidence||Number(advice.suggestedKg)>0){weight=Number(advice.suggestedKg)>0?Number(advice.suggestedKg):null;targetReps=Math.max(min,Math.min(max,Number(advice.targetReps)||min));adaptiveReason=advice.reason||'CORE native load prescription';}}return {...ex,sets,reps:`${min}–${max}`,targetReps,targetRpe:effort,weight,adaptiveReason,compound:false,phase:'Hypertrophy',experience:levelKey(config.experience)};}
+function generate(config,logs=[],start=0,old=[],locked=null){const out=[];for(let slot=0;slot<12*config.days;slot++){if(slot<start){const fixed=old.find(x=>x.id===slot);if(fixed)out.push(clone(fixed));continue;}if(locked&&locked.id===slot){out.push(clone(locked));continue;}const week=Math.floor(slot/config.days)+1,day=slot%config.days;const {t,pos}=layout(config,week);let [title,base]=clone(t[day]);base=CORE.experience.select(base,config,week,day,title,logs);let main=[];for(const name of LIFTS){const p=config.lifts[name];if(!p.active||slot<p.added||!pos[name].includes(day))continue;main.push(compoundCarry(CORE.experience.prescribe(liftPrescription(name,p,week,slot,config),config,week),logs,week));const idx=base.findIndex(x=>replacements[name].includes(x.name));if(idx>=0){if(name==='Deadlift'){base[idx].sets=Math.max(1,base[idx].sets-2);}else{base.splice(idx,1);}}}
+// When squat and deadlift are present, preserve direct curls, extensions, calves and glute work. Main lifts precede assistance.
+main.sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary));const exs=[...main,...CORE.order(base,main,week).map(x=>accessoryPrescription(x,week,logs,config))];out.push({id:slot,week,day:day+1,title,phase:globalPhase(week),exercises:exs});}for(let w=1;w<=12;w++){const sessions=out.filter(s=>s.week===w);optimiseWeek(sessions,config,start,locked);CORE.stimulusFatigue.apply(sessions,config,logs,start,locked);let correction=null;
+ if(config.coreOptimisation==='0.5.0'&&sharedCORE.optimisation&&w!==12){
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  correction=sharedCORE.optimisation.optimisePowerWeek(sessions,{role,cap:sessionCap(config.days,config),goal:config.goal,experience:levelKey(config.experience),week:w,start,lockedId:locked?.id,logs,lifts:config.lifts,trainingDays:plannedOffsets(config.days).map(i=>days[i]),allowedNames:Object.keys(META),prescribe:(ex,week,history)=>accessoryPrescription({name:ex.name,sets:ex.sets},week,history,config)});
+  if(!correction.skipped)for(const session of sessions)if(session.id>=start&&session.id!==locked?.id){const changed=correction.sessions.find(x=>x.id===session.id);if(changed)session.exercises=changed.exercises;}
+ }
+ const audit=sharedWeekAudit(sessions,config,w);for(const session of sessions)if(session.id>=start&&session.id!==locked?.id)session.sharedCore={version:sharedCORE.VERSION,warnings:audit.warnings.map(x=>x.message),scheduleKnown:audit.scheduleKnown,...(correction&&!correction.skipped?{optimisation:{version:sharedCORE.optimisation.VERSION,before:correction.before,after:correction.after,changes:correction.changes.filter(x=>x.day===session.id),remaining:correction.remaining.map(x=>({code:x.code,muscle:x.muscle,day:x.day,exercises:x.exercises,evidence:x.evidence})),responseObservations:correction.response.observations}}:{})};}return out;}
+function coverage(week,plan=[]){const c={};for(const s of plan.filter(x=>x.week===week)){for(const x of s.exercises){const m=META[x.name];if(!m)continue;c[m.m]=(c[m.m]||0)+x.sets;}}return c;}
+function validatePlan(plan,config,start){const problems=[];if(plan.length!==12*config.days)problems.push('Session count mismatch');for(const s of plan.filter(x=>x.id>=start)){if(!s.exercises.length)problems.push('Empty session');if(s.exercises.some(x=>x.compound&&!config.lifts[x.name].active))problems.push('Inactive lift in future plan');if(s.exercises.some((x,i)=>i>0&&role(x.name).tier<role(s.exercises[i-1].name).tier))problems.push(`Week ${s.week} day ${s.day}: exercise order`);if(s.exercises.reduce((a,x)=>a+x.sets,0)>sessionCap(config.days,config))problems.push(`Week ${s.week} day ${s.day}: session workload`);}for(let w=Math.ceil(start/config.days)+1;w<=12;w++){const c=coverage(w,plan);for(const m of ['Chest','Back','Quads','Hamstrings','Glutes','Shoulders','Biceps','Triceps','Calves','Core'])if(!c[m])problems.push(`Week ${w}: missing ${m} exposure`);const a=programmeAudit(plan.filter(s=>s.week===w));for(const m of ['Side delts','Rear delts'])if(!a.direct[m])problems.push(`Week ${w}: missing direct ${m} exposure`);}return [...new Set(problems)];}
+function hasRpe(a){return a.rpe!==null&&a.rpe!==undefined&&a.rpe!==''&&Number.isFinite(Number(a.rpe))&&Number(a.rpe)>=6&&Number(a.rpe)<=10;}
+function validActual(a){return Number(a.weight)>0&&Number(a.reps)>=1&&Number.isInteger(Number(a.reps))&&Number(a.weight)<=1000&&Number(a.reps)<=100;}
+root.SXPowerProgramme=Object.freeze({LIFTS,META,E,U1,U2,L1,L2,PUSH,PUSH2,PULL,PULL2,clone,round,floor,epley,f,makeConfig,defaultTemplates,defaultPositions,splitNames,splitOptions,preferredSplit,supportedSplit,splitAt,plannedOffsets,suggestedDay,pushPullLayout,legacyLayout,baseLayout,layout,scoreCandidate,chooseProgramme,previousExercise,ROLE,role,EXPERIENCE,levelKey,levelProfile,sessionCap,levelExercises,exposure,optimiseWeek,programmeAudit,COREExperience,COREIndividualResponse,COREStimulusFatigue,CORE,sharedName,sharedHistory,sharedWeekAudit,loadEvidence,compoundCarry,replacements,globalPhase,liftPrescription,accessoryPrescription,generate,coverage,validatePlan,hasRpe,validActual});
+})(typeof window!=='undefined'?window:globalThis);
+}
+,'i').test(name);
    }).map(s=>({id:String(s.id),name:String(s.name||'Assistance workout'),date:s.date,sets:(s.exercises||[]).reduce((n,e)=>n+(e.sets||[]).filter(z=>z.done===true).length,0)}));
   }catch(_){return []}
  }

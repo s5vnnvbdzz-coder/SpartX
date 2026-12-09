@@ -191,7 +191,7 @@ check('weekly dedicated coverage survives technique changes, uses conservative d
    const audit=A.coverageAudit(slots,lifts,week);assert(audit.complete,JSON.stringify(audit));
    if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
    else{assert(slots.flatMap(s=>s.exercises).every(e=>e.deloadSupport&&e.sets<=2));}
-   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days>=4)assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary),JSON.stringify(slots[3]));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
+   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days>=4)assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'),JSON.stringify(slots[3]));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
   }
  }
  A.save({enabled:true,focus:'strength',days:4},storage);
@@ -208,8 +208,8 @@ check('weekly dedicated coverage survives technique changes, uses conservative d
 
 check('coordinated exposure: complementary squat and bench; taper, recovery and history safeguards',()=>{
  const lifts=['Back Squat','Bench Press','Deadlift'];
- const make=(deadPoint='none',recovery='normal',days=4)=>{
-  const fresh={profile:{max:{'Back Squat':185,'Bench Press':160,'Deadlift':215},tmPct:95,rounding:2.5},cycle:{created:next,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1])),trainingMaxes:{'Back Squat':175,'Bench Press':155,'Deadlift':205},optimisation:{stickingPoints:{'Back Squat':['hips-first'],'Bench Press':['off-chest'],'Deadlift':[deadPoint]},recovery}},logs:[]};
+ const make=(deadPoint='none',recovery='normal',days=4,squatPoint='hips-first')=>{
+  const fresh={profile:{max:{'Back Squat':185,'Bench Press':160,'Deadlift':215},tmPct:95,rounding:2.5},cycle:{created:next,exercises:lifts,weeks:Object.fromEntries(lifts.map(l=>[l,1])),trainingMaxes:{'Back Squat':175,'Bench Press':155,'Deadlift':205},optimisation:{stickingPoints:{'Back Squat':[squatPoint],'Bench Press':['off-chest'],'Deadlift':[deadPoint]},recovery}},logs:[]};
   const {window,ctx,storage}=boot({'ascensionx_strength_v1':JSON.stringify(fresh),'spartx_db':JSON.stringify({sessions:[]})});
   for(const rel of ['selection-quality.js','adaptive-set-guidance.js','adaptive-programming.js','../science/volume-intelligence.js','workout-prescription.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,rel),'utf8'),ctx,{filename:rel});
   const A=window.SXAscensionAdaptive;A.save({enabled:true,focus:'strength',days},storage);
@@ -230,7 +230,9 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
  }
  assert.equal(support(6).length,0);
  assert.equal(JSON.stringify(storage.snapshot()),snapshot,'roadmap never writes programme or training history');
- const dead=make('off-floor');
+ const conflict=make('off-floor');
+ for(const w of [1,2,3]){const slots=conflict.plan(w);assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'));assert(!slots[3].exercises.some(e=>e.name==='Paused Deadlift'));assert.equal(slots[1].exercises[0].name,'Paused Bench Press');if(w<=2)assert(slots[0].exercises[0].weakPointTechnique);}
+ const dead=make('off-floor','normal',4,'none');
  for(const w of [1,2,3]){
   const slots=dead.plan(w),primary=slots[2].exercises;
   assert(primary.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45&&e.targetRpe===7));
@@ -240,7 +242,7 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
   assert(!slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)),'secondary pull replaces squat rather than adding axial exposure');
  }
  assert(dead.A.schedule(null,dead.storage).slots[3].title.includes('Secondary Deadlift & Bench'));
- const five=make('above-knee','normal',5).plan(1);
+ const five=make('above-knee','normal',5,'none').plan(1);
  assert(five[3].exercises.some(e=>e.name==='Tempo Deadlift'));
  assert(!five[4].exercises.some(e=>/deadlift|squat/i.test(e.name)));
  const three=make('off-floor','normal',3).plan(1);

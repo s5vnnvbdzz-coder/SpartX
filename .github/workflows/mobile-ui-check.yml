@@ -203,6 +203,21 @@ jobs:
               ('Bench Press','160','145 kg'),('Back Squat','180','162.5 kg'),('Deadlift','210','190 kg')]
             assert strength['savedMaxes']['Bench Press']==160 and strength['savedMaxes']['Back Squat']==180 and strength['savedMaxes']['Deadlift']==210
             assert strength['outputAfterRender']=='190 kg' and strength['cycleLift']=='Deadlift' and strength['listShowsNewTm']
+            # The roadmap is independently browsable: passive rerenders must
+            # not reset it to the calculator selection.
+            independent=browser.execute_script("""
+              const roadmap=document.getElementById('cycleLift');
+              const calculator=document.getElementById('cycleStrengthLift');
+              roadmap.value='Back Squat';
+              roadmap.dispatchEvent(new Event('change',{bubbles:true}));
+              renderCycle();
+              const passive={roadmap:roadmap.value,calculator:calculator.value};
+              calculator.value='Deadlift';
+              calculator.dispatchEvent(new Event('change',{bubbles:true}));
+              return {passive,explicit:roadmap.value};
+            """)
+            assert independent['passive']=={'roadmap':'Back Squat','calculator':'Deadlift'}, 'Passive render must preserve independent roadmap browsing'
+            assert independent['explicit']=='Deadlift', 'Explicit calculator selection must synchronise the roadmap for a selected lift'
             browser.execute_script("document.querySelector('#sxAscNativeBack').click()")
             wait.until(lambda d:d.execute_script("return !location.pathname.includes('/AscensionX/') && !!document.querySelector('#resumeSession') && typeof sessionActive!=='undefined'"))
             assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")

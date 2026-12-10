@@ -42,3 +42,35 @@ assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3}).programmeCount,2
 assert.equal(JSON.stringify(logs),before);
 assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3,lowReadiness:true}).status,'recovery-review');
 console.log('CORE block review: missing evidence, repeated difficulty, history preservation and cross-programme count checked.');
+
+ // CORE 1.0 experimental policies: explicit opt-in; legacy prescriptions unchanged.
+assert.equal(C.methodology('powerlifting').peak,true);
+assert.equal(C.methodology('bodybuilding').peak,false);
+assert.ok(C.methodology('powerlifting').specificity>C.methodology('bodybuilding').specificity);
+assert.ok(C.methodology('bodybuilding').coverage>C.methodology('powerlifting').coverage);
+assert.equal(C.methodology('unknown'),null);
+const fatigueDays=[{name:'Press A',exercises:[{name:'Bench Press',sets:4,targetRpe:9}]},{name:'Press B',exercises:[{name:'Bench Press',sets:4,targetRpe:9}]}];
+const original=JSON.stringify(fatigueDays);
+const adjacent=C.fatigueAudit(fatigueDays,{dayOffsets:[0,1]});
+assert.ok(adjacent.penalty>0);
+assert.equal(C.fatigueAudit(fatigueDays,{dayOffsets:[0,4]}).penalty,0);
+assert.equal(C.fatigueAudit(fatigueDays).scheduleKnown,false);
+assert.equal(JSON.stringify(fatigueDays),original);
+const completed=C.fatigueAudit([{exercises:[{name:'Bench Press',sets:[{type:'Warm-up',done:true,rpe:8},{type:'Working Set',done:false,rpe:10},{type:'Working Set',done:true,rpe:8}]}]}],{mode:'completed',dayOffsets:[0]});
+assert.equal(completed.days[0].total,1);
+assert.equal(C.fatigueAudit([{exercises:[{name:'Bench Press',sets:[{done:true}]}]}],{mode:'completed',dayOffsets:[0]}).missingEffort.length,1);
+const draft={name:'Bench Press',compound:true,secondary:false,reps:'3',targetRpe:8.5,weight:100};
+const legacy=P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding'},10);
+assert.equal(legacy.reps,'3');
+const hypertrophy=P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding',corePolicyVersion:'1.0'},10);
+assert.equal(hypertrophy.reps,'6');assert.ok(hypertrophy.weight<=draft.weight);
+assert.equal(P.COREExperience.prescribe(draft,{experience:'advanced',goal:'powerbuilding',corePolicyVersion:'1.0'},10).reps,'3');
+assert.equal(P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding',corePolicyVersion:'1.0'},12),draft);
+for(const goal of ['bodybuilding','powerbuilding']){
+ const cfg=P.makeConfig();cfg.days=4;cfg.experience='advanced';cfg.goal=goal;cfg.corePolicyVersion='1.0';
+ cfg.lifts.Squat.active=true;cfg.lifts.Squat.max=185;cfg.lifts['Bench Press'].max=160;
+ const result=P.chooseProgramme(cfg);assert.equal(result.issues.length,0,JSON.stringify(result.issues));
+ assert.equal(result.plan.length,48);
+ if(goal==='bodybuilding')assert.ok(result.plan.filter(s=>s.week!==12).flatMap(s=>s.exercises).filter(e=>e.compound&&!e.calibration).every(e=>parseInt(e.reps,10)>=6));
+}
+console.log('CORE 1.0 experimental methodology and fatigue checks passed.');

@@ -34,6 +34,8 @@ console.log('PASS: ordinary workouts, multi-week bodybuilding, prescribed main e
 
 const row=(weight,reps=10,rpe='',done=false)=>({weight:String(weight),reps:String(reps),rpe,done,type:'Working Set'});
 const leg=()=>({name:'Leg Press',sxStrengthSizeCompanion:{week:1,repsMin:8,repsMax:10,targetRpe:8,plannedSets:3},sets:[row(120),row(120),row(120)]});
+// v497 uses effort-scaled percentages rounded to the actual equipment step.
+// A 1.5-RPE gap at 120 kg earns 10 kg; a 1-RPE gap at 130 kg earns 5 kg.
 const ramp=leg();
 Object.assign(ramp.sets[0],{done:true,rpe:6.5});
 assert.equal(api.adjustNext(ramp,0),true);
@@ -42,11 +44,11 @@ assert.equal(Number(ramp.sets[2].weight),130,'Every pending set updates together
 assert.equal(api.adjustNext(ramp,0),false,'Do not compound the same logged set');
 Object.assign(ramp.sets[1],{done:true,rpe:7});
 assert.equal(api.adjustNext(ramp,1),true);
-assert.equal(Number(ramp.sets[2].weight),140);
+assert.equal(Number(ramp.sets[2].weight),135);
 Object.assign(ramp.sets[2],{done:true,rpe:8,reps:'9'});
 assert.equal(api.adjustNext(ramp,2),false);
-assert.equal(api.sessionLoad('Leg Press',ramp.sets,{min:8,max:10,target:8,count:3}).weight,140);
-assert.equal(api.sessionLoad('Leg Press',[row(120,10,6.5,true),row(120,10,6.5,true),row(120,10,7,true)],{min:8,max:10,target:8,count:3}).weight,130);
+assert.equal(api.sessionLoad('Leg Press',ramp.sets,{min:8,max:10,target:8,count:3}).weight,135);
+assert.equal(api.sessionLoad('Leg Press',[row(120,10,6.5,true),row(120,10,6.5,true),row(120,10,7,true)],{min:8,max:10,target:8,count:3}).weight,125);
 const failed=JSON.parse(JSON.stringify(ramp));failed.sets[2].reps='5';failed.sets[2].rpe=10;
 assert.equal(api.sessionLoad('Leg Press',failed.sets,{min:8,max:10,target:8,count:3}).weight,130);
 const edited=leg();Object.assign(edited.sets[0],{done:true,rpe:6.5});
@@ -63,13 +65,13 @@ const recovery=leg();recovery.sxStrengthSizeCompanion.week=6;recovery.sets=[row(
 const history2=[{date:'2026-12-03',exercises:[recovery]},{date:'2026-11-27',exercises:[ramp]}];
 const manualLeg={name:'Leg Press',sets:[row(''),row(''),row('')]};
 assert.equal(api.seedManual(manualLeg,history2),true);
-assert.equal(Number(manualLeg.sets[0].weight),140);
+assert.equal(Number(manualLeg.sets[0].weight),135);
 assert.equal(manualLeg.sxAdaptiveTarget.targetRpe,8);
 assert.equal(manualLeg.sxAdaptiveTarget.repsMin,8);
 assert.equal(manualLeg.sxAdaptiveTarget.repsMax,10);
 const freshManualLeg={name:'Leg Press',sets:[row('', ''),row('', ''),row('', '')]};
 assert.equal(api.seedManual(freshManualLeg,history2),true);
-assert.equal(Number(freshManualLeg.sets[0].weight),140);
+assert.equal(Number(freshManualLeg.sets[0].weight),135);
 assert.equal(Number(freshManualLeg.sets[0].reps),9);
 const map=new Map([['spartx_db',JSON.stringify({sessions:history2})]]);
 window.localStorage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};
@@ -78,13 +80,13 @@ vm.runInNewContext(fs.readFileSync('assets/ascension/adaptive-programming.js','u
 window.SXAscensionAdaptive.setEquipment('Leg Press',{step:5,offset:0},window.localStorage);
 const item={name:'Leg Press',sets:3,min:8,max:10,targetRpe:8};
 const nextCycle=window.SXAscensionAdaptive.recommend(item,'new-cycle',1,window.localStorage);
-assert.equal(nextCycle.suggestedKg,140,'New cycle carries final successful working load, not deload');
+assert.equal(nextCycle.suggestedKg,135,'New cycle carries final successful working load, not deload');
 map.set('spartx_db',JSON.stringify({sessions:[{date:'2026-11-27',exercises:[{...ramp,sets:[row(120,10,6.5,true),row(120,10,7,true),row(120,10,7,true)]}]}]}));
-assert.equal(window.SXAscensionAdaptive.recommend(item,'new-cycle',1,window.localStorage).suggestedKg,130,'Single full qualifying session earns a new-cycle increase');
+assert.equal(window.SXAscensionAdaptive.recommend(item,'new-cycle',1,window.localStorage).suggestedKg,125,'Single full qualifying session earns a new-cycle increase');
 vm.runInNewContext(fs.readFileSync('assets/bodybuilding/adaptive-engine.js','utf8'),{window});
 const body=window.SXProgrammeIntelligence.prescribe({name:'Leg Press',id:'leg',sets:3,repsMin:8,repsMax:10,rir:2,startingKg:120},3,history2,{programmeId:'new',dayId:'d'});
-assert.equal(body.startingKg,140);
-console.log('PASS: live 120 → 130 → 140 kg, persistence, cycle rollover, recovery, manual overrides, undo, bodybuilding integration and fixed strength protection.');
+assert.equal(body.startingKg,135);
+console.log('PASS: live 120 → 130 → 135 kg, persistence, cycle rollover, recovery, manual overrides, undo, bodybuilding integration and fixed strength protection.');
 
 const AX=window.SXAscensionAdaptive;
 vm.runInNewContext(fs.readFileSync('assets/ascension/cycle-intelligence.js','utf8'),{window});
@@ -183,7 +185,7 @@ const leg160=leg();leg160.sets=[row(160,10,6.5,true),row(160),row(160)];
 assert.equal(api.adjustNext(leg160,0),true);
 assert.equal(Number(leg160.sets[1].weight),170);assert.equal(Number(leg160.sets[2].weight),170);
 Object.assign(leg160.sets[1],{done:true,rpe:7});
-assert.equal(api.adjustNext(leg160,1),true);assert.equal(Number(leg160.sets[2].weight),185);
+assert.equal(api.adjustNext(leg160,1),true);assert.equal(Number(leg160.sets[2].weight),180);
 assert.equal(Number(leg160.sets[0].weight),160);assert.equal(Number(leg160.sets[1].weight),170);
 leg160.sets[1].done=false;
 assert.equal(api.adjustNext(leg160,1),true);assert.equal(Number(leg160.sets[2].weight),170);
@@ -195,7 +197,7 @@ assert.equal(Number(leg160.sets[1].weight),170);
 const allGuard=leg();allGuard.sets=[row(160,10,6.5,true),row(160),row(160),row(160),row(160)];
 allGuard.sets[1].type='Warm-up';allGuard.sets[2].sxManualWeight=true;allGuard.sets[2].weight='150';allGuard.sets[3].rpe=8;
 assert.equal(api.adjustNext(allGuard,0),true);assert.equal(Number(allGuard.sets[1].weight),160);assert.equal(Number(allGuard.sets[2].weight),150);assert.equal(Number(allGuard.sets[3].weight),160);assert.equal(Number(allGuard.sets[4].weight),170);
-console.log('PASS: verified equipment increments propagate, back extension stays advisory, leg press 160 → 170 → 185, undo and explicit overrides.');
+console.log('PASS: verified equipment increments propagate, back extension stays advisory, leg press 160 → 170 → 180, undo and explicit overrides.');
 
 const cable={name:'Cable Crunch',sxStrengthSizeCompanion:{cycleId,week:1,adaptive:true,repsMin:12,repsMax:15,targetRpe:7,plannedSets:3},sets:[row(40,15,6,true),row(40,15),row(40,15)]};
 const beforeCable=JSON.stringify(cable.sets);
@@ -208,7 +210,7 @@ assert.equal(cableSession.weight,40);assert.equal(cableSession.increaseSuggested
 const manualCable=[row(40,15,6,true),row(45,15,7,true),row(45,14,7,true)];
 assert.equal(api.sessionLoad('Cable Crunch',manualCable,{min:12,max:15,target:7,count:3}).weight,45);
 AX.setEquipment('Leg Press',null,window.localStorage);
-const unknownPress=leg();unknownPress.sets=[row(160,10,6.5,true),row(160),row(160)];
+const unknownPress=leg();unknownPress.equipmentType='selectorized';unknownPress.sets=[row(160,10,6.5,true),row(160),row(160)];
 assert.equal(api.adjustNext(unknownPress,0),false);assert.equal(api.advise(unknownPress).direction,'up');
 assert.equal(Number(unknownPress.sets[1].weight),160);assert.equal(Number(unknownPress.sets[2].weight),160);
 AX.setEquipment('Cable Crunch',{step:5,offset:0,equipmentId:'gym-a'},window.localStorage);

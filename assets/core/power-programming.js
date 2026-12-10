@@ -136,6 +136,14 @@ function scoreCandidate(plan,cfg,start){
  }
  for(let i=1;i<stress.length;i++){const prev=stress[i-1],now=stress[i];if(now.day-prev.day>1)continue; if(prev.axial&&now.axial)score+=18;for(const m of Object.keys(now.loads))score+=Math.max(0,Math.min(now.loads[m],prev.loads[m]||0)-1.5)**2*1.15;for(const n of now.mains)if(prev.mains.includes(n))score+=5;}
  // Mild structural preferences break near ties; athlete performance and actual workload dominate.
+ if(cfg.corePolicyVersion==='1.0'){
+  const policy=sharedCORE.methodology(cfg.goal);
+  if(policy){
+   const report=sharedCORE.fatigueAudit(upcoming.map(s=>({title:s.title,exercises:s.exercises.map(e=>({...e,name:sharedName(e.name)}))})),{dayOffsets:upcoming.map(s=>(s.week-1)*7+offset[s.day-1])});
+   score+=policy.overlap*report.penalty;
+   for(const s of upcoming)for(const e of s.exercises)if(e.compound&&!e.calibration){const reps=parseInt(e.reps,10);if(cfg.goal==='bodybuilding'&&reps<6)score+=(6-reps)*policy.coverage;}
+  }
+ }
  const preference=cfg.days===3?'full':cfg.days===4?'upper':cfg.days===6?'ppl':'upper';if(cfg.split!==preference)score+=3;
  return score;
 }
@@ -195,6 +203,11 @@ const COREExperience=Object.freeze({
  prescribe(x,config,week){
   if(x.calibration||week===12)return x;
   const level=levelKey(config.experience);
+  if(config.corePolicyVersion==='1.0'&&config.goal==='bodybuilding'){
+   const oldReps=parseInt(x.reps,10),reps=Math.max(6,Math.min(12,oldReps+(x.secondary?2:0)));
+   const weight=x.weight>0&&reps>oldReps?Math.max(2.5,Math.min(x.weight,round(x.weight*(1+oldReps/30)/(1+reps/30)))):x.weight;
+   return {...x,reps:String(reps),weight,targetRpe:Math.min(x.targetRpe,8.5),trainingIntent:'Hypertrophy-first compound exposure'};
+  }
   // Advanced primary/secondary exposures have different rep and effort purposes;
   // beginner prescriptions remain simple and technique-focused.
   if(level==='beginner')return {...x,trainingIntent:'Technique and repeatable working sets'};

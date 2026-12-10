@@ -457,6 +457,19 @@
       return '<article class="muscle-card"><div class="muscle-card-head"><strong>'+escapeHtml(row.name)+'</strong><span class="flag '+(row.sets>=10?'positive':'neutral')+'">'+grade+'</span></div><div class="sets-count">'+row.sets+'<small>WORKING SETS · 7 DAYS</small></div><div class="muscle-track"><i style="width:'+pct+'%"></i></div><div class="muscle-card-foot"><span class="recent">'+escapeHtml(days)+'</span></div></article>';
     }).join(''):'<div class="panel">No workout history available for workload analysis.</div>';
   }
+  function renderCoreArchitecture(){
+    const host=$('sxCoreArchitecture');if(!host)return;
+    let report=null;
+    if(state.source.startsWith('spartanx'))try{report=window.SXAscensionAdaptive?.architectureReport?.();}catch(_){}
+    if(!report){host.textContent='No connected adaptive AscensionX cycle available for architecture review.';return;}
+    const rows=report.exposure.map(e=>'<p><strong>'+escapeHtml(e.lift)+'</strong> · '+e.days.length+' planned days ('+escapeHtml(e.days.join(', '))+')</p>').join('');
+    const decisions=report.decisions.map(d=>'<div class="insight-card"><h3>'+escapeHtml(d.exercise)+'</h3><p>'+escapeHtml(d.reason)+'</p>'+d.candidates.map(c=>'<p>'+escapeHtml(c.lift)+' · '+(c.eligible?'score '+escapeHtml(c.score):'not eligible')+' · '+escapeHtml(c.reason)+'</p>').join('')+'</div>').join('');
+    host.innerHTML='<h3>Week '+escapeHtml(report.week)+' · Planned compound exposure</h3><p>Distinct training days, not same-session variations. Read-only plan review; not completed training.</p>'+rows+
+     (report.legacyRule?'<h3>Why v501 could select a secondary deadlift</h3><p><strong>'+escapeHtml(report.legacyRule.exercise)+'</strong> · '+escapeHtml(report.legacyRule.labels.join(', '))+'</p><p>'+escapeHtml(report.legacyRule.reason)+'</p><p>'+escapeHtml(report.legacyRule.caveat)+'</p>':'')+
+     '<h3>Current weekly decisions</h3>'+(decisions||'<p>No scored secondary exposure change recorded for this week.</p>')+
+     '<h3>Validation</h3>'+(report.issues.length?report.issues.map(x=>'<p>'+escapeHtml(x)+'</p>').join(''):'<p>No issues in the dedicated coverage and compound-count checks.</p>')+
+     '<p>Scores are provisional coaching heuristics, not measured recovery or expected strength gains.</p>';
+  }
   function renderIntelligence(){
     const stats=state.analysis.strength;
     $('recommendationGrid').innerHTML=core.map(name=>{
@@ -478,6 +491,7 @@
     window.SXAdaptiveIntelligence?.render?.('sxAdaptiveIntelligence',{demo:state.source==='demo',mode:state.source});
      window.SXScientificPanels?.render?.('sxScientificVolume',{demo:state.source==='demo',experience:'intermediate'});
     window.SXDecisionPanels?.intelligence?.('sxDecisionIntelligence',{mode:state.source});
+    renderCoreArchitecture();
   }
   function renderAll(){
     if(!state.profile)return;

@@ -1,5 +1,5 @@
 /* POWER only; never deletes SpartanX or Classic AscensionX caches. */
-const CACHE='power-core-v020',SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','../assets/core/core-runtime-0.4.0.js'];
+const CACHE='power-core-v021',SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','../assets/core/core-runtime-0.4.0.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('power-core-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET'||new URL(q.url).origin!==self.location.origin)return;const allowed=SHELL.some(p=>new URL(p,self.registration.scope).pathname===new URL(q.url).pathname);if(!allowed)return;e.respondWith(fetch(q).then(async r=>{if(r.ok){const c=await caches.open(CACHE);await c.put(q,r.clone());}return r;}).catch(async()=>{const c=await caches.open(CACHE);return await c.match(q)||await c.match(q,{ignoreSearch:true})||(q.mode==='navigate'?await c.match('./index.html'):null)||Response.error();}));});

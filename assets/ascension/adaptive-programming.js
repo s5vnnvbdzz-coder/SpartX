@@ -1171,11 +1171,10 @@
   const days=slots.map((s,index)=>({day:index+1,primary:s.lift||null,exercises:[...(s.lift?[{name:s.lift}]:[]),...s.exercises].map(e=>({name:e.name,family:family(e),sets:e.sets??null,technical:!!(e.weakPointTechnique||e.coordinatedSecondary)}))}));
   const exposure=c.lifts.map(lift=>({lift,days:days.filter(d=>d.exercises.some(e=>e.family===lift||d.primary===lift)).map(d=>d.day)}));
   const decisions=slots.flatMap((s,index)=>s.exercises.flatMap(e=>e.architectureDecision?[{day:index+1,exercise:e.name,...e.architectureDecision}]:[]));
-  const issues=[];
+  const audit=auditArchitecture(days.map(d=>({exercises:d.exercises})),{requiredLifts:c.lifts,maxVariations:2,allowEmpty:w===6});
+  const issues=audit.issues.slice();
   for(const row of coverage.checks)if(row.status==='gap')issues.push('Dedicated '+row.pattern+' coverage below planning floor.');
-  for(const d of days)for(const lift of c.lifts)if(d.exercises.filter(e=>e.family===lift).length>2)issues.push('Day '+d.day+': more than two '+lift+' variations.');
-  for(const row of exposure)if(!row.days.length)issues.push('Missing primary '+row.lift+' exposure.');
-  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
+  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,transitions:audit.transitions,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
  }
  function supportExercises(c,prefs,index,week,storage=global.localStorage){
   return weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];

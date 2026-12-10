@@ -156,6 +156,29 @@ function athleteModel(history=[],options={}){
  const byExercise=Object.create(null);for(const x of exposures){const key=norm(x.name);(byExercise[key]??=[]).push(x);}
  return {version:VERSION,programmeCount:new Set(exposures.map(x=>x.programmeId)).size,exposureCount:exposures.length,byExercise};
 }
+// Advisory phase gate using actual comparable completed exposures. Never
+// advances a phase or rewrites a primary prescription. Multiple hard
+// sessions are a reason to review, not a diagnosis of overtraining.
+function reviewBlock(history=[],options={}){
+ const model=athleteModel(history,{programmeId:options.programmeId,beforeWeek:options.beforeWeek});
+ const groups=Object.values(model.byExercise),current=groups.flat().filter(x=>x.programmeId===options.programmeId);
+ const weeks=[...new Set(current.map(x=>x.week))].sort((a,b)=>a-b),recentWeeks=weeks.slice(-3);
+ const recent=current.filter(x=>recentWeeks.includes(x.week)),flags=[];
+ for(const rows of groups){
+  const eligible=rows.filter(x=>x.programmeId===options.programmeId&&recentWeeks.includes(x.week));
+  const comparable=new Map();
+  for(const x of eligible){const key=[x.role,x.dayId,x.equipmentId,x.count,x.min,x.target].join('|');const group=comparable.get(key)||[];group.push(x);comparable.set(key,group);}
+  for(const group of comparable.values()){
+   const byWeek=new Map();for(const x of group)byWeek.set(x.week,x);
+   const last=[...byWeek.values()].sort((a,b)=>b.week-a.week).slice(0,2);
+   if(last.length===2&&last[0].week===last[1].week+1&&last.every(x=>x.hard))flags.push({name:last[0].name,role:last[0].role,weeks:last.map(x=>x.week),reason:'Two consecutive comparable difficult exposures.'});
+  }
+ }
+ const onTarget=recent.filter(x=>x.onTarget).length;
+ const enough=recentWeeks.length>=2&&recent.length>=4;
+ const status=options.lowReadiness?'recovery-review':flags.length?'recovery-review':!enough?'insufficient-evidence':onTarget/recent.length>=.75?'maintain-planned-transition':'hold-for-review';
+ return {status,reason:status==='recovery-review'?'Review fatigue and recovery before progressing the block.':status==='insufficient-evidence'?'Collect at least two weeks and four complete comparable exercise exposures before recommending a change.':status==='maintain-planned-transition'?'Recorded effort supports keeping the planned transition; no extra progression is implied.':'Mixed recent effort; review before changing the block.',weeks:recentWeeks,observations:recent.length,onTarget,flags,programmeCount:model.programmeCount,lifetimeExposures:model.exposureCount,readOnly:true,heuristic:true};
+}
 function volumeDecision(ex,model,options={}){
  const count=workingCount(ex),hold=reason=>({sets:count,delta:0,reason});
  if(!['accessory','assistance'].includes(ex.role)||count<2||options.recovery||options.assessment||options.protected||ex.protectedPrescription)return hold('Preserve current prescription.');
@@ -219,6 +242,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,volumeDecision,optimiseWeek});root.SXCore=api;
+ profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

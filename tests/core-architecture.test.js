@@ -26,3 +26,14 @@ for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','
  assert.ok(cfg.optimisation.architecture.candidates.length>0);checked++;
 }
 console.log('CORE architecture:',checked,'POWER candidate configurations; rank, exposure, sequencing and continuity checks passed.');
+
+const C=window.SXCore,log=(week,rpe,programmeId='p')=>({date:'2026-11-'+String(week+10).padStart(2,'0'),exercises:['Bench Press','Seated Leg Curl'].map(name=>({name,programmeLink:{system:'adaptive-block',programmeId,week,dayId:'d',exerciseName:name,role:name==='Bench Press'?'primary':'assistance',plannedSets:2,repsMin:5,targetRpe:8},sets:[1,2].map(()=>({weight:60,reps:5,rpe,done:true,type:'Working Set'}))}))});
+const logs=[log(1,8),log(2,8),log(1,8,'older')],before=JSON.stringify(logs);
+assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3}).status,'maintain-planned-transition');
+assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:2}).status,'insufficient-evidence');
+assert.equal(C.reviewBlock([log(1,9.5),log(2,9.5)],{programmeId:'p',beforeWeek:3}).status,'recovery-review');
+assert.equal(C.reviewBlock([log(1,9.5)],{programmeId:'p',beforeWeek:3}).status,'insufficient-evidence');
+assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3}).programmeCount,2);
+assert.equal(JSON.stringify(logs),before);
+assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3,lowReadiness:true}).status,'recovery-review');
+console.log('CORE block review: missing evidence, repeated difficulty, history preservation and cross-programme count checked.');

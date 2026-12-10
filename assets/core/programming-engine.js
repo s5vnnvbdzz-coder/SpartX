@@ -255,6 +255,8 @@ function restAdvice(ex={},options={}){
  }
  const prior=(options.priorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=8.5&&num(s.rpe)<=10);
  if(known&&!recovery&&actual>=8&&prior.length>=2){seconds+=15;reasons.push('Accumulated difficult sets');}
+ const sessionHard=(options.sessionPriorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=9&&num(s.rpe)<=10).length;
+ if(!recovery&&known&&(primary||heavy)&&actual>=8.5&&sessionHard>=3){seconds+=15;reasons.push('Prior demanding session work');}
  if(!recovery&&primary&&known&&actual>=8.5&&reps<=3){seconds+=15;reasons.push('Heavy low-repetition effort');}
  seconds=Math.max(base,Math.min(bounds[1],Math.ceil(seconds/15)*15));
  return {seconds,base,category,reason:reasons.join('; ')||'Maintain planned rest',adaptive:seconds!==base,heuristic:true};

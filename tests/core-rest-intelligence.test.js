@@ -16,6 +16,7 @@ assert.equal(R({name:'Paused Deadlift',targetRpe:7},{baseSeconds:150,completedSe
 assert.equal(R({name:'Seated Leg Curl',targetRpe:8},{baseSeconds:90,completedSet:done(9,12)}).seconds,105);
 assert.equal(R({name:'Leg Press',targetRpe:8},{baseSeconds:150,completedSet:done(8,10),priorSets:[done(9),done(9)]}).seconds,180);
 assert.equal(R(dl,{baseSeconds:180,completedSet:{done:false,rpe:10,reps:3}}).seconds,180);
+assert.equal(R(dl,{baseSeconds:180,completedSet:done(9),sessionPriorSets:[done(9),done(9),done(9)]}).seconds,240);
 assert(fs.readFileSync('index.html','utf8').includes('core?.restAdvice?.(exercise'));
 assert(fs.readFileSync('POWER/index.html','utf8').includes('sharedCORE.restAdvice(x,{baseSeconds:x.restSeconds'));
 console.log('CORE rest intelligence: effort, reps, fatigue, warm-ups, supersets, overrides, caps and logger wiring passed.');

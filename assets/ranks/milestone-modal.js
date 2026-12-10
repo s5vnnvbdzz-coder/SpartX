@@ -82,7 +82,7 @@
   opener=trigger||document.activeElement;
   const model=getSnapshot();
   $('sxMilestoneOverview').innerHTML='<strong>'+model.earned+' <span>/ '+model.total+'</span></strong>'+
-   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>4 paths · 4 tiers each</small></div>';
+   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>4 paths · Bronze / Silver / Gold / Platinum</small></div>';
   $('sxMilestoneCollection').innerHTML=model.categories.map(card).join('');
   ui.hidden=false;
   document.body.classList.add('sx-milestones-open');

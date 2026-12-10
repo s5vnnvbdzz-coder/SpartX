@@ -1,0 +1,28 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const window={};vm.runInNewContext(fs.readFileSync('assets/core/core-runtime-0.4.0.js','utf8'),{window});
+const A=window.SXCore.architecture,P=window.SXCore.powerProgramme;
+const c=(id,penalty,issues=[],eligible=true)=>({id,penalty,issues,eligible});
+assert.equal(A.rank([c('invalid',0,['missing primary']),c('valid',10)]).winner.id,'valid');
+assert.equal(A.rank([c('invalid',0,['missing primary']),c('ineligible',1,[],false)]).winner,null);
+assert.equal(A.rank([c('old',101),c('new',100)],{previousId:'old',relativeMargin:.05}).winner.id,'old');
+assert.equal(A.rank([c('old',120),c('new',100)],{previousId:'old',relativeMargin:.05}).winner.id,'new');
+assert.equal(A.rank([c('old',100,['invalid']),c('new',101)],{previousId:'old',relativeMargin:.05}).winner.id,'new');
+const x=(name,extra={})=>({name,sets:3,...extra}),bench=x('Bench Press',{priority:0}),row=x('Iso-Lateral Row',{priority:1}),pause=x('Paused Bench Press',{priority:0});
+const input=[bench,row,pause],snapshot=JSON.stringify(input);
+assert.equal(A.sequence(input,e=>e.priority).map(e=>e.name).join('|'),'Bench Press|Paused Bench Press|Iso-Lateral Row');assert.equal(JSON.stringify(input),snapshot);
+const pinned=x('Romanian Deadlift',{tmPercent:45,priority:1});assert.equal(A.sequence([row,pinned,pause],e=>e.priority)[1],pinned);
+const result=A.audit([{exercises:[bench,pause]},{exercises:[x('Close-Grip Bench Press')]},{exercises:[x('Deadlift'),x('Romanian Deadlift')]}],{requiredLifts:['Bench Press','Deadlift'],maxVariations:2});
+assert.equal(result.exposure[0].days.length,2);assert.equal(result.exposure[1].days.length,1);assert.equal(result.issues.length,0);
+assert.ok(A.audit([{exercises:[bench,pause,x('Close-Grip Bench Press')]}],{requiredLifts:['Bench Press','Back Squat'],maxVariations:2}).issues.length===2);
+let checked=0;
+for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','experienced','advanced'])for(const goal of ['bodybuilding','powerbuilding'])for(const mask of [0,1,7,15]){
+ const cfg=P.makeConfig({days,experience,goal});
+ // The configuration factory may use defaults; set explicit test dimensions.
+ cfg.days=days;cfg.experience=experience;cfg.goal=goal;
+ for(const [i,n] of P.LIFTS.entries()){cfg.lifts[n].active=!!(mask&(1<<i));cfg.lifts[n].max=[185,215,160,105][i];}
+ const result=P.chooseProgramme(cfg);
+ assert.equal(result.issues.length,0,JSON.stringify({days,experience,goal,mask,issues:result.issues}));assert.equal(result.plan.length,12*days);
+ assert.ok(cfg.optimisation.architecture.candidates.length>0);checked++;
+}
+console.log('CORE architecture:',checked,'POWER candidate configurations; rank, exposure, sequencing and continuity checks passed.');

@@ -28,6 +28,8 @@ jobs:
       - name: Block release if CORE live progression regresses
         run: |
           node tests/core-live-progression.test.js
+          node tests/core-architecture.test.js
+          node scripts/build-core-runtime.cjs --check
           node assets/ascension/cycle-intelligence.test.js
           node assets/ascension/adaptive-priority.test.js
       - name: Verify live workout progression in mobile browser

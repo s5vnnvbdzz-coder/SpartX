@@ -884,6 +884,78 @@
   return {slots,coverage:coverageAudit(slots,lifts,1)};
  }
 
+ // Shared decision contract. A hard-invalid candidate is never accepted.
+ // Preserve a valid existing structure on near ties; invalid candidates
+ // remain visible for diagnostics, not as prescriptions.
+ function rankArchitectureCandidates(candidates,options={}){
+  const entries=(Array.isArray(candidates)?candidates:[]).filter(x=>x&&typeof x.id==='string'&&Number.isFinite(x.penalty)).map((x,index)=>({...x,issues:Array.isArray(x.issues)?x.issues.slice():[],index}));
+  const ranked=entries.slice().sort((x,y)=>x.issues.length-y.issues.length||x.penalty-y.penalty||x.index-y.index);
+  const valid=ranked.filter(x=>!x.issues.length&&x.eligible!==false);
+  const top=valid[0]||null,prior=valid.find(x=>x.id===options.previousId);
+  const margin=Math.max(0,Number(options.absoluteMargin)||0,Math.abs(top?.penalty||0)*Math.max(0,Number(options.relativeMargin)||0));
+  const retained=!!(top&&prior&&prior.id!==top.id&&prior.penalty-top.penalty<=margin);
+  return {winner:retained?prior:top,diagnostic:ranked[0]||null,ranked,retained,margin,heuristic:true};
+ }
+ // Equipment stations are not the same as equipment classes: do not
+ // assume all machines, cables or barbells share a physical station.
+ function architectureStation(e){
+  if(e.stationId)return String(e.stationId);
+  const k=norm(e.name);
+  if(/^(?:barbellbenchpress|benchpress|pausedbenchpress|closegripbenchpress|spotopress|pinbenchpress)$/.test(k))return 'barbell-bench';
+  if(/^(?:backsquat|squat|highbarsquat|lowbarsquat|pausesquat|pausedsquat|pausedbacksquat|temposquat|frontsquat|boxsquat|safetybarsquat)$/.test(k))return 'squat-rack';
+  if(/^(?:deadlift|conventionaldeadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift|romaniandeadlift)$/.test(k))return 'barbell-pull';
+  return k?'exercise:'+k:null;
+ }
+ function architectureFamily(e){
+  if(e.unilateral)return null;
+  const station=architectureStation({...e,stationId:null});
+  if(station==='barbell-bench')return 'Bench Press';
+  if(station==='squat-rack')return 'Back Squat';
+  if(station==='barbell-pull'&&!/romanian/i.test(e.name))return 'Deadlift';
+  if(/^(?:overheadpress|ohp|pausedoverheadpress)$/.test(norm(e.name)))return 'Overhead Press';
+  return null;
+ }
+ function architectureTransitions(exercises){
+  let changes=0,prev=null;for(const e of exercises||[]){const station=architectureStation(e);if(station&&prev&&station!==prev)changes++;if(station)prev=station;}return changes;
+ }
+ // Stable priority sort, then bounded equal-tier equipment grouping. The
+ // caller supplies its methodology's priorities; pinned prescriptions are
+ // immutable boundaries. Never change exercise objects or set data.
+ function sequenceArchitecture(exercises,tier=()=>0){
+  const input=Array.isArray(exercises)?exercises:[],result=[];
+  let group=[];
+  const flush=()=>{
+   const sorted=group.map((e,i)=>({e,i})).sort((x,y)=>tier(x.e)-tier(y.e)||x.i-y.i).map(x=>x.e);
+   for(let i=0;i<sorted.length-1;i++){
+    const key=architectureStation(sorted[i]);if(!key)continue;
+    const j=sorted.findIndex((e,n)=>n>i+1&&tier(e)===tier(sorted[i])&&architectureStation(e)===key);
+    if(j<0)continue;const trial=sorted.slice();trial.splice(i+1,0,trial.splice(j,1)[0]);
+    if(architectureTransitions(trial)<architectureTransitions(sorted))sorted.splice(0,sorted.length,...trial);
+   }
+   result.push(...sorted);group=[];
+  };
+  for(const e of input){if(e.locked||e.protectedPrescription||e.tmPercent===45){flush();result.push(e);}else group.push(e);}
+  flush();return result;
+ }
+ // Common weekly architecture audit: actual distinct-day exposure and
+ // session workload. Missing profile evidence is not a zero-fatigue claim.
+ function auditArchitecture(sessions,options={}){
+  const required=[...new Set(options.requiredLifts||[])],issues=[],days=[];
+  const count=e=>Array.isArray(e.sets)?e.sets.filter(s=>!/^warm[\s-]*up$|^w$/i.test(String(s.type||''))).length:Math.max(0,Number(e.sets)||0);
+  for(const [i,day] of (sessions||[]).entries()){
+   const items=day.exercises||[],families={};
+   for(const e of items){const family=architectureFamily(e);if(family)families[family]=(families[family]||0)+1;}
+   if(options.maxVariations)for(const [family,n] of Object.entries(families))if(n>options.maxVariations)issues.push('Day '+(i+1)+': '+family+' variation limit');
+   if(!items.length&&!options.allowEmpty)issues.push('Day '+(i+1)+': empty session');
+   const sets=items.reduce((n,e)=>n+count(e),0);
+   if(Number.isFinite(options.maxSets)&&sets>options.maxSets)issues.push('Day '+(i+1)+': session set limit');
+   days.push({day:i+1,sets,families,transitions:architectureTransitions(items)});
+  }
+  const exposure=required.map(lift=>({lift,days:days.filter(d=>d.families[lift]).map(d=>d.day)}));
+  for(const e of exposure)if(!e.days.length)issues.push('Missing '+e.lift+' exposure');
+  const mean=days.length?days.reduce((n,d)=>n+d.sets,0)/days.length:0;
+  return {days,exposure,issues,transitions:days.reduce((n,d)=>n+d.transitions,0),workloadVariance:days.reduce((n,d)=>n+(d.sets-mean)**2,0),heuristic:true};
+ }
  // A stable, evidence-labelled architecture choice. Athlete-approved weak
  // points are review inputs, not proof of stagnation. Retain the established
  // squat exposure when priorities conflict or evidence is absent.
@@ -894,7 +966,7 @@
    {lift:'Back Squat',eligible:hasSquat,score:2+(squatPriority?3:0),reason:'Established secondary squat exposure; '+(squatPriority?'approved squat technical priority.':'continuity preferred when evidence is incomplete.')},
    {lift:'Deadlift',eligible:hasPull&&pullPriority,score:pullPriority?3:0,reason:'Approved deadlift technical priority; no additional heavy primary work.'}
   ];
-  const winner=candidates.filter(x=>x.eligible).sort((a,b)=>b.score-a.score)[0]||null;
+  const ranked=rankArchitectureCandidates(candidates.map(x=>({...x,id:x.lift,penalty:-x.score})));const winner=ranked.winner;
   return {winner:winner?.lift||null,candidates,heuristic:true,reason:winner?.reason||'No eligible technical support slot.'};
  }
  // Stable priority ordering: preserve the original order within each tier.
@@ -902,7 +974,7 @@
  // unilateral assistance is not treated as a competition-lift variation.
  function sequenceTechnical(slots){
   const tier=e=>e.coordinatedSecondary||e.weakPointTechnique&&!e.unilateral&&/^(?:pause|paused|tempo|closegrip|back|front|box|safetybar|deficit|block|pin|spoto|bench|deadlift|overhead)/.test(norm(e.name))?0:1;
-  for(const slot of slots)slot.exercises=slot.exercises.map((e,i)=>({e,i})).sort((a,b)=>tier(a.e)-tier(b.e)||a.i-b.i).map(x=>x.e);
+  for(const slot of slots)slot.exercises=sequenceArchitecture(slot.exercises,tier);
   return slots;
  }
  // Coordinated Exposure Programming: whole-week, read-only assistance
@@ -1479,7 +1551,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

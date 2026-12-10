@@ -1160,6 +1160,14 @@
   const w=week==null?Math.min(...c.lifts.map(l=>weekFor(c,l))):Number(week);
   if(!Number.isInteger(w)||w<1||w>6)return null;
   const slots=weeklyVolumePlan(c,prefs,w,storage),coverage=coverageAudit(slots,c.lifts,w);
+  // v501 did not persist its architecture decisions. Explain that rule
+  // from today's approved settings, without claiming to replay old recovery.
+  const approved=w<=3&&c.lifts.includes('Deadlift')?global.SXAscensionCycleIntelligence?.approvedTechnique?.(c.id,'Deadlift',storage,w):null;
+  const legacyRule=approved?.working&&/deadlift/i.test(approved.name||'')&&prefs.days>c.lifts.length?{
+   exercise:approved.name,labels:approved.labels||[],
+   reason:'v501 prioritised an approved deadlift technical variation on the first available recovered support day. It moved the variation off primary deadlift day to protect the fixed Romanian deadlift and seated leg curl, replacing an existing secondary squat when present. It did not compare the benefit of retaining squat frequency.',
+   caveat:'Reconstructed from current approved settings. The original decision and recovery state were not recorded; this is not a historical audit.'
+  }:null;
   const family=e=>{
    if(e.unilateral)return null;const k=norm(e.name);
    if(/^(?:back|pause|paused|tempo|front|box|safetybar)squat$/.test(k))return 'Back Squat';
@@ -1174,7 +1182,7 @@
   const audit=auditArchitecture(days.map(d=>({exercises:d.exercises})),{requiredLifts:c.lifts,maxVariations:2,allowEmpty:w===6});
   const issues=audit.issues.slice();
   for(const row of coverage.checks)if(row.status==='gap')issues.push('Dedicated '+row.pattern+' coverage below planning floor.');
-  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,transitions:audit.transitions,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
+  return {version:'architecture-v502',week:w,cycleId:c.id,days,exposure,decisions,coverage:coverage.checks,issues,legacyRule,transitions:audit.transitions,recovery:recentMainFatigue(c,storage),heuristic:true,readOnly:true};
  }
  function supportExercises(c,prefs,index,week,storage=global.localStorage){
   return weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];

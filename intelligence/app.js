@@ -465,7 +465,8 @@
     const rows=report.exposure.map(e=>'<p><strong>'+escapeHtml(e.lift)+'</strong> · '+e.days.length+' planned days ('+escapeHtml(e.days.join(', '))+')</p>').join('');
     const decisions=report.decisions.map(d=>'<div class="insight-card"><h3>'+escapeHtml(d.exercise)+'</h3><p>'+escapeHtml(d.reason)+'</p>'+d.candidates.map(c=>'<p>'+escapeHtml(c.lift)+' · '+(c.eligible?'score '+escapeHtml(c.score):'not eligible')+' · '+escapeHtml(c.reason)+'</p>').join('')+'</div>').join('');
     host.innerHTML='<h3>Week '+escapeHtml(report.week)+' · Planned compound exposure</h3><p>Distinct training days, not same-session variations. Read-only plan review; not completed training.</p>'+rows+
-     '<h3>Weekly decisions</h3>'+(decisions||'<p>No scored secondary exposure change recorded for this week.</p>')+
+     (report.legacyRule?'<h3>Why v501 could select a secondary deadlift</h3><p><strong>'+escapeHtml(report.legacyRule.exercise)+'</strong> · '+escapeHtml(report.legacyRule.labels.join(', '))+'</p><p>'+escapeHtml(report.legacyRule.reason)+'</p><p>'+escapeHtml(report.legacyRule.caveat)+'</p>':'')+
+     '<h3>Current weekly decisions</h3>'+(decisions||'<p>No scored secondary exposure change recorded for this week.</p>')+
      '<h3>Validation</h3>'+(report.issues.length?report.issues.map(x=>'<p>'+escapeHtml(x)+'</p>').join(''):'<p>No issues in the dedicated coverage and compound-count checks.</p>')+
      '<p>Scores are provisional coaching heuristics, not measured recovery or expected strength gains.</p>';
   }

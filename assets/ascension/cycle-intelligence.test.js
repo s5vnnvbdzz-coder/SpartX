@@ -236,6 +236,9 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
  assert.equal(support(6).length,0);
  assert.equal(JSON.stringify(storage.snapshot()),snapshot,'roadmap never writes programme or training history');
  const conflict=make('off-floor');
+ const legacy=conflict.A.architectureReport(1,conflict.storage).legacyRule;
+ assert.equal(legacy.exercise,'Paused Deadlift');assert.match(legacy.reason,/replacing an existing secondary squat/);assert.match(legacy.caveat,/not a historical audit/);
+ assert.equal(report.legacyRule,null);
  for(const w of [1,2,3]){const slots=conflict.plan(w);assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'));assert(!slots[3].exercises.some(e=>e.name==='Paused Deadlift'));assert.equal(slots[1].exercises[0].name,'Paused Bench Press');if(w<=2)assert(slots[0].exercises[0].weakPointTechnique);}
  const dead=make('off-floor','normal',4,'none');
  for(const w of [1,2,3]){

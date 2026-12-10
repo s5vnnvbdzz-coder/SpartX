@@ -16,15 +16,20 @@ const result=A.audit([{exercises:[bench,pause]},{exercises:[x('Close-Grip Bench 
 assert.equal(result.exposure[0].days.length,2);assert.equal(result.exposure[1].days.length,1);assert.equal(result.issues.length,0);
 assert.ok(A.audit([{exercises:[bench,pause,x('Close-Grip Bench Press')]}],{requiredLifts:['Bench Press','Back Squat'],maxVariations:2}).issues.length===2);
 let checked=0;
-for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','experienced','advanced'])for(const goal of ['bodybuilding','powerbuilding'])for(const mask of [0,1,7,15]){
+for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','experienced','advanced'])for(const goal of ['bodybuilding','powerbuilding'])for(let mask=0;mask<16;mask++){
  const cfg=P.makeConfig({days,experience,goal});
  // The configuration factory may use defaults; set explicit test dimensions.
  cfg.days=days;cfg.experience=experience;cfg.goal=goal;
  for(const [i,n] of P.LIFTS.entries()){cfg.lifts[n].active=!!(mask&(1<<i));cfg.lifts[n].max=[185,215,160,105][i];}
  const result=P.chooseProgramme(cfg);
  assert.equal(result.issues.length,0,JSON.stringify({days,experience,goal,mask,issues:result.issues}));assert.equal(result.plan.length,12*days);
- assert.ok(cfg.optimisation.architecture.candidates.length>0);checked++;
+ assert.equal(cfg.optimisation.architecture.candidates.length,3);
+ const selected=cfg.optimisation.architecture.candidates.find(c=>c.split===cfg.optimisation.architecture.selected);
+ assert.ok(selected, 'Selected architecture must be an evaluated candidate');
+ assert.equal(selected.issues.length,0,JSON.stringify({days,experience,goal,mask,selected}));
+ checked++;
 }
+assert.equal(checked,512,'All optional-lift masks across both POWER goals, experience levels and day counts must be tested');
 console.log('CORE architecture:',checked,'POWER candidate configurations; rank, exposure, sequencing and continuity checks passed.');
 
 const C=window.SXCore,log=(week,rpe,programmeId='p')=>({date:'2026-11-'+String(week+10).padStart(2,'0'),exercises:['Bench Press','Seated Leg Curl'].map(name=>({name,programmeLink:{system:'adaptive-block',programmeId,week,dayId:'d',exerciseName:name,role:name==='Bench Press'?'primary':'assistance',plannedSets:2,repsMin:5,targetRpe:8},sets:[1,2].map(()=>({weight:60,reps:5,rpe,done:true,type:'Working Set'}))}))});

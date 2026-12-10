@@ -227,7 +227,6 @@ body.sx-milestones-open #sxMainHeader{
  .sx-milestone-overlay,.sx-milestone-dialog{scroll-behavior:auto}
 }
 
-/* New tiers retain the existing Bronze/Silver/Gold visual identity. */
-.sx-milestone-tier[data-tier="Iron"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Iron"],.sx-milestone-icon[data-tier="Iron"]{color:#9ca9b6!important}
+/* Platinum completes the common four-medal sequence. */
 .sx-milestone-tier[data-tier="Platinum"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Platinum"],.sx-milestone-icon[data-tier="Platinum"]{color:#a7e1df!important}
 @media(max-width:360px){.sx-milestone-levels{gap:3px}.sx-milestone-tier{padding-inline:1px;font-size:9px}.sx-milestone-tier small{font-size:9px}}

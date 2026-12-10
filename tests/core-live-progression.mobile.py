@@ -118,11 +118,12 @@ try:
  wait.until(lambda _:run("return !!window.SXAscensionAdaptive && typeof window.SpartanXStartAscensionAdaptiveSupportSession==='function'"))
  result=run("""
    const A=window.SXAscensionAdaptive,c=A.activeCycle(),p=A.selectableSupportDay();
-   const dl=A.plan('Deadlift',1),ok=window.SpartanXStartAscensionAdaptiveSupportSession({cycleId:c.id,week:p.week,day:p.day,name:p.title,allowEarly:true});
-   return {ok,primary:dl.map(e=>e.name),work:work.map(e=>({name:e.name,link:e.sxPowerbuildingSupport,sets:e.sets}))};
+   const dl=A.plan('Deadlift',1),next=A.plan('Deadlift',2),ok=window.SpartanXStartAscensionAdaptiveSupportSession({cycleId:c.id,week:p.week,day:p.day,name:p.title,allowEarly:true});
+   return {ok,primary:dl.map(e=>e.name),next:next.map(e=>e.name),work:work.map(e=>({name:e.name,link:e.sxPowerbuildingSupport,sets:e.sets}))};
  """)
  assert result['ok'],result
  assert result['primary']==['Romanian Deadlift','Lat Pulldown','Seated Leg Curl'],result
+ assert 'Paused Deadlift' in result['next'] and 'Romanian Deadlift' not in result['next'] and 'Seated Leg Curl' in result['next'],result
  pull=next(e for e in result['work'] if e['name']=='Pause Squat')
  assert pull['link']['coordinatedSecondary'] and pull['link']['weakPointTechnique'] and pull['link']['targetRpe']==6
  assert len(pull['sets'])<=3 and all(not s['done'] for s in pull['sets'])

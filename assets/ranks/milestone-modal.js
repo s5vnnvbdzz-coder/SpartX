@@ -6,14 +6,14 @@
  const engine=root.SpartanXMilestoneEngine;
  if(!engine||!root.document)return;
  const $=id=>document.getElementById(id);
- const KEY='spartanx_milestone_badge_highwater_v1';
+ const KEY=engine.HIGH_KEY;
  const number=n=>Math.round(n).toLocaleString('en-GB');
  const compact=n=>n>=1000000?(n/1000000).toFixed(n%1000000?1:0)+'M':
   n>=1000?(n/1000).toFixed(n%1000?1:0)+'k':number(n);
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&quot;',"'":'&#39;'}[c]));
 
  let overlay,opener=null;
- function loadSaved(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return v&&typeof v==='object'?v:{}}catch(_){return {}}}
+ function loadSaved(){return engine.readHighWater(localStorage)}
  function getSnapshot(){
   let a=null;
   try{a=JSON.parse(localStorage.getItem('ascensionx_strength_v1')||'null')}catch(_){}
@@ -21,9 +21,8 @@
   const model=engine.snapshot(sessions,a,loadSaved(),
    name=>root.SpartanXCardio?.isCardio?.(name)===true);
   try{
-   const old=loadSaved();
-   if(Object.entries(model.highWater).some(([k,v])=>Number(old[k])<v||!Number.isFinite(Number(old[k]))))
-    localStorage.setItem(KEY,JSON.stringify({...old,...model.highWater}));
+   if(localStorage.getItem(KEY)!==JSON.stringify(model.highWater))
+    localStorage.setItem(KEY,JSON.stringify(model.highWater));
   }catch(_){}
   return model;
  }
@@ -33,12 +32,12 @@
   const current=c.nextGoal===null?num+' '+c.unit:
    num+' / '+compact(c.nextGoal)+' '+c.unit;
   const steps=c.tierDetails.map(t=>
-   '<div class="sx-milestone-tier'+(t.unlocked?' is-earned':'')+'"><span class="sx-milestone-tier-gem" aria-hidden="true">✦</span>'+
+   '<div class="sx-milestone-tier'+(t.unlocked?' is-earned':'')+'" data-tier="'+esc(t.name)+'"><span class="sx-milestone-tier-gem" aria-hidden="true">✦</span>'+
    '<span>'+esc(t.name)+'</span><small>'+compact(t.goal)+'</small></div>').join('');
   return '<section class="sx-milestone-card" data-milestone-id="'+esc(c.id)+'">'+
    '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+engine.emblem(c.icon)+'</div>'+
    '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+(c.currentBadge?esc(c.currentTier+' · '+c.currentBadge):'First achievement pending')+'</small></div>'+
-   '<span class="sx-milestone-step">'+c.unlocked+' / 3</span></div>'+
+   '<span class="sx-milestone-step">'+c.unlocked+' / '+c.tiers.length+'</span></div>'+
    '<div class="sx-milestone-next">'+esc(next)+'</div>'+
    '<div class="sx-milestone-count">'+esc(current)+'</div>'+
    '<div class="sx-milestone-progress" role="progressbar" aria-label="'+esc(c.name)+' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(c.progress*100)+'"><span style="width:'+Math.round(c.progress*100)+'%"></span></div>'+
@@ -83,7 +82,7 @@
   opener=trigger||document.activeElement;
   const model=getSnapshot();
   $('sxMilestoneOverview').innerHTML='<strong>'+model.earned+' <span>/ '+model.total+'</span></strong>'+
-   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>4 paths · Bronze / Silver / Gold</small></div>';
+   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>4 paths · 4 tiers each</small></div>';
   $('sxMilestoneCollection').innerHTML=model.categories.map(card).join('');
   ui.hidden=false;
   document.body.classList.add('sx-milestones-open');

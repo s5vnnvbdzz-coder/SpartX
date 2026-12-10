@@ -5,13 +5,13 @@
  'use strict';
  const CATEGORIES=Object.freeze([
   Object.freeze({id:'workouts',name:'Workout Consistency',icon:'shield',unit:'workouts',
-   tiers:Object.freeze([100,250,500]),badgeNames:['Centurion','Veteran','Immortal']}),
+   tiers:Object.freeze([50,100,250,500]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Iron Spartan','Centurion','Veteran','Immortal']}),
   Object.freeze({id:'volume',name:'Lifetime Volume',icon:'anvil',unit:'kg lifted',
-   tiers:Object.freeze([1000000,5000000,10000000]),badgeNames:['Iron Initiate','Iron Titan','Colossus']}),
+   tiers:Object.freeze([500000,1000000,5000000,10000000]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Iron Foundation','Iron Initiate','Iron Titan','Colossus']}),
   Object.freeze({id:'reps',name:'Lifetime Repetitions',icon:'swords',unit:'reps',
-   tiers:Object.freeze([10000,25000,50000]),badgeNames:['Relentless','Unbreakable','Enduring Legend']}),
+   tiers:Object.freeze([5000,10000,25000,50000]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Determined','Relentless','Unbreakable','Enduring Legend']}),
   Object.freeze({id:'cycles',name:'AscensionX Mastery',icon:'flame',unit:'completed cycles',
-   tiers:Object.freeze([1,3,6]),badgeNames:['Ascended','Master of Ascension','Ascension Legend']})
+   tiers:Object.freeze([1,3,6,12]),tierNames:['Bronze','Silver','Gold','Platinum'],badgeNames:['Ascended','Master of Ascension','Ascension Legend','Ascension Eternal']})
  ]);
  const icons={
   shield:'<path d="M12 2 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="M8 12l3 3 5-6"/>',
@@ -19,8 +19,25 @@
   swords:'<path d="m4 3 14 14m-2 1 3 3m-4-5 5-5M20 3 6 17m2 1-3 3m4-5-5-5"/>',
   flame:'<path d="M12 22c5 0 8-4 8-8 0-3-2-5-3-6 .1 3-2 4-3 4 1-5-2-8-5-10 .2 4-1 6-3 9-4 6-1 11 6 11Z"/><path d="M12 22c2 0 4-2 4-5s-2-4-3-5c0 2-1 3-2 4-2 2-2 6 1 6Z"/>'
  };
- const names=['Bronze','Silver','Gold'];
+ const HIGH_KEY='spartanx_milestone_badge_highwater_v2';
+ const LEGACY_KEY='spartanx_milestone_badge_highwater_v1';
+ const ORDER_KEY='spartanx_milestone_unlock_order_v1';
  const actual=n=>Math.max(0,Number.isFinite(Number(n))?Number(n):0);
+ // v1 stored ordinal counts. Inserting an earlier tier must not demote
+ // an existing Bronze/Silver/Gold achievement even if history was deleted.
+ function migrateHighWater(legacy={},order=[]){
+  const seen=new Set((Array.isArray(order)?order:[]).map(x=>x?.id));
+  return Object.fromEntries(CATEGORIES.map(c=>{
+   const old=Math.min(3,Math.max(seen.has(c.id)?1:0,Math.floor(actual(legacy?.[c.id]))));
+   return [c.id,old>0&&c.id!=='cycles'?old+1:old];
+  }));
+ }
+ function readHighWater(storage){
+  const read=(key,fallback)=>{try{return JSON.parse(storage.getItem(key)||'null')??fallback}catch(_){return fallback}};
+  const current=read(HIGH_KEY,null);
+  if(current&&typeof current==='object'&&!Array.isArray(current))return current;
+  return migrateHighWater(read(LEGACY_KEY,{}),read(ORDER_KEY,[]));
+ }
  function completedAscensionCycles(state){
   const groups=new Map();
   for(const log of Array.isArray(state?.logs)?state.logs:[]){
@@ -58,20 +75,20 @@
   const categories=CATEGORIES.map(cfg=>{
    const current=values[cfg.id]||0;
    const reached=cfg.tiers.filter(goal=>current>=goal).length;
-   const stored=Math.min(3,Math.max(0,Math.floor(actual(highest?.[cfg.id]))));
+   const stored=Math.min(cfg.tiers.length,Math.max(0,Math.floor(actual(highest?.[cfg.id]))));
    const unlocked=Math.max(stored,reached);
    const next=cfg.tiers[unlocked]??null;
    const previous=unlocked?cfg.tiers[unlocked-1]:0;
    return {...cfg,value:current,unlocked,reached,
-    currentTier:unlocked?names[unlocked-1]:null,
+    currentTier:unlocked?cfg.tierNames[unlocked-1]:null,
     currentBadge:unlocked?cfg.badgeNames[unlocked-1]:null,
     nextGoal:next,remaining:next===null?0:Math.max(0,next-current),
     progress:next===null?1:Math.max(0,Math.min(1,(current-previous)/(next-previous))),
     tierDetails:cfg.tiers.map((goal,i)=>({
-     name:names[i],badge:cfg.badgeNames[i],goal,unlocked:i<unlocked
+     name:cfg.tierNames[i],badge:cfg.badgeNames[i],goal,unlocked:i<unlocked
     }))};
   });
-  return Object.freeze({values,categories,earned:categories.reduce((n,c)=>n+c.unlocked,0),total:12,
+  return Object.freeze({values,categories,earned:categories.reduce((n,c)=>n+c.unlocked,0),total:CATEGORIES.reduce((n,c)=>n+c.tiers.length,0),
    highWater:Object.fromEntries(categories.map(c=>[c.id,c.unlocked]))});
  }
  const stamp=value=>{const t=Date.parse(value||'');return Number.isFinite(t)?t:null};
@@ -119,5 +136,5 @@
  function emblem(icon){
   return Object.prototype.hasOwnProperty.call(icons,icon)?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[icon]+'</svg>':'';
  }
- root.SpartanXMilestoneEngine=Object.freeze({CATEGORIES,totals,snapshot,completedAscensionCycles,firstUnlocks,badgeCollection,emblem});
+ root.SpartanXMilestoneEngine=Object.freeze({CATEGORIES,HIGH_KEY,readHighWater,migrateHighWater,totals,snapshot,completedAscensionCycles,firstUnlocks,badgeCollection,emblem});
 })(window);

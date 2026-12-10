@@ -12,6 +12,7 @@ on:
       - 'assets/ranks/milestone-engine.test.cjs'
       - 'assets/ranks/milestone-modal.js'
       - 'assets/ranks/milestone-modal.css'
+      - 'tests/milestone-modal.browser.test.cjs'
       - 'assets/profile/profile-preview-parity.js'
       - 'index.html'
       - '.github/workflows/xp-prestige-checks.yml'
@@ -26,6 +27,7 @@ on:
       - 'assets/ranks/milestone-engine.test.cjs'
       - 'assets/ranks/milestone-modal.js'
       - 'assets/ranks/milestone-modal.css'
+      - 'tests/milestone-modal.browser.test.cjs'
       - 'assets/profile/profile-preview-parity.js'
       - 'index.html'
       - '.github/workflows/xp-prestige-checks.yml'
@@ -51,3 +53,18 @@ jobs:
         run: node assets/ranks/prestige-showcase.test.cjs
       - name: Test lifetime milestone progress and cycle verification
         run: node assets/ranks/milestone-engine.test.cjs
+  validate-milestone-mobile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Check four-tier milestones on mobile
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/milestone-server.log 2>&1 &
+          node tests/milestone-modal.browser.test.cjs

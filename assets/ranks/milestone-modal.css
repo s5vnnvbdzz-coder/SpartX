@@ -184,7 +184,7 @@ body.sx-milestones-open #sxMainHeader{
  display:block;height:100%;border-radius:inherit;
  background:linear-gradient(90deg,color-mix(in srgb,var(--lime) 65%,var(--panel)),var(--lime));
 }
-.sx-milestone-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.sx-milestone-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .sx-milestone-tier{
  display:flex;
  flex-direction:column;
@@ -198,9 +198,9 @@ body.sx-milestones-open #sxMainHeader{
  font-weight:760;
 }
 .sx-milestone-tier-gem{font-size:15px;line-height:1;color:#8a8c91}
-.sx-milestone-tier:first-child.is-earned .sx-milestone-tier-gem{color:#c68d5b}
-.sx-milestone-tier:nth-child(2).is-earned .sx-milestone-tier-gem{color:#d0d9e4}
-.sx-milestone-tier:nth-child(3).is-earned .sx-milestone-tier-gem{color:#e6ba59}
+.sx-milestone-tier[data-tier="Bronze"].is-earned .sx-milestone-tier-gem{color:#c68d5b}
+.sx-milestone-tier[data-tier="Silver"].is-earned .sx-milestone-tier-gem{color:#d0d9e4}
+.sx-milestone-tier[data-tier="Gold"].is-earned .sx-milestone-tier-gem{color:#e6ba59}
 .sx-milestone-tier.is-earned{border-color:color-mix(in srgb,var(--lime) 40%,var(--line));color:var(--txt)}
 .sx-milestone-tier small{font-size:9px;color:var(--muted);white-space:nowrap}
 .sx-milestone-note{margin:16px 0;font-size:11px;color:var(--muted);line-height:1.5}
@@ -226,3 +226,8 @@ body.sx-milestones-open #sxMainHeader{
 @media(prefers-reduced-motion:reduce){
  .sx-milestone-overlay,.sx-milestone-dialog{scroll-behavior:auto}
 }
+
+/* New tiers retain the existing Bronze/Silver/Gold visual identity. */
+.sx-milestone-tier[data-tier="Iron"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Iron"],.sx-milestone-icon[data-tier="Iron"]{color:#9ca9b6!important}
+.sx-milestone-tier[data-tier="Platinum"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Platinum"],.sx-milestone-icon[data-tier="Platinum"]{color:#a7e1df!important}
+@media(max-width:360px){.sx-milestone-levels{gap:3px}.sx-milestone-tier{padding-inline:1px;font-size:9px}.sx-milestone-tier small{font-size:9px}}

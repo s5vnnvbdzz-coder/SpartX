@@ -765,7 +765,7 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
     <div class="eyebrow">01 · STARTING STRENGTH</div>
     <p class="tiny sx-cycle-section-description">Select a compound lift and edit its 1RM. AscensionX automatically recalculates its Training Max.</p>
     <div class="fields">
-      <div class="field"><label for="cycleStrengthLift">Exercise</label><select id="cycleStrengthLift" onchange="selectCycleStrengthLift()"><option>Back Squat</option><option>Bench Press</option><option>Deadlift</option><option>Overhead Press</option></select></div>
+      <div class="field"><label for="cycleStrengthLift">Exercise</label><select id="cycleStrengthLift" onchange="selectCycleStrengthLift(this.value)"><option>Back Squat</option><option>Bench Press</option><option>Deadlift</option><option>Overhead Press</option></select></div>
       <div class="field"><label id="cycleStrengthOneRmLabel" for="cycleStrengthOneRm">1RM (kg)</label><input id="cycleStrengthOneRm" type="number" min="0.5" step="any" inputmode="decimal" placeholder="Enter your 1RM" oninput="saveCycleStrengthOneRm()"></div>
     </div>
     <div class="fields">
@@ -1277,6 +1277,8 @@ function selectCycleStrengthLift(lift){
  $('cycleStrengthTmLabel').textContent='Calculated TM ('+unit()+')';
  $('cycleStrengthPercent').value=String(state.profile.tmPct);
  $('cycleStrengthRoundNote').textContent='TM rounded to '+kg(state.profile.rounding||2.5)+' increments · change rounding in Profile & Setup.';
+ // Explicit calculator selections synchronise the roadmap only for selected lifts.
+ // Passive renders preserve the existing roadmap selection (including support days).
  if($('cycleLift')){if(lift&&selectedLifts().includes(chosen))$('cycleLift').value=chosen;renderCycleLoads();}
  updateCycleStrengthPreview();
 }
@@ -2535,7 +2537,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=164').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=165').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.

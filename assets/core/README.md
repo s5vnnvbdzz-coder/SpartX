@@ -30,3 +30,6 @@ Block readiness review is an advisory shared API over complete linked exercise r
 
 ### Weekly hinge budget (development)
 RDLs count as additional hinge workload even though they are not automatically competition-specific technique. A completed linked technical hinge or two completed extra hinges suppress optional secondary pulling; a recoverable, unstarted reviewed Week 2 may use the approved technical pull instead of RDL while retaining knee-flexion work. Week 2 does not add secondary pulling. Main and completed records are unchanged. This is a conservative heuristic, not measured fatigue. The Insights report defaults to pending support week when applicable.
+
+### Adaptive Rest Intelligence (v504)
+Shared CORE restAdvice uses exercise demands, prescribed/actual RPE, repetitions and recent completed difficult sets. It preserves existing baselines, manual edits, warm-up and superset rules. Timings are conservative heuristics, not measured readiness. SpartanX retains its legacy +60s main-set baseline; POWER uses the same shared adviser for initial and live intervals.

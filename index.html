@@ -3635,7 +3635,7 @@ window.setRest=(i,v)=>{
  // ascensionRestPlan adds the main-set +60s when the set is completed.
  const value=Math.round(Number(v));
  if(!Number.isFinite(value)||value<1)return;
- work[i].rest=value;
+ work[i].rest=value;work[i].sxRestManual=true;
  updateFloatingRestTimer();saveDraft();
 };
 window.addSet=i=>{work[i].sets.push(window.SpartanXCardio?.isCardio(work[i].name)?window.SpartanXCardio.blank():isBenchStaticHold(work[i].name)?{weight:'',reps:0,durationSeconds:'',rpe:'',type:'Isometric Hold',done:false}:{weight:'',reps:'',rpe:'',type:'Working Set',done:false});renderWork();saveDraft()};
@@ -3797,7 +3797,12 @@ function ascensionRestPlan(i,completedSetIndex){
  // Recognise both and preserve the established main-lift-only +60s rule.
  const mainLift=/^(?:back\s+|barbell\s+)?squat$|^(?:barbell\s+)?bench\s+press$|^(?:conventional\s+|sumo\s+)?deadlift$|^(?:overhead\s+press|ohp)$/i.test(lift);
  const linkedLift=!!exercise?.ascensionLink&&/squat|bench|deadlift|overhead|ohp/i.test(String(exercise.ascensionLink.lift||lift));
- if(!mainLift&&!linkedLift)return {seconds:base,phase:''};
+ const core=typeof window!=='undefined'?window.SXCore:null;
+ const set=Number.isInteger(completedSetIndex)?exercise?.sets?.[completedSetIndex]:null;
+ const prior=(exercise?.sets||[]).slice(0,Number.isInteger(completedSetIndex)?completedSetIndex:0);
+ const programmed=!!(exercise?.ascensionLink||exercise?.sxStrengthSizeCompanion||exercise?.sxPowerbuildingSupport||exercise?.programmeLink||exercise?.bodybuildingLink);
+ const advice=(seconds,phase,primary=false)=>{const plan=programmed&&set&&core?.restAdvice?.(exercise,{baseSeconds:seconds,primary,completedSet:set,priorSets:prior,manual:exercise.sxRestManual,warmup:!isNumberedWorkoutSet(set)&&phase!=='MAIN SETS',superset:!!(typeof window!=='undefined'&&window.SXActiveExerciseActions?.badge(work,i)),cardio:!!(typeof window!=='undefined'&&window.SpartanXCardio?.isCardio(exercise.name))});return {seconds:plan?.seconds??seconds,phase:plan?.adaptive?'CORE · '+phase.trim():phase};};
+ if(!mainLift&&!linkedLift)return advice(base,'');
  const sets=exercise.sets||[];
  const after=Number.isInteger(completedSetIndex)?sets.slice(completedSetIndex+1):sets;
  const next=after.find(set=>!set.done);
@@ -3806,7 +3811,7 @@ function ascensionRestPlan(i,completedSetIndex){
  // rest; after each numbered working set, keep the extra minute.
  // Warm-up-only intervals retain the normal baseline.
  const mainPhase=isNumberedWorkoutSet(completed)||isNumberedWorkoutSet(next);
- return {seconds:base+(mainPhase?60:0),phase:mainPhase?'MAIN SETS':'WARM-UP'};
+ return advice(base+(mainPhase?60:0),mainPhase?'MAIN SETS':'WARM-UP',true);
 }
 function attachRestCountdown(i,timer){
  const tick=()=>{

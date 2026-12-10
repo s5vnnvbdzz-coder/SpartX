@@ -261,6 +261,51 @@ function restAdvice(ex={},options={}){
  seconds=Math.max(base,Math.min(bounds[1],Math.ceil(seconds/15)*15));
  return {seconds,base,category,reason:reasons.join('; ')||'Maintain planned rest',adaptive:seconds!==base,heuristic:true};
 }
+// Experimental CORE 1.0 policies. Ordinal coaching costs, not measured fatigue or physiological optima.
+const METHODOLOGY=Object.freeze({
+ powerlifting:Object.freeze({goal:'powerlifting',specificity:3,coverage:1,overlap:2,peak:true}),
+ bodybuilding:Object.freeze({goal:'bodybuilding',specificity:1,coverage:3,overlap:3,peak:false}),
+ powerbuilding:Object.freeze({goal:'powerbuilding',specificity:2,coverage:2,overlap:2.5,peak:false})
+});
+function methodology(goal){return Object.hasOwn(METHODOLOGY,goal)?METHODOLOGY[goal]:null;}
+function fatigueAudit(sessions=[],options={}){
+ const planned=options.mode!=='completed',unknown=[],missingEffort=[];
+ const round=n=>Math.round(n*100)/100;
+ const add=(out,key,value)=>{out[key]=(out[key]||0)+value;};
+ const days=(Array.isArray(sessions)?sessions:[]).map((day,i)=>{
+  const muscles=Object.create(null),patterns=Object.create(null);let axial=0,total=0;
+  for(const ex of day.exercises||[]){
+   const info=profile(ex.name),sets=Array.isArray(ex.sets)?ex.sets.filter(s=>s&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&(planned||s.done===true)):planned&&Number.isInteger(ex.sets)&&ex.sets>0?Array.from({length:Math.min(30,ex.sets)},()=>({})): [];
+   if(!sets.length)continue;
+   if(!info){unknown.push({day:i,name:ex.name});continue;}
+   const effort=sets.reduce((sum,s)=>{
+    const r=num(planned?(s.targetRpe??ex.targetRpe):s.rpe);
+    if(!Number.isFinite(r)||r<6||r>10){missingEffort.push({day:i,name:ex.name});return sum+1;}
+    return sum+.75+(r-6)*.125;
+   },0);
+   const direct=new Set(info.primaryGroups||[info.primary]);
+   for(const m of direct)add(muscles,m,effort);
+   for(const m of new Set(info.secondary||[]))if(!direct.has(m))add(muscles,m,effort*.5);
+   add(patterns,info.pattern||'unclassified',effort);axial+=Math.max(0,Number(info.axial)||0)*effort;total+=effort;
+  }
+  return {day:day.name||day.title||String(i+1),offset:options.dayOffsets?.[i]??null,muscles,patterns,axial,total};
+ });
+ const offsets=days.map(d=>d.offset),known=offsets.every(Number.isFinite)&&new Set(offsets).size===offsets.length;
+ const pairs=[];let penalty=0;
+ if(known)for(let i=0;i<days.length;i++)for(let j=i+1;j<days.length;j++){
+  const a=days[i],b=days[j],gap=Math.abs(a.offset-b.offset);
+  if(gap>2)continue;
+  const overlap=(left,right)=>Object.entries(left).reduce((sum,[k,n])=>sum+Math.max(0,Math.min(n,right[k]||0)-2),0);
+  // Distinct dimensions describe the same workload; max avoids adding muscle and pattern overlap twice.
+  const muscular=overlap(a.muscles,b.muscles),movement=overlap(a.patterns,b.patterns);
+  const axial=Math.max(0,Math.min(a.axial,b.axial)-4)/2;
+  const cost=Math.max(muscular,movement,axial)*(gap===1?1:.35);
+  if(cost>0)pairs.push({from:a.day,to:b.day,gap,muscular:round(muscular),movement:round(movement),axial:round(axial),cost:round(cost)});
+  penalty+=cost;
+ }
+ return {mode:planned?'planned':'completed',days,pairs,penalty:round(penalty),scheduleKnown:known,unknown,missingEffort,heuristic:true,advisory:true};
+}
+
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
  get exerciseIntelligence(){return exerciseIntelligence;},
@@ -278,6 +323,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ methodology,fatigueAudit,restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -189,9 +189,9 @@ check('weekly dedicated coverage survives technique changes, uses conservative d
   for(const week of [1,2,3,4,5,6]){
    const slots=A.weeklyVolumePlan(A.activeCycle(storage),A.read(next,storage),week,storage);
    const audit=A.coverageAudit(slots,lifts,week);assert(audit.complete,JSON.stringify(audit));
-   if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
+   if(week<6){assert(audit.checks.every(x=>x.sets>=2));assert(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>week===2?e.name==='Paused Deadlift'&&e.sets===2:e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45));}
    else{assert(slots.flatMap(s=>s.exercises).every(e=>e.deloadSupport&&e.sets<=2));}
-   if(week<=3){assert(!slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'));if(days===4)assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'),JSON.stringify(slots[3]));if(days===5)assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary),'Five-day upper support has no established squat slot to displace');assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
+   if(week<=3){assert.equal(slots.find(s=>s.lift==='Deadlift').exercises.some(e=>e.name==='Paused Deadlift'),week===2);if(days===4)assert(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)&&e.architectureDecision?.winner==='Back Squat'),JSON.stringify(slots[3]));if(days===5&&week!==2)assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.coordinatedSecondary),'Five-day upper support has no established squat slot to displace');assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Seated Leg Curl'));assert(slots.flatMap(s=>s.exercises).some(e=>e.name==='Cable Crossover'));}
   }
  }
  A.save({enabled:true,focus:'strength',days:4},storage);
@@ -243,11 +243,12 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
  const dead=make('off-floor','normal',4,'none');
  for(const w of [1,2,3]){
   const slots=dead.plan(w),primary=slots[2].exercises;
-  assert(primary.some(e=>e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45&&e.targetRpe===7));
+  assert(primary.some(e=>w===2?e.name==='Paused Deadlift'&&e.sets===2&&e.targetRpe===7:e.name==='Romanian Deadlift'&&e.sets===3&&e.tmPercent===45&&e.targetRpe===7));
   assert(primary.some(e=>e.name==='Seated Leg Curl'));
-  assert(!primary.some(e=>e.name==='Paused Deadlift'));
-  assert(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.sets<=2&&e.targetRpe===6&&e.suggestedKg<=82));
-  assert(!slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)),'secondary pull replaces squat rather than adding axial exposure');
+  assert.equal(primary.some(e=>e.name==='Paused Deadlift'),w===2);
+  assert.equal(primary.some(e=>e.name==='Romanian Deadlift'),w!==2);
+  assert.equal(slots[3].exercises.some(e=>e.name==='Paused Deadlift'&&e.sets<=2&&e.targetRpe===6&&e.suggestedKg<=82),w!==2);
+  assert.equal(slots[3].exercises.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)),w===2);
  }
  assert(dead.A.schedule(null,dead.storage).slots[3].title.includes('Secondary Deadlift & Bench'));
  const five=make('above-knee','normal',5,'none').plan(1);
@@ -262,10 +263,14 @@ check('coordinated exposure: complementary squat and bench; taper, recovery and 
  // a new technical pull on the support day of that same week.
  dead.storage.setItem('spartx_db',JSON.stringify({sessions:[{date:new Date().toISOString(),exercises:[
   {name:'Deadlift',ascensionLink:{cycleId:next,lift:'Deadlift',week:1},sets:[{done:true,type:'Working Set',weight:150,reps:3,rpe:7}]},
-  {name:'Paused Deadlift',sxStrengthSizeCompanion:{cycleId:next,lift:'Deadlift',week:1,weakPointTechnique:true},sets:[{done:true,weight:80,reps:3,rpe:6}]}
+  {name:'Romanian Deadlift',sets:[{done:true,type:'Working Set',weight:90,reps:8,rpe:7}]},
+  {name:'Tempo Deadlift',sxStrengthSizeCompanion:{cycleId:next,lift:'Deadlift',week:1,weakPointTechnique:true},sets:[{done:true,weight:80,reps:3,rpe:6}]}
  ]}]}));
  const saved=dead.storage.getItem('spartx_db');
  assert(!dead.plan(1)[3].exercises.some(e=>e.name==='Paused Deadlift'));
+ assert(dead.plan(1)[3].exercises.some(e=>/^(?:Pause Squat|Back Squat)$/.test(e.name)));
+ assert(dead.plan(1)[3].exercises.some(e=>/Bench Press/.test(e.name)));
+ assert(dead.A.architectureReport(1,dead.storage).decisions.some(d=>d.hingeBudget?.loggedTechnical&&d.hingeBudget.loggedRdl));
  assert.equal(dead.storage.getItem('spartx_db'),saved);
  // Upper/lower fatigue warning must suppress optional technical exposures.
  const fatigued=make('off-floor');

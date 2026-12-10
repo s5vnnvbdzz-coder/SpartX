@@ -991,7 +991,20 @@
   const squatTech=technique(squat),benchTech=technique(bench),deadTech=technique(dead);
   let sessions=[];try{sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[]}catch(_){}
   if(!Array.isArray(sessions))sessions=[];
-  const completed=ex=>(ex.sets||[]).some(z=>z.done===true&&Number(z.reps)>0);
+  const completed=ex=>(ex.sets||[]).some(z=>z.done===true&&Number(z.reps)>0&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(z.type||'')));
+  const linkedWeek=(ex,session)=>{
+   const links=[ex.sxStrengthSizeCompanion,ex.sxPowerbuildingSupport,ex.ascensionLink,...(session.exercises||[]).map(e=>e.ascensionLink)].filter(Boolean);
+   return links.some(l=>l.cycleId===c.id&&Number(l.week)===week);
+  };
+  // RDL is a strength assistance hinge, not necessarily competition technique.
+  // Both RDL and competition variants consume the weekly extra hinge budget.
+  const extraHinge=name=>/^(?:romaniandeadlift|stifflegdeadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift|rackpull|pausedromaniandeadlift|goodmorning)$/.test(norm(name));
+  const loggedHinges=sessions.flatMap(s=>(s.exercises||[]).filter(e=>linkedWeek(e,s)&&completed(e)&&extraHinge(e.name)).map(e=>e.name));
+  const loggedRdl=loggedHinges.some(n=>norm(n)==='romaniandeadlift');
+  const loggedTechnical=loggedHinges.some(n=>norm(n)!=='romaniandeadlift');
+  const mainDone=sessions.some(s=>(s.exercises||[]).some(e=>norm(e.name)==='deadlift'&&e.ascensionLink?.lift==='Deadlift'&&linkedWeek(e,s)&&completed(e)))||
+   (c.logs||[]).some(l=>l.cycleId===c.id&&l.lift==='Deadlift'&&Number(l.week)===week&&l.setsComplete===true);
+  const hingeBudget={loggedHinges,loggedRdl,loggedTechnical,mainDone,policy:'RDL and technical pulling share the extra hinge budget. Never add another optional technical pull after an extra technical hinge has been logged.'};
   const performed=(lift,name)=>sessions.some(s=>(s.exercises||[]).some(ex=>{
    const link=ex.sxStrengthSizeCompanion,parent=(s.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
    return norm(ex.name)===norm(name)&&completed(ex)&&
@@ -1009,7 +1022,12 @@
    item.evidence=history?.evidence||null;return item;
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
-  const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),Boolean(deadTech&&/deadlift/i.test(deadTech.name)));
+  const canRotate=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&week===2&&!limited&&!fatigue.lower&&!mainDone&&!loggedHinges.length);
+  const optionalPull=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
+  const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),optionalPull);
+  architecture.hingeBudget={...hingeBudget,primaryRotation:canRotate};
+  if(loggedTechnical||loggedHinges.length>=2)architecture.reason+=' Weekly hinge budget already used by '+loggedHinges.join(' + ')+'. No additional secondary deadlift.';
+  if(canRotate)architecture.reason+=' Approved technical deadlift replaces the RDL slot this week; no secondary deadlift.';
   // Main deadlift + fixed RDL already use the two hinge slots. Restore the
   // direct leg curl and allocate a weak-point pull to a recovered support day.
   if(deadTech&&/deadlift/i.test(deadTech.name)){
@@ -1017,16 +1035,20 @@
    const at=dead.exercises.indexOf(deadTech);
    if(curl)dead.exercises.splice(at,1,{...curl,reason:curl.reason+' Direct hamstring work retained.'});
    else dead.exercises.splice(at,1);
+   if(canRotate){
+    const rdl=dead.exercises.findIndex(e=>norm(e.name)==='romaniandeadlift');
+    if(rdl>=0)dead.exercises.splice(rdl,1,{...deadTech,sets:Math.min(2,deadTech.sets),targetRpe:7,rir:3,reason:deadTech.reason+' Week 2: replaces RDL rather than adding another hinge. No additional technical deadlift on support day.',architectureDecision:{...architecture,winner:'Deadlift',reason:'Primary technical deadlift replaces RDL; direct knee flexion retained.'}});
+   }
    const done=performed('Deadlift',deadTech.name);
    let moved=false;
-   if(first&&!limited&&!fatigue.lower&&!profile.shortNext&&!done){
+   if(optionalPull&&first&&!limited&&!fatigue.lower&&!profile.shortNext&&!done){
     const i=first.exercises.findIndex(squatPattern);
     const ex=makeSecondary(deadTech,deadTech.name,'Deadlift',{sets:Math.min(2,deadTech.sets),reps:deadTech.targetReps||3,target:6,fraction:.40});
     ex.reason+=' '+deadTech.reason+' Moved from primary deadlift day; fixed RDL and leg curl retained.';
     if(i>=0&&architecture.winner==='Deadlift'){ex.architectureDecision=architecture;ex.reason+=' '+architecture.reason;first.exercises.splice(i,1,ex);moved=true;}
     else if(i<0&&architecture.winner==='Deadlift'&&first.exercises.length<=5){ex.architectureDecision=architecture;first.exercises.unshift(ex);moved=true;}
    }
-   if(!moved){
+   if(!moved&&!canRotate){
     const cue=global.SXAscensionCycleIntelligence?.approvedTechnique?.(c.id,'Deadlift',storage,week)?.cue;
     dead.exercises[0].reason+=' Technical exposure '+(done?'already recorded this week.':(architecture.winner==='Back Squat'?'deferred: secondary squat exposure retained after comparing approved technical priorities.':'deferred: no suitable recovered support slot.'))+(cue?' Primary deadlift technique cue: '+cue:'');
    }
@@ -1157,7 +1179,7 @@
  function architectureReport(week=null,storage=global.localStorage){
   const c=activeCycle(storage);if(!c)return null;
   const prefs=read(c.id,storage);if(!prefs.enabled||prefs.days<c.lifts.length)return null;
-  const w=week==null?Math.min(...c.lifts.map(l=>weekFor(c,l))):Number(week);
+  const w=week==null?(pendingSupportDay(c,storage)?.week||Math.min(...c.lifts.map(l=>weekFor(c,l)))):Number(week);
   if(!Number.isInteger(w)||w<1||w>6)return null;
   const slots=weeklyVolumePlan(c,prefs,w,storage),coverage=coverageAudit(slots,c.lifts,w);
   // v501 did not persist its architecture decisions. Explain that rule

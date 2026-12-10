@@ -28,6 +28,7 @@ jobs:
       - run: node scripts/build-core-runtime.cjs --check
       - run: node tests/core-runtime-parity.test.js
       - run: node tests/core-architecture.test.js
+      - run: node tests/core-rest-intelligence.test.js
       - run: node tests/power-shared-core.test.js
       - run: node tests/core-unified-programming.test.js
       - run: node assets/bodybuilding/adaptive-blocks.test.js

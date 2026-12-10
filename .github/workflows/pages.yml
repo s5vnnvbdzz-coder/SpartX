@@ -29,6 +29,7 @@ jobs:
         run: |
           node tests/core-live-progression.test.js
           node tests/core-architecture.test.js
+          node tests/core-rest-intelligence.test.js
           node scripts/build-core-runtime.cjs --check
           node assets/ascension/cycle-intelligence.test.js
           node assets/ascension/adaptive-priority.test.js

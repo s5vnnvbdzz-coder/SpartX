@@ -225,6 +225,42 @@ function optimiseWeek(sessions,history=[],options={}){
  }
  return {sessions:copy,audit:auditWeek(copy,options),changes,athlete:{exposureCount:model.exposureCount,programmeCount:model.programmeCount}};
 }
+// Rest advice uses conservative coaching heuristics, not a physiological
+// recovery measurement. Never shorten an established interval or modify
+// an athlete override. Warm-ups retain their separate base interval.
+function restAdvice(ex={},options={}){
+ const name=String(ex.name||''),key=norm(name);
+ const link=ex.ascensionLink||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.programmeLink||ex.bodybuildingLink||ex.sxAdaptiveTarget||{};
+ const p=exerciseIntelligence?.get(name)||exerciseIntelligence?.get(key==='squat'?'Back Squat':name);
+ const primary=options.primary===true||ex.compound===true&&!ex.secondary||link.role==='primary';
+ const technical=!primary&&(ex.secondary||link.role==='secondary'||ex.weakPointTechnique||link.weakPointTechnique||link.coordinatedSecondary||/^(?:pause|paused|tempo|deficit|closegrip|spoto|pinbench)/.test(key));
+ const heavy=!primary&&!technical&&(/romanian deadlift|hack squat|leg press|good morning|bulgarian split squat/i.test(name)||(p?.fatigue?.systemic>=3&&p?.fatigue?.axial>=3));
+ const isolation=!primary&&!technical&&!heavy&&(/curl|raise|fly|crossover|pushdown|triceps extension|leg extension|pec deck|crunch|calf/i.test(name));
+ const category=primary?'primary':technical?'technical':heavy?'heavy-assistance':isolation?'isolation':'assistance';
+ const bounds={primary:[180,300],technical:[150,240],'heavy-assistance':[120,240],assistance:[90,180],isolation:[60,150]}[category];
+ const proposed=num(options.baseSeconds??ex.restSeconds??ex.rest),base=Number.isFinite(proposed)&&proposed>0?Math.round(proposed):bounds[0];
+ if(ex.sxRestManual||options.manual||options.warmup||options.superset||options.cardio)return {seconds:base,base,category,reason:'Manual or separate interval preserved.',adaptive:false,heuristic:true};
+ const completed=options.completedSet,actual=num(completed?.rpe),reps=num(completed?.reps);
+ const target=num(ex.targetRpe??link.targetRpe??(String(ex.notes||'').match(/Target RPE\s*([\d.]+)/i)||[])[1]);
+ const known=Number.isFinite(actual)&&actual>=6&&actual<=10&&completed?.done===true;
+ const recovery=options.recovery||link.recovery||link.deloadSupport||/deload|recovery/i.test(String(ex.phase||link.phase||''));
+ let seconds=Math.max(base,bounds[0]),reasons=[];
+ if(seconds>base)reasons.push('Exercise-specific recovery floor');
+ // Never reduce rest because RPE is missing or below target. Higher effort
+ // can justify extra time even in a recovery week.
+ if(known){
+  if(actual>=9.5){seconds+=primary||heavy?60:30;reasons.push('Very high recorded effort');}
+  else if(actual>=9||Number.isFinite(target)&&actual>=target+1){seconds+=primary||heavy?30:15;reasons.push('High effort or above target');}
+  if((primary||heavy)&&reps>=8&&actual>=8){seconds+=15;reasons.push('Demanding higher-repetition set');}
+ }
+ const prior=(options.priorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=8.5&&num(s.rpe)<=10);
+ if(known&&!recovery&&actual>=8&&prior.length>=2){seconds+=15;reasons.push('Accumulated difficult sets');}
+ const sessionHard=(options.sessionPriorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=9&&num(s.rpe)<=10).length;
+ if(!recovery&&known&&(primary||heavy)&&actual>=8.5&&sessionHard>=3){seconds+=15;reasons.push('Prior demanding session work');}
+ if(!recovery&&primary&&known&&actual>=8.5&&reps<=3){seconds+=15;reasons.push('Heavy low-repetition effort');}
+ seconds=Math.max(base,Math.min(bounds[1],Math.ceil(seconds/15)*15));
+ return {seconds,base,category,reason:reasons.join('; ')||'Maintain planned rest',adaptive:seconds!==base,heuristic:true};
+}
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
  get exerciseIntelligence(){return exerciseIntelligence;},
@@ -242,6 +278,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

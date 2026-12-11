@@ -7,6 +7,7 @@ if(typeof module!=='undefined'&&module.exports&&!root.SXScientificEngine)require
 const volume=root.SXVolumeIntelligence||(typeof require==='function'?require('../science/volume-intelligence.js'):null);
 if(!volume)throw Error('CORE requires the shared volume intelligence module.');
 const VERSION='0.4.0';
+const regionalRegistry=()=>root.SXMuscleLibrary||(typeof require==='function'?require('../../intelligence/muscle-library.js'):null);
 const exerciseIntelligence=root.SXExerciseIntelligence||(typeof require==='function'?require('./exercise-intelligence.js'):null);
 const optimisation=root.SXCoreOptimisation||(typeof require==='function'?require('./programme-optimisation.js'):null);
 if(typeof module!=='undefined'&&module.exports){
@@ -72,7 +73,7 @@ function profile(name){
  else if(/lateralraise/.test(k))pattern='lateral';
  else if(/chestfly|cablefly|crossover|pecdeck/.test(k))pattern='chestIsolation';
  else if(/legextension/.test(k))pattern='quadIsolation';
- return {...info,pattern};
+ return {...info,pattern,regionalRoles:regionalRegistry()?.regionalRoles(name)||[]};
 }
 const TECHNIQUE={"Back Squat":[["out-of-hole","Out of the hole","Paused Back Squat","Practise a controlled pause at depth."],["hips-first","Hips rise before chest","Tempo Squat","Practise coordinated hip and chest rise."],["torso","Torso folds forward","Tempo Squat","Maintain bracing and torso position."],["knees","Knees cave inward","Paused Back Squat","Practise controlled knee tracking."],["depth","Inconsistent depth","Paused Back Squat","Use consistent competition depth."],["midpoint","Stalls above parallel","Paused Back Squat","Maintain force and position through the ascent."],["bracing","Lose brace or upper-back tightness","Tempo Squat","Reset brace before each rep."]],"Bench Press":[["off-chest","Off the chest","Paused Bench Press","Maintain tension during the pause."],["midpoint","Mid-range stall","Paused Bench Press","Practise consistent bar path through mid-range."],["lockout","Lockout","Close-Grip Bench Press","Practise controlled elbow extension."],["bar-path","Inconsistent bar path","Paused Bench Press","Practise repeatable touch point and press path."],["tightness","Lose upper-back tightness","Paused Bench Press","Maintain stable upper-back setup."],["leg-drive","Lose leg drive","Paused Bench Press","Practise continuous leg drive without lifting hips."],["touch-point","Inconsistent touch point","Paused Bench Press","Use a repeatable touch point."]],"Deadlift":[["off-floor","Breaking from the floor","Paused Deadlift","Pause briefly just off the floor while maintaining position."],["knees","Stalls around the knees","Paused Deadlift","Pause just below the knees without losing tension."],["lockout","Lockout","Romanian Deadlift","Practise controlled hip extension without leaning back."],["back-position","Lose back position","Paused Deadlift","Practise bracing and position at submaximal effort."],["tension","Lose tension before liftoff","Paused Deadlift","Take slack out before initiating the pull."],["hips-first","Hips shoot up","Paused Deadlift","Maintain coordinated hip and shoulder rise."],["bar-drift","Bar drifts away from body","Paused Deadlift","Keep the bar close throughout the pull."],["grip","Grip gives way",null,"Review grip setup; use appropriate grip practice without forcing failed pulls."]]};
 const techniqueOptions=lift=>(TECHNIQUE[lift]||[]).map(([id,label,exercise,cue])=>({id,label,exercise,cue}));
@@ -390,6 +391,8 @@ const api=Object.freeze({VERSION,
  get classicPrescription(){return root.SXAscensionPrescription;},
  get recoveryGuard(){return root.SXAscensionLoadGuard;},
  get volume(){return volume;},
+ get muscleIntelligence(){return regionalRegistry();},
+ regionalExposure(sessions,options={}){return regionalRegistry()?.exposure(sessions,options)||{rows:[],unknown:[],heuristic:true,unavailable:true};},
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},

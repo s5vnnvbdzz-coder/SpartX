@@ -2252,6 +2252,14 @@ html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visib
 @media(max-width:390px){html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-complete>.exercise-title-row{gap:4px!important}html body #activeWorkout #exerciseList .sx-completed-exercise-toggle{padding:3px 4px!important;min-width:43px}}
 </style>
 <script src="./intelligence/muscle-library.js?v=514"></script>
+<style>
+/* Country flag sits on its own line immediately below rank text. */
+html body #home #workoutFeed .sx-home-feed-compact .sx-rank-line:has(>.sx-rank-country-flag),
+html body #workoutFeed .sx-gamer-card .sx-rank-line:has(>.sx-rank-country-flag){display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;}
+html body #workoutFeed .sx-gamer-card .sx-rank-country-flag{position:static!important;transform:none!important;margin:0!important;min-width:0!important;min-height:0!important;justify-content:flex-start!important;}
+html body #home #workoutFeed .sx-home-feed-compact .sx-rank-country-flag .sx-country-flag-image,
+html body #workoutFeed .sx-gamer-card .sx-rank-country-flag .sx-country-flag-image{width:22px!important;height:15px!important;flex:0 0 auto!important;object-fit:contain!important;border:0!important;border-radius:2px!important;background:transparent!important;}
+</style>
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -2755,7 +2763,7 @@ function countryFlag(code){const c=countryCodeForName(code);return c?String.from
 document.addEventListener('error',event=>{
  const img=event.target;if(!img||!img.matches?.('img.sx-country-flag-image'))return;
  const code=img.dataset.countryCode||'';
- img.replaceWith(document.createTextNode(countryFlag(code)||code));
+ img.closest('.sx-rank-flag')?.remove();
 },true);
 function populateCountrySelector(){
  const select=$('profileCountryInput');if(!select)return;
@@ -2799,8 +2807,8 @@ function buildGamingProfileCard(profile,name,photo,sessionLog='',selectedBadge=n
  const countryCode=p.countryPublic===true?countryCodeForName(p.countryCode||p.country||p.countryOfOrigin||''):'';
  const country=SPARTANX_COUNTRIES.find(item=>item.code===countryCode);
  const countryName=country?.name||countryCode;
- const flagImage=countryCode==='GB'?'./ranks/flags/gb.svg':'https://flagcdn.com/w40/'+countryCode.toLowerCase()+'.png';
- const flag=countryCode?'<span class="sx-rank-flag sx-portrait-country-flag" role="img" aria-label="'+esc(countryName)+' flag" title="'+esc(countryName)+'"><img class="sx-country-flag-image" src="'+flagImage+'" width="34" height="23" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-country-code="'+countryCode+'"></span>':'';
+ const flagImage=countryCode==='GB'?'./ranks/flags/gb.svg':'https://flagcdn.com/'+countryCode.toLowerCase()+'.svg';
+ const flag=countryCode?'<span class="sx-rank-flag sx-rank-country-flag" role="img" aria-label="'+esc(countryName)+' flag" title="'+esc(countryName)+'"><img class="sx-country-flag-image" src="'+flagImage+'" width="22" height="15" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-country-code="'+countryCode+'"></span>':'';
  const bestText=sxCompoundSpotlightText();
  const avatar=photo?'<img src="'+esc(photo)+'" alt="Profile picture">':'<span>♙</span>';
  const prestige=state.prestige;
@@ -2809,7 +2817,7 @@ function buildGamingProfileCard(profile,name,photo,sessionLog='',selectedBadge=n
  const crest=prestige?SPARTANX_PRESTIGE_LAUREL_SVG:'';
  const rankFile=rank.file.replace(/\.svg$/i,'');
  const frameFile=p.standard==='female'?'female-frame-'+rankFile.replace(/^female-/,'')+'.svg':'male-profile-'+rankFile+'.svg';
- return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div>'+flag+'</div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b></div><div class="sx-gamer-line sx-best-pr-line"><small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
+ return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div></div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b>'+flag+'</div><div class="sx-gamer-line sx-best-pr-line"><small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
 }
 
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='toggleProfileCards'){localStorage.setItem(PROFILE_CARD_PREF,String(e.target.checked));renderWorkoutFeed()}});

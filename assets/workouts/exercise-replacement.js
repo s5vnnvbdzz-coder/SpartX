@@ -86,6 +86,14 @@
    delete result.sxStrengthSizeCompanion;delete result.sxPowerbuildingSupport;
    result.notes='Timed hold · Enter load and duration in seconds. Not a bench press 1RM.';
   }
+  const primaryPlan=!isCardio&&adaptive?.primarySubstitute?.(exercise,nextName,storage);
+  if(primaryPlan){
+   const original=exercise.ascensionLink||exercise.sxPrimarySubstitution,kg=Number(primaryPlan.suggestedKg);
+   result.sxPrimarySubstitution={version:1,cycleId:original.cycleId,lift:original.lift,week:Number(original.week),exercise:nextName,plannedSets:primaryPlan.sets,repsMin:primaryPlan.min,targetRpe:primaryPlan.targetRpe};
+   result.sets=Array.from({length:primaryPlan.sets},()=>({weight:kg>0?String(kg):'',reps:String(primaryPlan.min),rpe:'',type:'Working Set',done:false}));
+   result.rest=primaryPlan.rest;
+   result.notes='AscensionX substitute · '+primaryPlan.sets+' × '+primaryPlan.min+'–'+primaryPlan.max+' · Target RPE '+primaryPlan.targetRpe+' · Training day only; no original lift strength credit.';
+  }
   // Never copy ascensionLink: that would mark a different exercise as a
   // completed main lift and could incorrectly advance the user's cycle.
   return {

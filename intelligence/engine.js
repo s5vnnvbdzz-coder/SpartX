@@ -287,27 +287,23 @@
         trend:strength[name].delta
       };
     }
-    const muscles={};
-    for(const session of last7)for(const ex of session.exercises){
-      const groups=global.SXMuscleLibrary?.primaryGroups(ex.name)||[];
-      const count=ex.sets.filter(isWorking).length;
-      if(!count)continue;
-      for(const muscle of new Set(groups.length?groups:[MOVES[ex.name]?.muscle||'Other'])){
-        const prior=muscles[muscle]||{name:muscle,sets:0,last:0};
-        prior.sets+=count;prior.last=Math.max(prior.last,dayStamp(session.date));muscles[muscle]=prior;
-      }
+    // Muscle workload remains a seven-day view by default. The detailed
+    // page can use the selected range without altering strength analysis.
+    const library=global.SXMuscleLibrary;
+    const exposureFor=list=>library?.exposure?.(list)||{rows:[],unknown:[],heuristic:true};
+    const recentExposure=exposureFor(last7),selectedExposure=exposureFor(scoped);
+    const allMuscles=new Map();
+    for(const session of valid){
+      for(const row of exposureFor([session]).rows)allMuscles.set(row.name,Math.max(allMuscles.get(row.name)||0,dayStamp(session.date)));
     }
-    // "Last trained" uses the complete history, not only the last seven days.
-    const allMuscles={};
-    for(const session of valid)for(const ex of session.exercises){
-      const groups=global.SXMuscleLibrary?.primaryGroups(ex.name)||[];
-      if(!ex.sets.some(isWorking))continue;
-      for(const muscle of new Set(groups.length?groups:[MOVES[ex.name]?.muscle||'Other']))
-        allMuscles[muscle]=Math.max(allMuscles[muscle]||0,dayStamp(session.date));
-    }
-    const muscleRows=Object.keys(allMuscles).map(name=>({
-      name,sets:muscles[name]?.sets||0,daysSince:Math.max(0,Math.floor((now-allMuscles[name])/timeDay))
-    })).sort((a,b)=>b.sets-a.sets||a.name.localeCompare(b.name));
+    const enrich=exposure=>{
+      const found=new Map(exposure.rows.map(row=>[row.name,row]));
+      return [...allMuscles].map(([name,last])=>({
+        ...(found.get(name)||{name,sets:0,primary:0,secondary:0,stabilising:0,exercises:{}}),
+        daysSince:Math.max(0,Math.floor((now-last)/timeDay))
+      })).sort((a,b)=>b.sets-a.sets||a.name.localeCompare(b.name));
+    };
+    const muscleRows=enrich(recentExposure),rangeMuscleRows=enrich(selectedExposure);
     const recent14=valid.filter(s=>dayStamp(s.date)>=now-14*timeDay);
     const weeks=Math.min(12,Math.max(1,Math.ceil((now-(valid.length?dayStamp(valid[0].date):now))/ (7*timeDay))));
     const weekly=Array.from({length:Math.min(weeks,8)},(_,i)=>{
@@ -325,7 +321,7 @@
       });
     }
     return {
-      sourceCount:valid.length, scoped, last30, last7, moves, strength, byLift, muscleRows, weekly, weeklyByLift,
+      sourceCount:valid.length, scoped, last30, last7, moves, strength, byLift, muscleRows, rangeMuscleRows, muscleExposureUnknown:recentExposure.unknown, rangeMuscleExposureUnknown:selectedExposure.unknown, weekly, weeklyByLift,
       sessions30:last30.length,sessionsRange:scoped.length,volume30:volumeOf(last30),
       volumeRange:volumeOf(scoped),last14Sessions:recent14.length,
       activeDays30:new Set(last30.map(s=>s.date.slice(0,10))).size

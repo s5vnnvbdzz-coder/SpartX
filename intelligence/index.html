@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=457" defer></script>
-  <script src="./engine.js?v=507-strength" defer></script>
+  <script src="./engine.js?v=511" defer></script>
   <script src="./bridge.js?v=491" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -28,8 +28,21 @@
   <script src="../assets/science/volume-intelligence.js?v=443" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="../assets/core/core-runtime-0.4.0.js?v=504" defer></script>
-  <script src="./app.js?v=507-strength" defer></script>
+  <script src="../assets/core/core-runtime-0.4.0.js?v=510" defer></script>
+  <script>
+  // A missing or incompatible script must not leave the dashboard stuck
+  // on its initial loading text. This does not read or write workout data.
+  window.addEventListener('load',function(){
+    window.setTimeout(function(){
+      const pill=document.getElementById('modePill'),banner=document.getElementById('dataBanner');
+      if(!pill||!banner||!pill.textContent.includes('CHECKING CONNECTION'))return;
+      pill.textContent='● LOAD ERROR';
+      banner.textContent='Intelligence did not finish starting. Your saved workouts have not been changed. ';
+      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.onclick=function(){location.reload()};banner.appendChild(retry);
+    },3500);
+  });
+  </script>
+  <script src="./app.js?v=511" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">

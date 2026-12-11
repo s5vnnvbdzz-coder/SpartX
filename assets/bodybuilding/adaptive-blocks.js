@@ -41,7 +41,7 @@ function template(p,w){
  if(modern(p)){
   const lifts=selected(p),ids={'Bench Press':'bench','Back Squat':'squat','Deadlift':'deadlift','Overhead Press':'ohp'};
   const days=lifts.map(l=>({id:ids[l],name:l+(testFor(p,w)?' Assessment':''),exercises:[primary(l)]}));
-  if(testFor(p,w))return days;
+  if(testFor(p,w)||recoveryFor(p,w))return days;
   for(let i=days.length;i<p.days;i++)days.push({id:'support-'+(i+1),name:'Support '+(i-lifts.length+1),exercises:[]});
   return days;
  }
@@ -83,6 +83,14 @@ function create(o){
  const trainingDays=Array.isArray(o.trainingDays)?o.trainingDays.filter(x=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(x)):[];
  if(trainingDays.length&&(trainingDays.length!==Number(o.days)||new Set(trainingDays).size!==trainingDays.length))throw Error('Choose exactly '+Number(o.days)+' distinct training days, or leave the schedule unspecified.');
  return {id:uid(),mode:o.mode,days:Number(o.days),weeks:o.mode==='powerlifting'?14:12,tms,technique,weakPoints,trainingDays,experience:['beginner','intermediate','advanced'].includes(o.experience)?o.experience:'intermediate',lowReadiness:o.readiness==='limited',coreVersion:4,excluded:[],paused:[],createdAt:new Date().toISOString()};
+}
+function duplicateClassic(state,prefs={}){
+ const c=state?.cycle,profile=state?.profile;
+ if(!c?.created||!profile||!Array.isArray(c.exercises))throw Error('No active Classic AscensionX cycle found.');
+ const lifts=allLifts.filter(l=>c.exercises.includes(l));
+ const tms=Object.fromEntries(lifts.map(l=>[l,Number(c.trainingMaxes?.[l])||Math.round(Number(profile.max?.[l])*Number(profile.tmPct||95)/100/Number(profile.rounding||2.5))*Number(profile.rounding||2.5)]));
+ const completed=new Set((state.logs||[]).filter(l=>l.cycleId===c.created&&l.setsComplete===true).map(l=>l.lift+'|'+l.week)).size;
+ return create({periodisedVersion:1,lifts,tms,days:Math.max(3,lifts.length,Math.min(5,Number(prefs.days)||4)),weakPoints:c.optimisation?.stickingPoints||{},readiness:c.optimisation?.recovery,sourceCycleId:c.created,sourceCompleted:completed});
 }
 function read(storage=root.localStorage){try{const s=JSON.parse(storage.getItem(KEY)||'null');if(s?.version===1&&Array.isArray(s.programmes))return s;}catch(_){}return {version:1,activeId:null,programmes:[]};}
 function save(s,storage=root.localStorage){storage.setItem(KEY,JSON.stringify(s));return s;}
@@ -206,6 +214,7 @@ function inheritAssistance(p,w,sessions,history){
   const slot=lift?inherited.slots.find(s=>s.lift===lift):inherited.slots.filter(s=>!s.lift)[support++];
   if(!slot||rec&&!primary&&!modern(p))return d;
   let extra=slot.exercises.filter(e=>!p.excluded.includes(norm(e.name))).map(e=>convert(e,lift,d));
+  if(modern(p))extra=extra.filter(e=>!e.lift||selected(p).includes(e.lift));
   // Preserve a user-selected secondary bench in the three-day methodology
   // if the inherited plan has no equivalent exposure; avoid duplicate
   // variants and additional technique work in recovery.
@@ -213,12 +222,12 @@ function inheritAssistance(p,w,sessions,history){
   // The original three-lift planner uses squat/bench/deadlift then support.
   // Keep additional support conservative where the actual dates are unknown.
   if(!primary&&!modern(p)){const schedule=p.trainingDays||[],dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6},i=sessions.indexOf(d);const closeLower=sessions.some((s,j)=>s.exercises.some(e=>e.role==='primary'&&['Back Squat','Deadlift'].includes(e.lift))&&[0,1,6].includes((dow[schedule[i]]-dow[schedule[j]]+7)%7));if(schedule.length!==sessions.length||closeLower||p.lowReadiness)extra=extra.filter(e=>e.lift!=='Back Squat');}
-  if(!primary&&!extra.length)return d;
+  if(!primary&&!extra.length){if(!modern(p))return d;extra=[accessory(p,a('Iso-Lateral Row',2,10,12,4),w,history),accessory(p,a('Seated Leg Curl',2,10,15,4),w,history)];}
   const exercises=[...d.exercises.filter(e=>e.role==='primary'),...extra];
   const blocked=d.blocked||exercises.some(e=>p.paused.includes(norm(e.lift||e.name))||p.paused.includes(norm(e.name)));
   return {...d,exercises,blocked};
  });
- return {sessions:mapped,inherited:{source:inherited.source,effortWeek,coverage:core.inheritedCoverage(mapped,effortWeek)}};
+ return {sessions:mapped,inherited:{source:inherited.source,effortWeek,coverage:modern(p)?inherited.coverage:core.inheritedCoverage(mapped,effortWeek)}};
 }
 function prescribeWeek(p,w,history=[]){
  const baseline=template(p,w).map(d=>prescribeBase(p,w,d.id,history)).filter(Boolean);
@@ -238,5 +247,5 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PB,allLifts,selected,phaseFor,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
 })(typeof window!=='undefined'?window:globalThis);

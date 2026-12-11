@@ -3945,7 +3945,7 @@ const muscleAliases={
 };
 const normalizedMuscleNames=new Map(Object.keys(muscleMap).map(name=>[normalizeExerciseName(name),name]));
 function exerciseMuscles(name){
- const shared=window.SXMuscleLibrary?.muscles?.(name);
+ const shared=typeof window!=='undefined'?window.SXMuscleLibrary?.muscles?.(name):null;
  if(shared&&(shared.primary.length||shared.secondary.length||shared.stabilising.length))return {primary:shared.primary,secondary:[...shared.secondary,...shared.stabilising],stabilising:shared.stabilising};
  const key=normalizeExerciseName(name);
  const canonical=muscleAliases[key]||normalizedMuscleNames.get(key);

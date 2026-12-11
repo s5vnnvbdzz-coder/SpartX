@@ -59,7 +59,7 @@
   if(!Number.isFinite(start)||c.compoundTransition?.version!==1)return [];
   const allowed=new Set(c.exercises||[]),found=new Map();
   for(const session of sessions(storage)){
-   if(session.id==null||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   if(session.id==null||String(session.id)===c.compoundTransition.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
    for(const ex of session.exercises||[]){
     const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
     if(l?.version!==1||l.cycleId!==c.created||l.lift!==c.compoundTransition.lift||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
@@ -70,6 +70,44 @@
    }
   }
   return [...found.values()];
+ }
+ // Explicit athlete-approved calendar correction. The original workout is
+ // immutable: its session ID is attributed to Week 1 only, never strength.
+ function weekOneExtensionCandidates(state,storage=global.localStorage){
+  const c=state?.cycle,j=c?.compoundTransition;
+  if(j?.version!==1||j.startWeek!==2||j.priorSupportCompletedThrough!==1||j.weekOneExtension||
+     c.exercises?.join('|')!==LIFTS.join('|')||state.draft)return [];
+  try{if(JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return [];}catch(_){return [];}
+  const main=LIFTS.slice(0,3),logs=activeLogs(state);
+  if(!main.every(l=>Number(c.weeks?.[l])===2&&logs.some(z=>z.lift===l&&Number(z.week)===1&&z.setsComplete===true))||
+     logs.some(z=>Number(z.week)>=2||z.lift==='Overhead Press')||![2,3].includes(Number(c.weeks?.['Overhead Press'])))return [];
+  const saved=sessions(storage);
+  if(saved.some(s=>(s.exercises||[]).some(e=>e.ascensionLink?.cycleId===c.created&&Number(e.ascensionLink.week)>=2)))return [];
+  const validSet=z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'Working Set')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number.isInteger(Number(z.reps))&&Number(z.reps)>0;
+  return saved.filter(s=>s.id!=null&&Number.isFinite(Date.parse(s.date))&&Date.parse(s.date)>=Date.parse(c.created)&&
+   !(s.exercises||[]).some(e=>e.ascensionLink||e.sxPowerbuildingSupport||e.programmeLink||e.bodybuildingLink||
+    (e.sxStrengthSizeCompanion&&(e.sxStrengthSizeCompanion.cycleId!==c.created||e.sxStrengthSizeCompanion.lift!=='Overhead Press'||Number(e.sxStrengthSizeCompanion.week)!==2)))&&
+   (s.exercises||[]).some(e=>e.name==='Smith Machine Shoulder Press'&&(e.sets||[]).filter(validSet).length>=3&&
+    (!e.sxPrimarySubstitution||(e.sxPrimarySubstitution.cycleId===c.created&&e.sxPrimarySubstitution.lift==='Overhead Press'&&Number(e.sxPrimarySubstitution.week)===2))))
+   .filter(s=>!saved.some(other=>String(other.id)!==String(s.id)&&(other.exercises||[]).some(e=>e.sxPrimarySubstitution?.cycleId===c.created&&Number(e.sxPrimarySubstitution.week)>=2)))
+   .filter(s=>Number(c.weeks?.['Overhead Press'])===2||substitutedDays(state,storage).some(d=>d.week===2&&d.sessionId===String(s.id)))
+   .map(s=>({sessionId:String(s.id),name:String(s.name||'Smith Machine Shoulder Press'),date:s.date}));
+ }
+ function previewWeekOneExtension(state,sessionId,storage=global.localStorage){
+  const chosen=weekOneExtensionCandidates(state,storage).find(s=>s.sessionId===String(sessionId));
+  if(!chosen)return {valid:false,message:'No eligible saved Smith OHP session before Week 2 training. No changes made.'};
+  const c=state.cycle,extension={sessionId:chosen.sessionId,week:1,day:5,lift:'Overhead Press',exercise:'Smith Machine Shoulder Press'};
+  const next={...state,cycle:{...c,weeks:{...c.weeks,'Overhead Press':2},currentWeek:2,
+   compoundTransition:{...c.compoundTransition,weekOneExtension:extension},
+   substitutedDays:(c.substitutedDays||[]).filter(d=>d.sessionId!==chosen.sessionId)}};
+  return {valid:true,state:next,extension};
+ }
+ function applyWeekOneExtension(sessionId,storage=global.localStorage){
+  try{
+   const state=JSON.parse(storage.getItem(key)||'null'),preview=previewWeekOneExtension(state,sessionId,storage);
+   if(!preview.valid)return preview;
+   storage.setItem(key,JSON.stringify(preview.state));return preview;
+  }catch(_){return {valid:false,message:'Unable to save calendar correction. No workout history was changed.'};}
  }
  function reconcileSubstitutedDays(state,storage=global.localStorage){
   const c=state?.cycle;if(!c?.created)return state;
@@ -274,5 +312,5 @@
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays,weekOneExtensionCandidates,previewWeekOneExtension,applyWeekOneExtension});
 })(typeof window!=='undefined'?window:globalThis);

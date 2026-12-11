@@ -4229,11 +4229,13 @@ function scoreCandidate(plan,cfg,start){
 }
 function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
  const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
- const decision=sharedCORE.architecture.rank(candidates.map(c=>({...c,id:c.split,penalty:c.score})),{previousId:start>0?config.split:null,absoluteMargin:1,relativeMargin:.05});
- const prior=candidates.find(c=>c.split===config.split),retain=decision.retained;
+ const learned=config.adaptivePeriodisation==='1.1'&&config.goal==='bodybuilding'?config.athleteArchitectureEvidence:null;
+ const previousId=start>0?config.split:learned?.split||null;
+ const decision=sharedCORE.architecture.rank(candidates.map(c=>({...c,id:c.split,penalty:c.score})),{previousId,absoluteMargin:1,relativeMargin:.05});
+ const prior=candidates.find(c=>c.split===(previousId||config.split)),retain=decision.retained;
  const best=decision.winner||decision.diagnostic;
  if(!best)throw Error('No programme architecture candidates');
- config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length,architecture:{selected:best.split,previous:prior?.split||null,reason:best.issues.length?'No valid candidate; review validation errors.':retain?'Existing viable structure retained; estimated improvement is marginal.':'Lowest heuristic penalty among candidates with the fewest validation issues.',heuristic:true,candidates:candidates.map(c=>({split:c.split,score:Number(c.score.toFixed(2)),issues:c.issues.slice()}))}};
+ config.split=best.split;config.splitSchema=4;config.optimisation={method:'CORE candidate scheduling',score:Number(best.score.toFixed(2)),evaluated:candidates.length,architecture:{selected:best.split,previous:prior?.split||null,reason:best.issues.length?'No valid candidate; review validation errors.':retain?(learned&&start===0?'Retain observed productive prior structure within the candidate margin.':'Existing viable structure retained; estimated improvement is marginal.'):'Lowest heuristic penalty among candidates with the fewest validation issues.',heuristic:true,candidates:candidates.map(c=>({split:c.split,score:Number(c.score.toFixed(2)),issues:c.issues.slice()}))}};
  return best;
 }
 

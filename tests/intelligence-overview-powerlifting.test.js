@@ -17,10 +17,13 @@ let checks=0;
 const test=(name,fn)=>{fn();checks++;console.log('PASS',name)};
 test('one compact overview leads with historical strength and contains workload and findings',()=>{
  assert.equal((page.match(/<article class="panel /g)||[]).length,1);
- const order=['id="sxOverviewAscensionInsights"','id="sxAthleteTotals"','id="sxAthleteLifts"','id="sxAthleteBodyMap"','id="sxAthleteMuscles"','id="sxAthleteSignals"'].map(id=>page.indexOf(id));
+ const order=['id="sxOverviewAscensionInsights"','id="sxAthleteTotals"','id="sxAthleteLifts"','id="sxAthleteMuscles"','id="sxAthleteSignals"'].map(id=>page.indexOf(id));
  assert(order.every((n,i)=>n>=0&&(!i||n>order[i-1])));
  assert(!page.includes('class="hero-card"'));
  assert(!page.includes('id="overviewStrengthChart"'));
+ assert(!page.includes('id="sxAthleteBodyMap"'),'Full anatomy map belongs to Muscles only');
+ assert(html.includes('id="sxIntelligenceBodyMap"'));
+ assert(page.includes('id="sxIntelEmpty"'));
 });
 test('detailed cycle, workout history and consistency have one home on Strength',()=>{
  const strength=html.slice(end,html.indexOf('<section class="page" id="musclesPage"',end));
@@ -126,6 +129,15 @@ test('Overview preserves real historical strength while keeping cycle completion
  vm.runInNewContext(app.slice(begin,finish)+'\nrenderAthleteOverview(snapshot);',context);
  assert(fakeNode('sxAthleteTotals').innerHTML.includes('Strength trend 3.4%'));
  assert(fakeNode('sxAthleteTotals').innerHTML.includes('Programme completion 0/5'));
+ assert.equal(fakeNode('sxAthleteLifts').hidden,false);
+ assert(!fakeNode('sxAthleteLifts').innerHTML.includes('Overhead Press'),'Untrained and unselected lifts are omitted');
+ context.state.analysis=E.analyse([],0,Date.parse('2025-02-06'));
+ context.snapshot=null;
+ vm.runInNewContext(app.slice(begin,finish)+'\nrenderAthleteOverview(snapshot);',context);
+ assert.equal(fakeNode('sxIntelEmpty').hidden,false);
+ assert.equal(fakeNode('sxAthleteLifts').hidden,true);
+ assert.equal(fakeNode('sxOverviewMuscleSummary').hidden,true);
+ assert.equal(fakeNode('sxAthleteSignals').hidden,true);
 });
 test('five loading weeks plus second-cycle top set yields six points per lift with two saved stores',()=>{
  const win={};

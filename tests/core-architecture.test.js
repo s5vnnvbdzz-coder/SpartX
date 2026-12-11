@@ -232,6 +232,26 @@ console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and
   assert.equal(adaptive.pendingSupportDay(null,scratch),null,'No replay of completed four-day week');
   assert.equal(prescription.planFor(result.cycle,'Overhead Press')[5].deload,true);
   assert.equal(prescription.liftStartWeek(result.cycle,'Overhead Press'),week);
+
+  // A completed introductory OHP must reconcile against its three actual
+  // prescribed sets, not the standard calendar week's set count.
+  const intro={id:'intro-ohp',date:new Date().toISOString(),exercises:[{
+    name:'Overhead Press',ascensionLink:{cycleId:id,lift:'Overhead Press',week,plannedSets:ohp.sets},
+    sets:ohp.sets.map((set,i)=>({...set,rpe:7,done:true,type:i===0?'Working Set':'Backdown Set'}))
+  }]};
+  const independentSmith={...intro,id:'smith-independent',exercises:[{name:'Smith Machine Shoulder Press',sets:intro.exercises[0].sets}]};
+  const fakeHistory={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[independentSmith,intro]}):scratch.getItem(k)};
+  const reconciled=prescription.reconcileSavedSpartanSessions(candidate,fakeHistory);
+  assert.equal(reconciled.cycle.weeks['Overhead Press'],week+1);
+  for(const lift of lifts)assert.equal(reconciled.cycle.weeks[lift],week);
+  assert.equal(reconciled.logs.length,state.logs.length+1);
+  assert.equal(reconciled.logs.at(-1).sourceSessionId,'intro-ohp');
+  const smithOnly={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[independentSmith]}):scratch.getItem(k)};
+  assert.equal(prescription.reconcileSavedSpartanSessions(candidate,smithOnly).cycle.weeks['Overhead Press'],week,'Unlinked Smith machine work must not advance barbell OHP');
+  vm.runInNewContext(fs.readFileSync('assets/ascension/cycle-progression.js','utf8'),{window});
+  const endLogs=[...state.logs,...Array.from({length:7-week},(_,i)=>({cycleId:id,lift:'Overhead Press',week:week+i,date:id,setsComplete:true,avgRpe:7,sets:[{rpe:7}]}))];
+  const review=window.SXAscensionProgression.review(result.cycle,endLogs,prescription.PLAN).lifts.find(x=>x.lift==='Overhead Press');
+  assert.equal(review.missing,0);assert.equal(review.delta,0);assert.equal(review.done6,true);
   const recovery={...candidate,cycle:{...candidate.cycle,weeks:{...candidate.cycle.weeks,'Overhead Press':6}}};
   const deload=prescription.build(recovery,'Overhead Press',scratch);
   assert.equal(deload.sets.length,3);assert.equal(deload.targetRpe,6);

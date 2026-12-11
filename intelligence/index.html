@@ -29,7 +29,7 @@
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
   <script src="../assets/core/core-runtime-0.4.0.js?v=504" defer></script>
-  <script src="./app.js?v=503" defer></script>
+  <script src="./app.js?v=506-intel" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -37,7 +37,7 @@
 <script defer src="../assets/themes/shared-theme.js?v=462"></script>
 <link rel="stylesheet" href="../assets/ui/page-navigation.css?v=318">
 <link rel="stylesheet" href="../assets/themes/uniform-surfaces.css?v=464">
-<link rel="stylesheet" href="./powerlifting-obsidian.css?v=492">
+<link rel="stylesheet" href="./powerlifting-obsidian.css?v=506-intel">
 <script defer src="../assets/charts/touch-scrub.js?v=344"></script>
 
 <link rel="stylesheet" href="../assets/ui/compact-layout.css?v=441">
@@ -118,23 +118,20 @@
       <section class="page active" id="overviewPage" data-page="overview" aria-labelledby="pageTitle">
         <article class="panel sx-athlete-overview" id="sxAthleteOverview" aria-label="Athlete performance overview">
           <div id="sxOverviewAscensionInsights" aria-label="AscensionX powerlifting insights" aria-live="polite">
-            <div class="sx-athlete-cycle-caption" id="sxAthletePeriod">Checking training data</div>
+            <div class="sx-athlete-cycle-caption" id="sxAthletePeriod">Checking training data</div><p id="sxIntelEmpty" class="sx-intel-empty" hidden>No saved workouts in this range. Complete a workout or connect your history to see trends.</p>
             <div class="kpi-grid sx-athlete-totals" id="sxAthleteTotals"></div>
-            <div class="sx-athlete-heading"><h3>Strength development · across cycles</h3><button type="button" class="text-button" data-go="performance">DETAILS ↗</button></div>
+            <div class="sx-athlete-heading" id="sxOverviewStrengthHeading"><h3>Strength trend</h3><button type="button" class="text-button" data-go="performance">DETAILS ↗</button></div>
             <div id="sxAthleteLifts" class="sx-athlete-lifts"></div>
-            <p class="sx-strength-evidence-note">Saved top sets only · deloads excluded · changes in programmed load are not proof of strength loss.</p>
+            <p class="sx-strength-evidence-note" id="sxOverviewStrengthNote">Saved top sets · excludes deloads</p>
           </div>
-          <div class="sx-athlete-heading"><h3>Muscle workload</h3><button type="button" class="text-button" data-go="muscles">7 DAYS ↗</button></div>
-          <div class="workload-hero sx-athlete-body"><div class="sx-intel-anatomy-panel"><div id="sxAthleteBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Muscles trained over the last seven days"></div></div><div id="sxAthleteMuscles" class="sx-athlete-muscles"></div></div>
-          <p class="sx-athlete-note">Primary sets · bars relative to highest count · bright / muted = primary / secondary</p>
-          <div class="sx-athlete-heading"><h3>Training intelligence</h3><button type="button" class="text-button" data-go="intelligence">DETAILS ↗</button></div>
+          <div id="sxOverviewMuscleSummary"><div class="sx-athlete-heading"><h3>Muscle workload</h3><button type="button" class="text-button" data-go="muscles">7 DAYS ↗</button></div><div id="sxAthleteMuscles" class="sx-athlete-muscles sx-intel-muscle-summary"></div></div>
+          <div class="sx-athlete-heading" id="sxOverviewSignalsHeading"><h3>Key observations</h3><button type="button" class="text-button" data-go="intelligence">DETAILS ↗</button></div>
           <div id="sxAthleteSignals" aria-live="polite"></div>
         </article>
       </section>
 
       <section class="page" id="performancePage" data-page="performance" hidden>
-        <article class="panel" id="sxCycleTrendHost" aria-label="Five-week strength and support analysis"></article>
-        <div class="section-top"><div><h3>Individual lift history</h3></div></div>
+        
         <div class="lift-tabs" id="liftTabs" role="group" aria-label="Choose exercise"></div>
         <div class="two-col performance-layout">
           <article class="panel">
@@ -150,11 +147,10 @@
             <div class="goal-progress"><div id="goalBar"></div></div>
             <p id="goalExplanation" class="small-copy"></p>
             <form id="goalForm" class="goal-form"><label for="goalInput">EDIT YOUR TARGET (KG)</label><div class="inline-form"><input type="text" id="goalInput" required inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="goalStatus" aria-label="Strength target in kilograms"><button type="submit">SAVE GOAL</button></div><div id="goalStatus" class="goal-status" role="status" aria-live="polite"></div></form>
-            <div class="note"><span>ⓘ</span> This is a comparison with your estimated top-set 1RM, not a verified competition lift.</div>
+            <details class="sx-intel-method-note"><summary>About estimated strength</summary><p>Estimated from saved top sets, not a verified competition lift.</p></details>
           </article>
         </div>
-        <div class="section-top"><div><h3>Strength breakdown</h3><p>Programmed loading trend, or independent workouts when no linked main-lift history exists</p></div></div>
-        <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>EXERCISE</th><th>LATEST</th><th>BEST IN RANGE</th><th>TREND</th><th>SESSIONS</th></tr></thead><tbody id="strengthTable"></tbody></table></div></div>
+        <details class="sx-intel-compact-details"><summary>All lift records</summary><div class="sx-intel-deep-body"><div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>EXERCISE</th><th>LATEST</th><th>BEST IN RANGE</th><th>TREND</th><th>SESSIONS</th></tr></thead><tbody id="strengthTable"></tbody></table></div></div></div></details><details class="sx-intel-compact-details"><summary>Programme &amp; cycle history</summary><div class="sx-intel-deep-body"><article class="panel" id="sxCycleTrendHost" aria-label="Five-week strength and support analysis"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Training volume &amp; consistency</summary><div class="sx-intel-deep-body"><div class="section-top"><div><h3 id="snapshotTitle">Exercise snapshot</h3><p id="snapshotSubtitle"></p></div></div><div class="kpi-grid" id="kpiGrid"></div><div class="section-top"><div><h3 id="consistencyTitle">Training consistency</h3><p id="consistencySubtitle"></p></div></div><div id="consistencyChart"></div></div></details>
         <details class="sx-overview-supporting-training" id="sxOverviewSupportingTraining">
           <summary><span><strong>Supporting workouts &amp; accessories</strong>
@@ -183,30 +179,21 @@
 
       <section class="page" id="musclesPage" data-page="muscles" hidden>
         <div class="section-top"><div><h3>Muscle workload</h3><p>How your recent training is distributed</p></div><span class="micro-tag">LAST 7 DAYS</span></div>
-        <div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary · last 7 days</span></div><div class="workload-hero-text"><div class="eyebrow">WORKLOAD AT A GLANCE</div><h3>Know what you've trained.</h3><p>Working-set counts show training exposure across major muscle groups. They do not measure exact muscle fatigue, readiness or recovery.</p><div class="workload-legend"><span><i class="legend-color low"></i> 0–3 sets</span><span><i class="legend-color med"></i> 4–9 sets</span><span><i class="legend-color high"></i> 10+ sets</span></div></div></div>
+        <div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary · last 7 days</span></div><div class="workload-hero-text"><h3>Working sets</h3><div class="workload-legend"><span><i class="legend-color low"></i> 0–3 sets</span><span><i class="legend-color med"></i> 4–9 sets</span><span><i class="legend-color high"></i> 10+ sets</span></div></div></div>
         <div class="muscle-grid" id="muscleGrid"></div>
-        <article class="panel sx-programme-intelligence-entry" aria-label="Programme Centre">
-          <div class="eyebrow">PROGRAMME INTELLIGENCE</div>
-          <h3>Turn these insights into your next training block</h3>
-          <p>Create an eight-week, 3/4/5-day strength and hypertrophy programme, or coordinate your existing AscensionX lifts with Powerbuilding. Your completed workouts remain your progression evidence.</p>
-          <div class="sx-programme-intelligence-actions">
-            <a href="../?sxOpen=bodybuilding">OPEN STRENGTH BUILDER</a>
-            <a href="../?sxOpen=powerbuilding">OPEN POWERBUILDING</a>
-          </div>
-        </article>
-        <article class="panel disclaimer"><div class="eyebrow">UNDERSTANDING THIS VIEW</div><h3>What this does — and doesn't — mean</h3><p>Counts are assigned to each primary muscle group of recognised exercises. One compound set can count for several regions; these are involvement counts, not unique workout sets or equal hypertrophy doses. Recovery depends on sleep, effort, nutrition and individual variation; SpartanX does not diagnose injury or determine whether a muscle is fully recovered.</p></article>
+        <details class="sx-intel-compact-details"><summary>Programme tools</summary><div class="sx-intel-deep-body"><div class="sx-programme-intelligence-actions"><a href="../?sxOpen=bodybuilding">OPEN STRENGTH BUILDER</a><a href="../?sxOpen=powerbuilding">OPEN POWERBUILDING</a></div></div></details>
+        <details class="sx-intel-compact-details"><summary>About workload counts</summary><div class="sx-intel-deep-body"><p>Counts are assigned to each primary muscle group of recognised exercises. One compound set can count for several regions; these are involvement counts, not unique workout sets or equal hypertrophy doses. Recovery depends on sleep, effort, nutrition and individual variation; SpartanX does not diagnose injury or determine whether a muscle is fully recovered.</p></div></details>
       </section>
 
       <section class="page" id="intelligencePage" data-page="intelligence" hidden>
-        <p class="sx-athlete-note">Analysis only · tap a section for evidence and recommendations.</p>
+        <p id="sxInsightsEmpty" class="sx-intel-empty" hidden>No saved workouts in this range. Programme analysis remains available below.</p>
+        <div id="sxInsightsSummary" class="sx-intel-insight-summary" aria-live="polite"></div>
         <details class="sx-intel-compact-details"><summary>Athlete response &amp; RPE</summary><div class="sx-intel-deep-body"><article class="panel" id="sxAdaptiveIntelligence" aria-label="Athlete response, live RPE and weekly scheduling intelligence"></article></div></details>
-         <details class="sx-intel-compact-details"><summary>Workload &amp; recovery</summary><div class="sx-intel-deep-body"><article class="panel" id="sxScientificVolume" aria-label="Unified programme workload and science-informed working sets"></article></div></details>
-        <article class="panel sx-decision-intelligence-host" id="sxDecisionIntelligence" aria-label="AscensionX and Bodybuilding programme decision analysis"></article>
-        <details class="sx-intel-compact-details"><summary>CORE programme architecture</summary><div class="sx-intel-deep-body"><article class="panel" id="sxCoreArchitecture" aria-label="CORE programme architecture review"></article></div></details>
-        <details class="sx-intel-compact-details"><summary>Individual lift recommendations</summary><div class="sx-intel-deep-body"><div class="recommendation-grid" id="recommendationGrid"></div></div></details>
-        <details class="sx-intel-compact-details"><summary>Latest session analysis</summary><div class="sx-intel-deep-body"><article class="panel sx-session-insights-panel" id="sxLatestSessionInsight" aria-label="Latest completed session and accessory insight"></article></div></details>
-        <details class="sx-intel-compact-details"><summary>Other training observations</summary><div class="sx-intel-deep-body"><div class="insight-grid" id="allInsights"></div></div></details>
-        <details class="sx-intel-compact-details"><summary>How to interpret these insights</summary><div class="sx-intel-deep-body"><p>Recommendations currently use recent top sets, repetitions, estimated strength trends and logged RPE. They cannot assess bar speed, technique, sleep quality, pain, injury risk or actual muscle recovery. Use judgement and adapt training to how you feel. This module does not write to SpartanX or change any workout.</p></div></details>
+        <details class="sx-intel-compact-details"><summary>Fatigue &amp; workload</summary><div class="sx-intel-deep-body"><article class="panel" id="sxScientificVolume" aria-label="Unified programme workload and science-informed working sets"></article></div></details>
+        <details class="sx-intel-compact-details"><summary>Programme decisions</summary><div class="sx-intel-deep-body"><article class="panel sx-decision-intelligence-host" id="sxDecisionIntelligence" aria-label="AscensionX and Bodybuilding programme decision analysis"></article></div></details>
+        <details class="sx-intel-compact-details" id="sxRecommendationsDetails"><summary>Exercise recommendations</summary><div class="sx-intel-deep-body"><div class="recommendation-grid" id="recommendationGrid"></div></div></details>
+        <details class="sx-intel-compact-details" id="sxLatestInsightDetails"><summary>Latest session analysis</summary><div class="sx-intel-deep-body"><article class="panel sx-session-insights-panel" id="sxLatestSessionInsight" aria-label="Latest completed session and accessory insight"></article></div></details>
+        <details class="sx-intel-compact-details"><summary>Advanced analysis</summary><div class="sx-intel-deep-body"><article class="panel" id="sxCoreArchitecture" aria-label="CORE programme architecture review"></article><div class="insight-grid" id="allInsights"></div><details class="sx-intel-method-note"><summary>Analysis limitations</summary><p>Recommendations use saved sets and RPE. They do not measure actual recovery, technique or injury risk. Analysis does not change your workouts.</p></details></div></details>
       </section>
       <footer class="app-footer">SPARTANX INTELLIGENCE <span>·</span> TRAIN SMARTER <span>·</span> V0.3 · ADAPTIVE INTELLIGENCE</footer>
     </main>

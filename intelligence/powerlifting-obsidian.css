@@ -178,3 +178,19 @@ html body.sx-intel-obsidian .sx-strength-toolbar #sxIntelResume{min-height:44px;
 .sx-coverage-slots .is-saved{color:var(--txt,#eee);background:var(--panel2,#202126)}
 .sx-coverage-live{display:grid;gap:5px;padding:10px;margin:10px 0;border:1px solid var(--line,#303238);border-radius:8px;font-size:11px}
 .sx-coverage-live small{color:var(--muted,#aaa)}
+
+/* Intelligence 2.0: presentation only; existing data and engine stay intact. */
+body.sx-intel-obsidian [hidden]{display:none!important}
+body.sx-intel-obsidian .sx-intel-empty{margin:10px 0;padding:12px;border:1px solid #303238;border-radius:10px;font-size:13px;color:var(--muted);line-height:1.45}
+body.sx-intel-obsidian .sx-intel-muscle-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+body.sx-intel-obsidian .sx-intel-insight-summary{display:grid;gap:0}
+body.sx-intel-obsidian .sx-intel-insight-summary:empty{display:none}
+body.sx-intel-obsidian .sx-intel-insight-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 12px;background:#151618;border-bottom:1px solid #303238;font-size:13px}
+body.sx-intel-obsidian .sx-intel-insight-row:first-child{border-radius:10px 10px 0 0}
+body.sx-intel-obsidian .sx-intel-insight-row:last-child{border-radius:0 0 10px 10px;border-bottom:0}
+body.sx-intel-obsidian .sx-intel-insight-row:only-child{border-radius:10px}
+body.sx-intel-obsidian .sx-intel-method-note{color:var(--muted);font-size:12px;line-height:1.5;margin-top:10px}
+body.sx-intel-obsidian .sx-intel-method-note summary{cursor:pointer}
+body.sx-intel-obsidian .sx-intel-method-note p{margin:6px 0 0}
+body.sx-intel-obsidian .recommend-card .recommend-label{display:none}
+body.sx-intel-obsidian .recommend-card .recommend-foot{gap:8px;flex-wrap:wrap}

@@ -56,7 +56,8 @@ try:
  assert run("""const page=document.getElementById('overviewPage');
   return page.firstElementChild.id==='sxAthleteOverview' &&
    !page.querySelector('#kpiGrid') && !page.querySelector('#sxLatestWorkoutAnalysis') &&
-   !!page.querySelector('#sxAthleteBodyMap') && !!page.querySelector('#sxAthleteSignals');""")
+   !page.querySelector('#sxAthleteBodyMap') && !!page.querySelector('#sxAthleteMuscles') &&
+   !!document.querySelector('#musclesPage #sxIntelligenceBodyMap') && !!page.querySelector('#sxAthleteSignals');""")
  for width in [320,375,390,430]:
   # Mobile emulation uses the device viewport; check actual scroll geometry.
   driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
@@ -69,6 +70,9 @@ try:
  run("document.querySelector('#sxAthleteLifts [data-overview-lift=\"Bench Press\"]').click()")
  wait.until(lambda _:run("return !document.getElementById('performancePage').hidden"))
  assert run("return !!document.querySelector('#sxCycleTrendHost .sx-cycle-trend')")
+ assert run("return !document.getElementById('sxCycleTrendHost').closest('details').open")
+ run("document.getElementById('sxCycleTrendHost').closest('details').querySelector('summary').click()")
+ assert run("return document.getElementById('sxCycleTrendHost').closest('details').open")
  assert run("return document.getElementById('performanceTitle').textContent.includes('Bench Press')")
  assert run("return !document.getElementById('sxOverviewSupportingTraining').open")
  run("document.querySelector('#sxOverviewSupportingTraining > summary').click()")
@@ -118,5 +122,13 @@ try:
  """)
  assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
  print('PASS separate strength chart tracks and main-lift-only target estimate',flush=True)
+ # A genuinely empty device must not show fictitious strength or repetitive empty cards.
+ run("localStorage.removeItem('spartx_db');localStorage.removeItem('ascensionx_strength_v1')")
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=overview')
+ wait.until(lambda _:run("return !document.getElementById('sxIntelEmpty').hidden"))
+ assert run("return document.getElementById('sxAthleteLifts').hidden && document.getElementById('sxOverviewMuscleSummary').hidden && document.getElementById('sxAthleteSignals').hidden")
+ run("document.querySelector('.bottom-nav [data-tab=intelligence]').click()")
+ assert run("return !document.getElementById('sxInsightsEmpty').hidden && document.getElementById('sxRecommendationsDetails').hidden")
+ print('PASS empty history filters and preserved access to analysis',flush=True)
 finally:
  driver.quit()

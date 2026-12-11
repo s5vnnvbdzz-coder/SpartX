@@ -23,7 +23,7 @@
     }catch(_){}
     return 'overview';
   }
-  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:'',showCombined:true,showContext:false};
+  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:'',showCombined:true,showContext:false,muscleRange:'week'};
   const titles={
     overview:['','Spartan Intelligence',''],
     performance:['','Strength',''],
@@ -330,7 +330,7 @@
     const muscleRows=a.muscleRows.filter(m=>m.sets>0).slice(0,4),max=Math.max(1,...muscleRows.map(m=>m.sets));
     $('sxOverviewMuscleSummary').hidden=!muscleRows.length;
     $('sxAthleteMuscles').innerHTML=muscleRows.map(m=>
-      '<div class="sx-athlete-muscle-row"><div><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets)+'</strong></div><div class="sx-athlete-muscle-bar"><i style="width:'+Math.round(100*m.sets/max)+'%"></i></div></div>').join('')||'<p>No recent recorded sets.</p>';
+      '<div class="sx-athlete-muscle-row"><div><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets,2)+'</strong></div><div class="sx-athlete-muscle-bar"><i style="width:'+Math.round(100*m.sets/max)+'%"></i></div></div>').join('')||'<p>No recent recorded sets.</p>';
     const findings=[];
     if(active){
       if(change!==null)findings.push([change>2?'positive':change< -2?'negative':'neutral',change>2?'Strength improving':change< -2?'Review strength trend':'Strength broadly stable']);
@@ -409,7 +409,11 @@
     }).join('');
   }
   function renderMuscles(){
-    const rows=state.analysis.muscleRows;
+    const weekly=state.muscleRange==='week',rows=weekly?state.analysis.muscleRows:state.analysis.rangeMuscleRows;
+    const rangeLabel=weekly?'7 days':state.range===0?'all history':state.range+' days';
+    const label=$('sxMuscleRangeLabel');if(label)label.textContent=rangeLabel.toUpperCase();
+    const unknown=weekly?state.analysis.muscleExposureUnknown:state.analysis.rangeMuscleExposureUnknown;
+    if($('sxMuscleUnknown')){$('sxMuscleUnknown').hidden=!unknown?.length;$('sxMuscleUnknown').textContent=unknown?.length?'Unclassified exercise names: '+unknown.join(', ')+'. These are not assigned speculative muscle credit.':'';}
     // Reuse SpartanX's existing anatomy renderer rather than a second,
     // simplified silhouette. Only genuinely logged recent working sets are
     // highlighted; the detailed counts below remain the authoritative data.
@@ -425,20 +429,19 @@
         'posterior chain':['glutes','hamstrings']
       };
       // Use the same primary/secondary exercise roles as SpartanX itself.
-      // Workload cards still count primary sets only; the diagram additionally
-      // shows the other trained muscles in the softer secondary highlight.
+      // The diagram includes secondary and stabilising regions in the softer highlight.
       const primary=new Set(),secondary=new Set();
-      for(const session of state.analysis.last7||[]){
+      for(const session of (weekly?state.analysis.last7:state.analysis.scoped)||[]){
         for(const ex of session.exercises||[]){
           const hasWorkingSet=(ex.sets||[]).some(set=>{
             const type=String(set.type||'Working Set').toLowerCase();
-            return !/(warm|drop|failure|excluded)/.test(type)&&
-              !['w','b','x'].includes(type);
+            return !/(warm|cardio|excluded)/.test(type)&&
+              !['w','x'].includes(type);
           });
           if(!hasWorkingSet)continue;
           const roles=window.SXMuscleLibrary?.muscles?.(ex.name);
           for(const muscle of roles?.primary||[])primary.add(muscle);
-          for(const muscle of roles?.secondary||[])secondary.add(muscle);
+          for(const muscle of [...(roles?.secondary||[]),...(roles?.stabilising||[])])secondary.add(muscle);
         }
       }
       for(const muscle of primary)secondary.delete(muscle);
@@ -464,14 +467,15 @@
       const overviewMap=$('sxAthleteBodyMap');
       if(overviewMap)overviewMap.innerHTML=anatomy.render(primary,secondary,{gender});
       mapNode.setAttribute('aria-label',primary.size
-        ?'Front and back SpartanX muscle map: '+[...primary].join(', ')+' highlighted as trained in the last seven days.'
+        ?'Front and back SpartanX muscle map: '+[...primary].join(', ')+' highlighted as trained in the selected workload period.'
         :'Front and back SpartanX muscle map: no recognised muscle groups trained in the last seven days.');
     }
     $('muscleGrid').innerHTML=rows.length?rows.map(row=>{
-      const pct=Math.min(100,row.sets/16*100);
-      const days=row.daysSince===0?'Trained today':row.daysSince===1?'Last trained yesterday':'Last trained '+row.daysSince+' days ago';
-      const grade=row.sets>=10?'HIGH':row.sets>=4?'MODERATE':'LOW';
-      return '<article class="muscle-card"><div class="muscle-card-head"><strong>'+escapeHtml(row.name)+'</strong><span class="flag '+(row.sets>=10?'positive':'neutral')+'">'+grade+'</span></div><div class="sets-count">'+row.sets+'<small>WORKING SETS · 7 DAYS</small></div><div class="muscle-track"><i style="width:'+pct+'%"></i></div><div class="muscle-card-foot"><span class="recent">'+escapeHtml(days)+'</span></div></article>';
+      const max=Math.max(1,...rows.map(r=>r.sets));
+      const pct=100*row.sets/max;
+      const days=row.daysSince===0?'Exposed today':row.daysSince===1?'Last exposure yesterday':'Last exposure '+row.daysSince+' days ago';
+      const sources=Object.entries(row.exercises||{}).sort((a,b)=>b[1].sets-a[1].sets);
+      return '<article class="muscle-card"><div class="muscle-card-head"><strong>'+escapeHtml(row.name)+'</strong></div><div class="sets-count">'+format(row.sets,2)+'<small>WEIGHTED EXPOSURE · '+escapeHtml(rangeLabel.toUpperCase())+'</small></div><div class="muscle-track"><i style="width:'+pct+'%"></i></div><div class="muscle-card-foot"><span>Primary '+row.primary+' · Secondary '+row.secondary+' · Stabilising '+row.stabilising+'</span><span class="recent">'+escapeHtml(days)+'</span></div>'+(sources.length?'<details><summary>Exercise contributions</summary>'+sources.map(([name,v])=>'<p class="small-copy">'+escapeHtml(name)+' · '+format(v.sets,2)+' ('+v.primary+' primary, '+v.secondary+' secondary, '+v.stabilising+' stabilising)</p>').join('')+'</details>':'')+'</article>';
     }).join(''):'<div class="panel">No workout history available for workload analysis.</div>';
   }
   function renderCoreArchitecture(){
@@ -533,6 +537,7 @@
   document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.tab)));
   document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.go)));
   $('rangeSelect').addEventListener('change',e=>{state.range=Number(e.target.value);renderAll()});
+  $('sxMuscleRange')?.addEventListener('change',e=>{state.muscleRange=e.target.value;if(state.analysis)renderMuscles()});
   $('liveExerciseSelect').addEventListener('change',e=>{
     state.liveLift=e.target.value;
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);

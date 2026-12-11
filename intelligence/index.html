@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="../assets/anatomy/muscle-role.css?v=326">
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
-  <script src="./muscle-library.js?v=457" defer></script>
-  <script src="./engine.js?v=511" defer></script>
+  <script src="./muscle-library.js?v=512" defer></script>
+  <script src="./engine.js?v=512" defer></script>
   <script src="./bridge.js?v=491" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -28,7 +28,7 @@
   <script src="../assets/science/volume-intelligence.js?v=443" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="../assets/core/core-runtime-0.4.0.js?v=510" defer></script>
+  <script src="../assets/core/core-runtime-0.4.0.js?v=512" defer></script>
   <script>
   // A missing or incompatible script must not leave the dashboard stuck
   // on its initial loading text. This does not read or write workout data.
@@ -42,7 +42,7 @@
     },3500);
   });
   </script>
-  <script src="./app.js?v=511" defer></script>
+  <script src="./app.js?v=512" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -196,11 +196,11 @@
       </section>
 
       <section class="page" id="musclesPage" data-page="muscles" hidden>
-        <div class="section-top"><div><h3>Muscle workload</h3><p>How your recent training is distributed</p></div><span class="micro-tag">LAST 7 DAYS</span></div>
-        <div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary · last 7 days</span></div><div class="workload-hero-text"><h3>Working sets</h3><div class="workload-legend"><span><i class="legend-color low"></i> 0–3 sets</span><span><i class="legend-color med"></i> 4–9 sets</span><span><i class="legend-color high"></i> 10+ sets</span></div></div></div>
+        <div class="section-top"><div><h3>Muscle workload</h3><p>How your recent training is distributed</p></div><span class="micro-tag" id="sxMuscleRangeLabel">7 DAYS</span></div>
+        <label for="sxMuscleRange">Workload period</label><select id="sxMuscleRange"><option value="week">Last 7 days</option><option value="selected">Selected history range above</option></select><p class="small-copy" id="sxMuscleUnknown" hidden></p><div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary or stabilising</span></div><div class="workload-hero-text"><h3>Weighted exposure</h3><p>Primary × 1 · secondary × 0.5 · stabilising × 0.25</p></div></div>
         <div class="muscle-grid" id="muscleGrid"></div>
         <details class="sx-intel-compact-details"><summary>Programme tools</summary><div class="sx-intel-deep-body"><div class="sx-programme-intelligence-actions"><a href="../?sxOpen=bodybuilding">OPEN STRENGTH BUILDER</a><a href="../?sxOpen=powerbuilding">OPEN POWERBUILDING</a></div></div></details>
-        <details class="sx-intel-compact-details"><summary>About workload counts</summary><div class="sx-intel-deep-body"><p>Counts are assigned to each primary muscle group of recognised exercises. One compound set can count for several regions; these are involvement counts, not unique workout sets or equal hypertrophy doses. Recovery depends on sleep, effort, nutrition and individual variation; SpartanX does not diagnose injury or determine whether a muscle is fully recovered.</p></div></details>
+        <details class="sx-intel-compact-details"><summary>About workload counts</summary><div class="sx-intel-deep-body"><p>Completed working sets are attributed to each recognised muscle using primary (1), secondary (0.5) and stabilising (0.25) weights. These are provisional involvement estimates, not equivalent hypertrophy sets or measured fatigue. Multiple regions can receive credit from one set. Bars compare regions within the chosen period, not recommended volume. Warm-ups and unfinished sets do not count. Recovery depends on sleep, effort, nutrition and individual variation; SpartanX does not diagnose injury or determine whether a muscle is fully recovered.</p></div></details>
       </section>
 
       <section class="page" id="intelligencePage" data-page="intelligence" hidden>

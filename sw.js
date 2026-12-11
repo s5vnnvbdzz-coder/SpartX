@@ -1,6 +1,6 @@
 /* SpartanX PWA — lightweight install so iOS is not blocked by any optional
    image/theme/tool asset. All successfully fetched files are cached on use. */
-const CACHE='spartanx-v511';
+const CACHE='spartanx-v512';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE)
@@ -25,7 +25,7 @@ self.addEventListener('fetch',event=>{
  // The same request still has an offline fallback.
  // Don't let Safari's HTTP cache mask a newly deployed HTML document.
  const freshAX2=/\/AscensionX2\/(?:next\.html|next-(?:engine|ui)\.js|next\.css|select-replace-inputs\.js)$/i.test(url.pathname);
- const intelligenceAsset=/\/intelligence\/(?:app|engine|bridge|live)\.js$/i.test(url.pathname);
+ const intelligenceAsset=/\/intelligence\/(?:app|engine|bridge|live|muscle-library)\.js$/i.test(url.pathname);
  const live=(navigate||freshAX2||intelligenceAsset)?fetch(new Request(request,{cache:'no-store'})):fetch(request);
  event.respondWith(live.then(response=>{
   if(response&&response.ok){

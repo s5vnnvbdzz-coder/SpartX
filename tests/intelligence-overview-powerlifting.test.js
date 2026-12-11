@@ -206,3 +206,25 @@ test('dual trend uses completed designated top sets and excludes unrelated or in
  const fallback=E.analyse([],0,Date.parse('2025-03-01'),[{id:'old',cycleId:c1,week:1,lift:'Bench Press',date:'2025-01-01',setsComplete:true,sets:[{label:'Top set',weight:150,reps:2,done:true},{label:'Back-off 1',weight:155,reps:3,done:true}]}]).strength['Bench Press'];
  assert.equal(fallback.latest.max,160);assert.equal(fallback.combinedRecords[0].max,165.3);
 });
+
+test('regional muscle workload credits completed assisting muscles, preserves strength and respects range',()=>{
+ const w={};for(const file of ['intelligence/muscle-library.js','intelligence/engine.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),{window:w});
+ const now=Date.parse('2026-11-30T12:00:00Z');
+ const set=(type,done=true)=>({type,done,weight:100,reps:5,rpe:8});
+ const saved=[{id:'recent',date:'2026-11-29',exercises:[
+ {name:'Deadlift',sets:[set('Top Set'),set('Backdown Set'),set('B'),set('Working Set'),set('Warm-up'),set('Working Set',false)]},
+ {name:'Bench Press',sets:[set('Working Set'),set('Working Set')]},
+ {name:'Iso-Lateral Row',sets:[set('Working Set'),set('Working Set')]},
+ {name:'Lat Pulldown',sets:[set('Working Set'),set('Working Set')]}
+ ]},{id:'old',date:'2026-11-01',exercises:[{name:'Dumbbell Curl',sets:[set('Working Set'),set('Working Set')]}]}];
+ const snapshot=JSON.stringify(saved),a=w.SXEngine.analyse(saved,90,now);
+ const row=(name,rows=a.muscleRows)=>rows.find(x=>x.name===name);
+ assert.equal(row('Lower Back').sets,2);assert.equal(row('Forearms').sets,3);
+ assert.equal(row('Lats').sets,5);assert.equal(row('Upper Back').sets,5.5);
+ assert.equal(row('Biceps').sets,2);assert.equal(row('Triceps').sets,1);
+ assert.equal(row('Biceps',a.rangeMuscleRows).sets,4);
+ assert.equal(row('Biceps').primary,0);assert.equal(row('Biceps').secondary,4);
+ assert.equal(row('Lower Back').exercises.Deadlift.secondary,4);
+ assert.equal(a.strength.Deadlift.latest.max,116.7);
+ assert.equal(JSON.stringify(saved),snapshot);
+});

@@ -14,6 +14,21 @@ const read=(storage=root.localStorage)=>{try{const s=JSON.parse(storage.getItem(
 const save=(s,storage=root.localStorage)=>{storage.setItem(KEY,JSON.stringify(s));return s;};
 const active=(mode,s=read())=>s.programmes.find(p=>p.id===s.active[mode]&&p.mode===mode)||null;
 const find=(id,s=read())=>s.programmes.find(p=>p.id===id)||null;
+// Only retain an observed productive split when a completed comparable programme
+// supports it and the shared architecture ranker finds it near the best candidate.
+function priorArchitecture(config,programmes=[],history=[]){
+ if(config.goal!=='bodybuilding'||!core.responseProfile)return null;
+ const eligible=programmes.filter(p=>p?.mode==='aesthetic'&&p.days===config.days&&p.config?.experience===config.experience&&(p.config.musclePriority||'Balanced')===config.musclePriority&&P.splitOptions(config.days).includes(p.config.split)&&progress(p,history).finished).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+ for(const p of eligible){
+  const linked=history.map(s=>({...s,exercises:(s.exercises||[]).filter(e=>e.programmeLink?.programmeId===p.id)}));
+  const model=core.responseProfile(linked,{goal:'bodybuilding'});
+  const evidence=model.exposures.filter(x=>x.known&&!x.recovery);
+  const improving=model.exerciseResponses.filter(x=>x.status==='improving');
+  if(evidence.length>=12&&improving.length>=2&&evidence.filter(x=>x.controlled).length/evidence.length>=.7&&model.exerciseResponses.filter(x=>x.status==='repeated-difficulty').length<=1)
+   return {split:p.config.split,programmeId:p.id,observations:evidence.length,improving:improving.length,reason:'Completed comparable prior programme with controlled effort and improving exercise performance; retain only if still near the best valid candidate.'};
+ }
+ return null;
+}
 function create(o){
  if(!modes.includes(o.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a programme and 3–5 days.');
  if(!['beginner','intermediate','experienced','advanced'].includes(o.experience))throw Error('Choose your training experience.');
@@ -26,6 +41,8 @@ function create(o){
   config.lifts[n]={active:enabled,max:enabled?max:null,source:enabled?'athlete 1RM':null,added:0,history:[]};
  }
  if(o.mode==='hybrid'&&!P.LIFTS.some(n=>config.lifts[n].active))throw Error('Select at least one strength lift.');
+ const prior=priorArchitecture(config,Array.isArray(o.previousProgrammes)?o.previousProgrammes:[],Array.isArray(o.history)?o.history:[]);
+ if(prior)config.athleteArchitectureEvidence=prior;
  const selected=P.chooseProgramme(config);
  if(!selected||selected.issues.length)throw Error('CORE could not validate this configuration: '+(selected?.issues||[]).join('; '));
  return {id:'sxphys-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),mode:o.mode,days:config.days,weeks:12,config,baseline:selected.plan,createdAt:new Date().toISOString()};
@@ -96,7 +113,7 @@ function logger(p,day){
   return {name,rest:e.compound?180:120,notes:label(p.mode)+' · '+day.phase+' · Week '+day.week+' · '+e.reps+' reps · Target RPE '+e.targetRpe+' · '+(e.adaptiveReason||'Select a suitable load at target effort.'),programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,slot:day.slot,dayId:day.id,week:day.week,exerciseName:name,coreName:e.name,role,lift:e.compound?name:null,expected,plannedSets:e.sets,repsMin:min,repsMax:max,targetRpe:e.targetRpe,prescribedKg:weight,prescribedReps:reps,phase:e.phase,recovery:day.recovery||e.adaptiveRecovery===true,adaptive:role==='assistance'&&!day.recovery&&!e.adaptiveRecovery},sets:[...warm,...Array.from({length:e.sets},()=>({weight:String(weight),reps:String(reps),rpe:'',type:'Working Set',done:false}))]};
  });
 }
-root.SXPhysiqueProgrammes=Object.freeze({KEY,label,read,save,active,find,create,progress,plan,prescribe,logger,records,canonical});
+root.SXPhysiqueProgrammes=Object.freeze({KEY,label,read,save,active,find,create,progress,plan,prescribe,logger,records,canonical,priorArchitecture});
 if(typeof document==='undefined')return;
 const main=document.querySelector('body > main'),slots={aesthetic:document.getElementById('sxAestheticProgrammeSlot'),hybrid:document.getElementById('sxHybridProgrammeSlot')};
 if(!main||!slots.aesthetic||!slots.hybrid)return;
@@ -142,7 +159,7 @@ screen.addEventListener('submit',e=>{
  if(e.target.id!=='sxPhysiqueSetup')return;e.preventDefault();
  const f=new FormData(e.target),selected=f.getAll('lift');
  try{
-  const p=create({mode,days:Number(f.get('days')),experience:f.get('experience'),priority:f.get('priority'),lifts:Object.fromEntries(P.LIFTS.map(n=>[n,{active:selected.includes(n),max:Number(f.get('max-'+n))}]))});
+  const p=create({mode,days:Number(f.get('days')),experience:f.get('experience'),priority:f.get('priority'),previousProgrammes:read().programmes,history:history(),lifts:Object.fromEntries(P.LIFTS.map(n=>[n,{active:selected.includes(n),max:Number(f.get('max-'+n))}]))});
   const s=read();if(s.active[mode]&&!root.confirm('Replace the active '+label(mode)+' plan? The previous plan remains saved.'))return;
   s.programmes.push(p);s.active[mode]=p.id;save(s);newPlan=false;week=1;render();
  }catch(error){root.alert(error.message);}

@@ -11,7 +11,7 @@ assert(await page.locator('#sxAscensionPeriodisedSlot #sxAdaptivePowerliftingCar
 assert.equal(await page.locator('#sxAdaptivePowerbuildingCard').count(),0);
 assert(!(await page.locator('#sxBodybuildingProgrammeCard').isVisible()));
 for(const id of ['sx531ProgrammeSlot','sxAscensionProgrammeSlot','sxAestheticProgrammeSlot','sxHybridProgrammeSlot'])assert(await page.locator('#'+id).isVisible());
-await page.locator('#sxAdaptivePowerliftingCard button').click();
+await page.locator('#sxAdaptivePowerliftingCard button.sx-programme-continue').click();
 await page.waitForSelector('#sxAdaptiveBlockScreen.active');
 for(const [name,value] of [['Back Squat','175'],['Bench Press','155']])await page.locator('input[name="'+name+'"]').fill(value);
 await page.locator('#sxBlockSetup button[type=submit]').click();

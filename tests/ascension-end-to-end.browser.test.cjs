@@ -155,6 +155,30 @@ async function run(type,device){
   await page2.waitForFunction(()=>!document.getElementById('sxAscensionQuickCard')?.hidden &&
    !!window.SXAscensionCompanion && !!window.SXAscensionPrescription);
   await page2.evaluate(()=>switchScreen('workout',{instant:true}));
+  // Programme information is separate from setup/Continue, stays modal on
+  // phone-sized Chromium and WebKit, and restores normal scrolling on close.
+  for(const [slot,title,segments] of [
+   ['sxAscensionProgrammeSlot','AscensionX',4],
+   ['sxAestheticProgrammeSlot','AestheticX',4],
+   ['sxHybridProgrammeSlot','HybridX',4],
+   ['sxAscensionPeriodisedSlot','AscensionX Periodised',5]
+  ]){
+   const info=page2.locator('#'+slot+' .sx-programme-card:not([hidden]) .sx-po-info');
+   await info.waitFor({state:'visible'});
+   assert.equal(await info.count(),1);
+   await info.click();
+   const modal=page2.locator('#sxProgrammeOverview');
+   await modal.waitFor({state:'visible'});
+   assert.equal(await modal.locator('h2').textContent(),title);
+   assert.equal(await modal.locator('.sx-po-phase').count(),segments);
+   assert.equal(await page2.evaluate(()=>document.documentElement.classList.contains('sx-modal-open')&&window.SXModalViewport.isOpen()),true);
+   assert.equal(await page2.evaluate(()=>document.querySelector('.screen.active')?.id),'workout');
+   assert.equal(await page2.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden');
+   await modal.getByRole('button',{name:'Close programme overview'}).click();
+   await page2.waitForFunction(()=>!document.getElementById('sxProgrammeOverview').open&&!document.documentElement.classList.contains('sx-modal-open'));
+   assert.equal(await page2.evaluate(()=>document.querySelector('.screen.active')?.id),'workout');
+  }
+
   await page2.locator('#sxAscensionContinue').click();
   await page2.locator('#sxAscContinueLift').selectOption('Deadlift');
   const deadliftPreview=await page2.locator('#sxAscContinuePreview').innerText();

@@ -46,7 +46,7 @@ async function run(){
      name:rect(card.querySelector('.sx-gamer-top>strong')),
      rank:rect(rank),pr:rect(pr),
      prestige:rect(card.querySelector('.sx-gamer-prestige')),
-     emblem:rect(emblem),frame:rect(emblem?.querySelector('.sx-rank-portrait-frame')),flag:rect(flag),
+     emblem:rect(emblem),frame:rect(emblem?.querySelector('.sx-rank-portrait-frame')),flag:rect(flag),flagImage:rect(flag?.querySelector('img')),
      social:rect(social),session:rect(session),
      followers:rect(followers),following:rect(following),
      followerLabelSize:font(followers),followerNumberSize:font(followers?.querySelector('strong')),
@@ -83,7 +83,7 @@ async function run(){
    assert(m.pr.y>m.rank.y && m.pr.y-m.name.y<112,'Compound PR follows rank near header: '+JSON.stringify(m));
    assert(m.prestige.bottom<=m.rank.y+2&&m.name.right<=m.prestige.x+2,'Prestige stays in the name row above rank: '+JSON.stringify(m));
    assert(Math.abs(m.flag.center-m.emblem.center)<3,'Country flag centred underneath rank frame: '+JSON.stringify(m));
-   assert(m.frame&&m.flag.y>=m.frame.bottom-2,'Country flag is below the portrait artwork: '+JSON.stringify(m));
+   assert(m.frame&&m.flagImage&&m.flagImage.y>=m.frame.bottom-4&&m.flagImage.bottom<=m.emblem.bottom+2,'Visible country flag sits beneath portrait artwork inside the compact frame: '+JSON.stringify(m));
    assert(m.flag.bottom<=m.session.y+10,'Flag should not collide with the session row: '+JSON.stringify(m));
    assert(m.pr.bottom<=m.session.y+2,'PR ends above the workout title: '+JSON.stringify(m));
    assert(m.scrollOverflow<=2,'No sideways scroll at '+width+'px: '+JSON.stringify(m));

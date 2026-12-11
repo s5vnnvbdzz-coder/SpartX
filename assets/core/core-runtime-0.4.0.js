@@ -1051,7 +1051,7 @@ if(!window.SXAscensionPrescription){
   if(!Number.isFinite(start)||c.compoundTransition?.version!==1)return [];
   const allowed=new Set(c.exercises||[]),found=new Map();
   for(const session of sessions(storage)){
-   if(session.id==null||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   if(session.id==null||String(session.id)===c.compoundTransition.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
    for(const ex of session.exercises||[]){
     const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
     if(l?.version!==1||l.cycleId!==c.created||l.lift!==c.compoundTransition.lift||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
@@ -1062,6 +1062,44 @@ if(!window.SXAscensionPrescription){
    }
   }
   return [...found.values()];
+ }
+ // Explicit athlete-approved calendar correction. The original workout is
+ // immutable: its session ID is attributed to Week 1 only, never strength.
+ function weekOneExtensionCandidates(state,storage=global.localStorage){
+  const c=state?.cycle,j=c?.compoundTransition;
+  if(j?.version!==1||j.startWeek!==2||j.priorSupportCompletedThrough!==1||j.weekOneExtension||
+     c.exercises?.join('|')!==LIFTS.join('|')||state.draft)return [];
+  try{if(JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return [];}catch(_){return [];}
+  const main=LIFTS.slice(0,3),logs=activeLogs(state);
+  if(!main.every(l=>Number(c.weeks?.[l])===2&&logs.some(z=>z.lift===l&&Number(z.week)===1&&z.setsComplete===true))||
+     logs.some(z=>Number(z.week)>=2||z.lift==='Overhead Press')||![2,3].includes(Number(c.weeks?.['Overhead Press'])))return [];
+  const saved=sessions(storage);
+  if(saved.some(s=>(s.exercises||[]).some(e=>e.ascensionLink?.cycleId===c.created&&Number(e.ascensionLink.week)>=2)))return [];
+  const validSet=z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'Working Set')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number.isInteger(Number(z.reps))&&Number(z.reps)>0;
+  return saved.filter(s=>s.id!=null&&Number.isFinite(Date.parse(s.date))&&Date.parse(s.date)>=Date.parse(c.created)&&
+   !(s.exercises||[]).some(e=>e.ascensionLink||e.sxPowerbuildingSupport||e.programmeLink||e.bodybuildingLink||
+    (e.sxStrengthSizeCompanion&&(e.sxStrengthSizeCompanion.cycleId!==c.created||e.sxStrengthSizeCompanion.lift!=='Overhead Press'||Number(e.sxStrengthSizeCompanion.week)!==2)))&&
+   (s.exercises||[]).some(e=>e.name==='Smith Machine Shoulder Press'&&(e.sets||[]).filter(validSet).length>=3&&
+    (!e.sxPrimarySubstitution||(e.sxPrimarySubstitution.cycleId===c.created&&e.sxPrimarySubstitution.lift==='Overhead Press'&&Number(e.sxPrimarySubstitution.week)===2))))
+   .filter(s=>!saved.some(other=>String(other.id)!==String(s.id)&&(other.exercises||[]).some(e=>e.sxPrimarySubstitution?.cycleId===c.created&&Number(e.sxPrimarySubstitution.week)>=2)))
+   .filter(s=>Number(c.weeks?.['Overhead Press'])===2||substitutedDays(state,storage).some(d=>d.week===2&&d.sessionId===String(s.id)))
+   .map(s=>({sessionId:String(s.id),name:String(s.name||'Smith Machine Shoulder Press'),date:s.date}));
+ }
+ function previewWeekOneExtension(state,sessionId,storage=global.localStorage){
+  const chosen=weekOneExtensionCandidates(state,storage).find(s=>s.sessionId===String(sessionId));
+  if(!chosen)return {valid:false,message:'No eligible saved Smith OHP session before Week 2 training. No changes made.'};
+  const c=state.cycle,extension={sessionId:chosen.sessionId,week:1,day:5,lift:'Overhead Press',exercise:'Smith Machine Shoulder Press'};
+  const next={...state,cycle:{...c,weeks:{...c.weeks,'Overhead Press':2},currentWeek:2,
+   compoundTransition:{...c.compoundTransition,weekOneExtension:extension},
+   substitutedDays:(c.substitutedDays||[]).filter(d=>d.sessionId!==chosen.sessionId)}};
+  return {valid:true,state:next,extension};
+ }
+ function applyWeekOneExtension(sessionId,storage=global.localStorage){
+  try{
+   const state=JSON.parse(storage.getItem(key)||'null'),preview=previewWeekOneExtension(state,sessionId,storage);
+   if(!preview.valid)return preview;
+   storage.setItem(key,JSON.stringify(preview.state));return preview;
+  }catch(_){return {valid:false,message:'Unable to save calendar correction. No workout history was changed.'};}
  }
  function reconcileSubstitutedDays(state,storage=global.localStorage){
   const c=state?.cycle;if(!c?.created)return state;
@@ -1266,7 +1304,7 @@ if(!window.SXAscensionPrescription){
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays,weekOneExtensionCandidates,previewWeekOneExtension,applyWeekOneExtension});
 })(typeof window!=='undefined'?window:globalThis);
 }
 /* assets/ascension/cycle-intelligence.js */
@@ -1729,7 +1767,8 @@ if(!window.SXAscensionAdaptive){
    const p=JSON.parse(raw)?.[id]||{};
    return {cycleId:id,enabled:p.enabled===true,
     focus:['strength','balanced','hypertrophy'].includes(p.focus)?p.focus:'strength',
-    days:activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4};
+    days:p.scheduleChange?.version===1&&[3,4,5].includes(Number(p.days))?Number(p.days):activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4,
+    ...(p.scheduleChange?.version===1?{scheduleChange:p.scheduleChange}:{})};
   }catch(_){return initial}
  }
  // A transition is stored in the cycle itself, atomically with the lift list
@@ -1769,6 +1808,38 @@ if(!window.SXAscensionAdaptive){
   if(!squat||!bench)return fail('CORE recovery review cannot preserve both secondary exposures. Review the next week before adding OHP.');
   return {valid:true,week,cycle:next,layout,prescriptions,message:'Five-day transition at Week '+week+' · existing main prescriptions unchanged · OHP introductory loading · secondary squat and bench retained.'};
  }
+ // A day-count change takes effect only at a verified week boundary.
+ // Preview the actual adaptive planner against isolated storage first.
+ function previewDayCountChange(days,storage=global.localStorage){
+  const c=activeCycle(storage),prefs=c&&read(c.id,storage),fail=message=>({valid:false,message});
+  days=Number(days);
+  if(!c||!prefs.enabled||!DAYS[days]||days<c.lifts.length||days===prefs.days)return fail('Choose a different day count that accommodates every selected primary lift.');
+  let state,all;
+  try{state=JSON.parse(storage.getItem(CYCLE_KEY)||'null');all=JSON.parse(storage.getItem(KEY)||'{}');
+   if(state?.draft||JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return fail('Finish the active workout before changing training days.');
+  }catch(_){return fail('Unable to verify the saved programme.');}
+  const weeks=c.lifts.map(l=>weekFor(c,l)),week=weeks[0];
+  if(week>=6||!weeks.every(w=>w===week)||pendingSupportDay(c,storage))return fail('Finish this training week, including its support sessions, before changing training days.');
+  const linked=z=>z.cycleId===c.id||(!z.cycleId&&Date.parse(z.date)>=Date.parse(c.id));
+  if((c.logs||[]).some(z=>linked(z)&&Number(z.week)>=week))return fail('This training week has already started.');
+  const P=global.SXAscensionPrescription;
+  if(week>1&&!c.lifts.every(l=>week-1<(P?.liftStartWeek?.(state.cycle,l)||1)||(c.logs||[]).some(z=>linked(z)&&z.lift===l&&Number(z.week)===week-1&&z.setsComplete===true)||P?.substitutedDays?.(state,storage)?.some(z=>z.lift===l&&z.week===week-1)))return fail('Previous primary training must be complete.');
+  try{const sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
+   if(sessions.some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPrimarySubstitution,e.sxPowerbuildingSupport,e.sxStrengthSizeCompanion].some(z=>z?.cycleId===c.id&&Number(z.week)>=week))))return fail('This training week already contains a saved session.');
+  }catch(_){return fail('Unable to verify saved training.');}
+  const change={version:1,effectiveWeek:week,previousDays:prefs.days};
+  const next={...all,[c.id]:{...prefs,days,scheduleChange:change}};
+  const scratch={getItem:k=>k===KEY?JSON.stringify(next):storage.getItem(k)};
+  const layout=schedule(null,scratch);
+  if(!layout.valid||layout.slots.length!==days||!P?.build)return fail('Unable to validate the revised training layout.');
+  for(const lift of c.lifts)if(JSON.stringify(P.build(state,lift,storage))!==JSON.stringify(P.build(state,lift,scratch)))return fail('Existing primary prescription would change.');
+  return {valid:true,week,layout,preferences:next,message:'Rebalance from Week '+week+' · '+days+' days · existing primary progression and completed history retained.'};
+ }
+ function applyDayCountChange(days,storage=global.localStorage){
+  const result=previewDayCountChange(days,storage);
+  if(result.valid)try{storage.setItem(KEY,JSON.stringify(result.preferences));}catch(_){return {valid:false,message:'Unable to save revised schedule.'};}
+  return result;
+ }
  function enabled(id,storage=global.localStorage){
   const c=id||activeCycle(storage)?.id;
   return !!c&&read(c,storage).enabled;
@@ -1780,7 +1851,8 @@ if(!window.SXAscensionAdaptive){
   const old=read(c.id,storage);
   all[c.id]={enabled:update.enabled===undefined?old.enabled:update.enabled===true,
    focus:['strength','balanced','hypertrophy'].includes(update.focus)?update.focus:old.focus,
-   days:[3,4,5].includes(Number(update.days))?Number(update.days):old.days};
+   days:[3,4,5].includes(Number(update.days))?Number(update.days):old.days,
+   ...(old.scheduleChange?{scheduleChange:old.scheduleChange}:{})};
   const keys=Object.keys(all);while(keys.length>25)delete all[keys.shift()];
   storage.setItem(KEY,JSON.stringify(all));
   return read(c.id,storage);
@@ -2966,7 +3038,7 @@ if(!window.SXAscensionAdaptive){
   // The next main lift's week counter has already advanced by this point.
   let completedWeek=0;
   for(let week=5;week>=1;week--){
-   if(c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek)continue;
+   if(c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek||prefs.scheduleChange?.version===1&&week<prefs.scheduleChange.effectiveWeek)continue;
    const substitutes=global.SXAscensionPrescription?.substitutedDays?.({cycle:{created:c.id,exercises:c.lifts,compoundTransition:c.compoundTransition}},storage)||[];
    if(c.lifts.every(lift=>substitutes.some(d=>d.lift===lift&&d.week===week)||logs.some(log=>
     log?.lift===lift&&Number(log.week)===week&&log.setsComplete===true&&
@@ -3152,7 +3224,8 @@ if(!window.SXAscensionAdaptive){
    preview.replaceChildren();
    const previewSettings={...pref,days:previewDays};
    const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
-   const built=transition?(transition.valid?transition.layout:transition):previewSchedule(selected,previewSettings,current&&!incompatible?current:null);
+   const same=current&&selected.join('|')===current.lifts.join('|')&&!incompatible;
+   const built=transition?(transition.valid?transition.layout:transition):same?schedule(current):previewSchedule(selected,previewSettings,null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;
@@ -3203,7 +3276,15 @@ if(!window.SXAscensionAdaptive){
    if(id==='sxAscAdaptiveDays'&&Number(event.target.value)<selectedDraftLifts().length){render();return}
    if(current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selectedDraftLifts().includes('Overhead Press')){render();return;}
    if(current){
-    try{save(update)}catch(_){
+    try{
+     if(id==='sxAscAdaptiveDays'&&update.days!==read(current.id).days){
+      const result=previewDayCountChange(update.days);
+      if(!result.valid){render();document.getElementById('sxAscAdaptiveStatus').textContent=result.message;return;}
+      if(!global.confirm(result.message+'\n\n'+result.layout.slots.map(s=>s.day+' · '+s.title).join('\n'))){render();return;}
+      const applied=applyDayCountChange(update.days);
+      if(!applied.valid){render();document.getElementById('sxAscAdaptiveStatus').textContent=applied.message;return;}
+     }else save(update);
+    }catch(_){
      const status=document.getElementById('sxAscAdaptiveStatus');
      status.textContent='Could not save the setting. Try again.';return;
     }
@@ -3249,7 +3330,7 @@ if(!window.SXAscensionAdaptive){
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,previewDayCountChange,applyDayCountChange,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

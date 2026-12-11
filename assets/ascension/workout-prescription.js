@@ -21,7 +21,8 @@
   if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
   return PLAN.map(p=>{
    if(p.week<join.startWeek||p.deload)return p;
-   const index=Math.min(2,p.week-join.startWeek),base=PLAN[index];
+   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
+   const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
    return {...base,week:p.week,name:'OHP introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
   });
  }
@@ -248,18 +249,14 @@
   const week=Math.min(6,Math.max(1,Number(c.weeks?.[lift]||c.currentWeek||1)));
   const template=planFor(c,lift),basePlan=template[week-1],step=Number(p.rounding)||2.5;
   if(week<liftStartWeek(c,lift))return null;
-  // If only substitutions have been recorded, restart conservatively at
-  // introductory intensity, not the calendar's heavy percentage.
-  const skipped=(c.substitutedDays||[]).filter(d=>d.lift===lift&&d.week<week);
-  const actual=activeLogs(state).filter(l=>l.lift===lift&&l.setsComplete===true&&Number(l.week)<week);
-  const plan=skipped.length&&!actual.length&&!basePlan.deload?{...PLAN[0],week,name:'Return to original lift · introductory',backSets:2}:basePlan;
+  const plan=basePlan;
   const approved=Number(c.trainingMaxes?.[lift]);
   const tm=round(approved>0?approved:(Number(p.max[lift])||0)*(Number(p.tmPct)||95)/100,step);
   if(!(tm>0))return null;
   const topNormal=round(tm*plan.topPct/100,step);
   const backNormal=plan.backPct===null?null:round(tm*plan.backPct/100,step);
   const safe=global.SXAscensionLoadGuard?.reconcile({
-   lift,week,trainingMax:tm,rounding:step,plan:template.map(p=>p.week===week?plan:p),
+   lift,week,trainingMax:tm,rounding:step,plan:template,
    cycleId:c.created,logs:activeLogs(state),sessions:sessions(storage)
   });
   const top=safe?.topLoad??topNormal,back=safe?.backLoad??backNormal;

@@ -10,15 +10,17 @@
   return (Array.isArray(logs)?logs:[]).filter(x=>x?.lift===lift&&Number(x.week)===week)
    .sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0))[0]||null;
  }
- function reviewLift(lift,logs,plan){
+ function reviewLift(lift,logs,plan,startWeek=1,substitutions=[]){
   const full=STEPS[lift]||0;
   if(!full)return null;
-  const weeks=[1,2,3,4,5].map(w=>latest(logs,lift,w));
+  const eligible=[1,2,3,4,5].filter(w=>w>=startWeek);
+  const weeks=eligible.map(w=>latest(logs,lift,w));
   const completed=weeks.filter(x=>x?.setsComplete===true).length;
   const done6=(Array.isArray(logs)?logs:[]).some(x=>x?.lift===lift&&Number(x.week)===6&&x.setsComplete===true);
-  const missed=5-completed;
+  const substituted=eligible.filter((w,i)=>weeks[i]?.setsComplete!==true&&substitutions.some(d=>d.lift===lift&&d.week===w)).length;
+  const missed=eligible.length-completed-substituted;
   const effort=weeks.map((log,i)=>({
-   target:Number(plan?.[i]?.rpe)||8,
+   target:Number(plan?.[eligible[i]-1]?.rpe)||8,
    actual:validRpe(log?.sets?.[0]?.rpe)?Number(log.sets[0].rpe):
     validRpe(log?.avgRpe)?Number(log.avgRpe):null
   }));
@@ -31,14 +33,15 @@
    reason=missed+' loading weeks have incomplete prescribed work. Review technique and reduce the training max before repeating.';
   }else if(missed===1){
    delta=0;level='hold';reason='A loading week is incomplete; maintain the training max before another progression.';
-  }else if(high>=2||effort[4].actual>=9.5){
+  }else if(high>=2||effort[effort.length-1]?.actual>=9.5){
    delta=0;level='hold';reason='Repeated very high effort or an excessively hard Week 5: prioritise recovery.';
   }else if(hard>0){
    delta=full>=5?2.5:0;level=delta?'cautious':'hold';
    reason='The prescribed work was completed but recorded RPE exceeded planned effort.';
   }
+  if((startWeek>1||substituted>0)&&missed===0){delta=0;level='hold';reason='Partial or substituted loading block; retain the current training max until actual compound performance supports progression.';}
   if(level==='progress'&&known.length<3)reason+=' RPE data are limited; confirm technique and recovery before approval.';
-  return {lift,done6,completed,missing:missed,knownRpe:known.length,
+  return {lift,done6,completed,substituted,missing:missed,knownRpe:known.length,
    highEffort:high,level,delta,standard:full,reason};
  }
  function review(cycle,logs,plan){
@@ -48,7 +51,7 @@
   const current=(Array.isArray(logs)?logs:[]).filter(log=>
    log?.cycleId?log.cycleId===cycleId:
     Number.isFinite(start)&&(Date.parse(log?.date||'')||0)>=start);
-  const results=lifts.map(l=>reviewLift(l,current,plan));
+  const results=lifts.map(l=>reviewLift(l,current,global.SXAscensionPrescription?.planFor(cycle,l)||plan,global.SXAscensionPrescription?.liftStartWeek(cycle,l)||1,cycle.substitutedDays||[]));
   return {ready:!!cycleId&&!!lifts.length&&results.every(r=>r.done6),
    cycleId,lifts:results,total:lifts.length,finished:results.filter(r=>r.done6).length};
  }

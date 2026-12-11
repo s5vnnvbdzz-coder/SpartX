@@ -62,7 +62,7 @@ const muscleAliases={
  assign('Machine Chest Press|Single-Arm Machine Chest Press','chest','triceps,shoulders');
  assign('Close-Grip Bench Press|Close-Grip Push-Up','triceps','chest,shoulders','upper_back,core');
  assign('Overhead Press|Seated Barbell Shoulder Press|Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press','shoulders','triceps,traps','core');
- assign('Machine Shoulder Press','shoulders','triceps,traps');
+ assign('Machine Shoulder Press|Smith Machine Shoulder Press','shoulders','triceps,traps');
  assign('Barbell Row|Pendlay Row|Dumbbell Row|Single-Arm Dumbbell Row','upper_back,lats','biceps,shoulders,traps','forearms,lower_back,core');
  assign('Chest-Supported Row|Seated Cable Row|Single-Arm Cable Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row','upper_back,lats','biceps,shoulders,traps','forearms');
  assign('Wide-Grip Seated Cable Row','upper_back','lats,biceps,shoulders,traps','forearms');
@@ -1005,6 +1005,20 @@ if(!window.SXAscensionPrescription){
  {week:6,name:'Deload & consolidate',topPct:60,topReps:5,backPct:null,backSets:0,backReps:0,rpe:6,deload:true}
 ];
  const LIFTS=['Back Squat','Bench Press','Deadlift','Overhead Press'];
+ // A new lift joins the calendar, not the intensity already reached by
+ // existing lifts. Preserve the common Week 6 deload and cap introductory work.
+ function planFor(cycle,lift){
+  const join=cycle?.compoundTransition;
+  if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
+  return PLAN.map(p=>{
+   if(p.week<join.startWeek||p.deload)return p;
+   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
+   const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
+   return {...base,week:p.week,name:'OHP introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
+  });
+ }
+ function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return j?.version===1&&j.lift===lift?j.startWeek:1;}
+
  const key='ascensionx_strength_v1';
  const round=(n,step)=>Math.round(n/step)*step;
  // Repair a stale per-lift pointer only when a completed, cycle-linked log
@@ -1029,6 +1043,38 @@ if(!window.SXAscensionPrescription){
  // A completed SpartanX workout is the durable source of truth when the
  // cross-page completion queue was consumed by an older broken app version.
  // Only same-cycle, explicitly linked, fully prescribed sets may be recovered.
+ // Day completion is a separate evidence channel. It never creates a
+ // main-lift log, never transfers substitute loads, and never alters a TM.
+ function substitutedDays(state,storage=global.localStorage){
+  const c=state?.cycle,start=Date.parse(c?.created||'');
+  if(!Number.isFinite(start)||c.compoundTransition?.version!==1)return [];
+  const allowed=new Set(c.exercises||[]),found=new Map();
+  for(const session of sessions(storage)){
+   if(session.id==null||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   for(const ex of session.exercises||[]){
+    const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
+    if(l?.version!==1||l.cycleId!==c.created||l.lift!==c.compoundTransition.lift||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
+     !Number.isInteger(week)||week<liftStartWeek(c,l.lift)||week>5||!Number.isInteger(count)||count!==3||!Number.isInteger(reps)||reps<1||reps>20)continue;
+    const work=(ex.sets||[]).filter(z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number.isInteger(Number(z.reps))&&Number(z.reps)>=reps);
+    if(work.length<count)continue;
+    found.set(l.lift+'|'+week,{lift:l.lift,week,exercise:ex.name,sessionId:String(session.id)});
+   }
+  }
+  return [...found.values()];
+ }
+ function reconcileSubstitutedDays(state,storage=global.localStorage){
+  const c=state?.cycle;if(!c?.created)return state;
+  const days=substitutedDays(state,storage),weeks={...(c.weeks||{})};
+  let changed=false;
+  for(const lift of c.exercises||[]){
+   let w=Math.max(1,Number(weeks[lift]||c.currentWeek)||1);
+   while(w<6&&days.some(d=>d.lift===lift&&d.week===w)){w++;changed=true;}
+   if(w!==Number(weeks[lift]||c.currentWeek||1))weeks[lift]=w;
+  }
+  const prior=JSON.stringify(c.substitutedDays||[]);
+  if(!changed&&prior===JSON.stringify(days))return state;
+  return {...state,cycle:{...c,weeks,substitutedDays:days}};
+ }
  function reconcileSavedSpartanSessions(state,storage=global.localStorage){
   const cycle=state?.cycle;
   if(!cycle?.created||!Array.isArray(state.logs))return state;
@@ -1048,7 +1094,8 @@ if(!window.SXAscensionPrescription){
     if(!link||link.cycleId!==cycle.created||link.lift!==exercise.name||!allowed.has(link.lift))continue;
     const week=Number(link.week);
     if(!Number.isInteger(week)||week<1||week>PLAN.length)continue;
-    const plan=PLAN[week-1],required=plan.deload?3:1+plan.backSets;
+    if(week<liftStartWeek(cycle,link.lift))continue;
+    const plan=planFor(cycle,link.lift)[week-1],required=plan.deload?3:1+plan.backSets;
     const prescribed=Array.isArray(link.plannedSets)?link.plannedSets:[];
     const completed=(Array.isArray(exercise.sets)?exercise.sets:[]).filter(x=>
      ['Working Set','Backdown Set','B'].includes(x?.type));
@@ -1085,7 +1132,7 @@ if(!window.SXAscensionPrescription){
     changed=true;
    }
   }
-  return reconcileCompletedWeeks(changed?{...state,logs}:state);
+  return reconcileSubstitutedDays(reconcileCompletedWeeks(changed?{...state,logs}:state),storage);
  }
  function read(storage=global.localStorage){
   try{
@@ -1191,14 +1238,16 @@ if(!window.SXAscensionPrescription){
   const lifts=Array.isArray(c.exercises)?c.exercises.filter(x=>LIFTS.includes(x)):LIFTS;
   if(!lifts.includes(lift))return null;
   const week=Math.min(6,Math.max(1,Number(c.weeks?.[lift]||c.currentWeek||1)));
-  const plan=PLAN[week-1],step=Number(p.rounding)||2.5;
+  const template=planFor(c,lift),basePlan=template[week-1],step=Number(p.rounding)||2.5;
+  if(week<liftStartWeek(c,lift))return null;
+  const plan=basePlan;
   const approved=Number(c.trainingMaxes?.[lift]);
   const tm=round(approved>0?approved:(Number(p.max[lift])||0)*(Number(p.tmPct)||95)/100,step);
   if(!(tm>0))return null;
   const topNormal=round(tm*plan.topPct/100,step);
   const backNormal=plan.backPct===null?null:round(tm*plan.backPct/100,step);
   const safe=global.SXAscensionLoadGuard?.reconcile({
-   lift,week,trainingMax:tm,rounding:step,plan:PLAN,
+   lift,week,trainingMax:tm,rounding:step,plan:template,
    cycleId:c.created,logs:activeLogs(state),sessions:sessions(storage)
   });
   const top=safe?.topLoad??topNormal,back=safe?.backLoad??backNormal;
@@ -1216,7 +1265,7 @@ if(!window.SXAscensionPrescription){
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays});
 })(typeof window!=='undefined'?window:globalThis);
 }
 /* assets/ascension/cycle-intelligence.js */
@@ -1667,7 +1716,7 @@ if(!window.SXAscensionAdaptive){
    const x=JSON.parse(storage.getItem(CYCLE_KEY)||'null'),c=x?.cycle;
    if(!c||typeof c.created!=='string'||!Number.isFinite(Date.parse(c.created)))return null;
    const lifts=(Array.isArray(c.exercises)?c.exercises:[]).filter(l=>LIFTS.includes(l));
-   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null}:null;
+   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null,compoundTransition:c.compoundTransition||null}:null;
   }catch(_){return null}
  }
  function read(id,storage=global.localStorage){
@@ -1679,8 +1728,45 @@ if(!window.SXAscensionAdaptive){
    const p=JSON.parse(raw)?.[id]||{};
    return {cycleId:id,enabled:p.enabled===true,
     focus:['strength','balanced','hypertrophy'].includes(p.focus)?p.focus:'strength',
-    days:[3,4,5].includes(Number(p.days))?Number(p.days):4};
+    days:activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4};
   }catch(_){return initial}
+ }
+ // A transition is stored in the cycle itself, atomically with the lift list
+ // and week pointers. The preview never writes to athlete storage.
+ const transitionDays=(c,prefs)=>c?.compoundTransition?.version===1&&prefs.days===5?['MON','TUE','WED','THU','SAT']:(DAYS[prefs.days]||[]);
+ function previewAddOHP(state,storage=global.localStorage){
+  const c=state?.cycle,old=activeCycle(storage);
+  const fail=message=>({valid:false,message});
+  if(!c?.created||old?.id!==c.created||old.lifts.join('|')!=='Back Squat|Bench Press|Deadlift'||c.compoundTransition)return fail('Requires an active three-lift SBD cycle.');
+  const prefs=read(c.created,storage);
+  if(!prefs.enabled||prefs.days!==4)return fail('Requires the original four-day adaptive programme.');
+  if(state.draft)return fail('Finish or discard the active AscensionX workout first.');
+  try{const draft=JSON.parse(storage.getItem('spartx_draft_v1')||'null');if(draft?.sessionActive)return fail('Finish or discard the active SpartanX workout first.');}catch(_){return fail('Cannot verify workout draft state.');}
+  const weeks=old.lifts.map(l=>weekFor(old,l)),week=weeks[0];
+  if(week<2||week>5||!weeks.every(w=>w===week))return fail('All three lifts must be at the same next working week (Week 2–5).');
+  const prior=week-1,logs=Array.isArray(state.logs)?state.logs:[];
+  const linked=l=>l.cycleId===c.created||(!l.cycleId&&Date.parse(l.date)>=Date.parse(c.created));
+  if(!old.lifts.every(lift=>logs.some(l=>linked(l)&&l.lift===lift&&Number(l.week)===prior&&l.setsComplete===true)))return fail('Previous primary workouts must be completed.');
+  if(logs.some(l=>linked(l)&&(l.lift==='Overhead Press'||Number(l.week)>=week)))return fail('The next week has already started or OHP has prior cycle history.');
+  const expected=supportExercises(old,prefs,3,prior,storage);
+  if(!expected.length||!completedSupportDay(old,'SAT',prior,expected,storage))return fail('The previous support session must be completed and linked to the original cycle.');
+  const max=Number(state.profile?.max?.['Overhead Press']);
+  if(!Number.isFinite(max)||max<=0)return fail('Enter a valid OHP 1RM first.');
+  const next={...c,exercises:[...old.lifts,'Overhead Press'],weeks:{...c.weeks,'Overhead Press':week},currentWeek:week,
+   compoundTransition:{version:1,lift:'Overhead Press',startWeek:week,days:5,priorSupportCompletedThrough:prior}};
+  // Retain original cycle ID, all training maxes, optimization and logs.
+  const draftState={...state,cycle:next};
+  const scratch={getItem:key=>key===CYCLE_KEY?JSON.stringify(draftState):key===KEY?JSON.stringify({[c.created]:{...prefs,days:5}}):storage.getItem(key)};
+  const layout=schedule(null,scratch),P=global.SXAscensionPrescription;
+  if(!layout.valid||!P?.build)return fail('Unable to create a verified five-day preview.');
+  const prescriptions=Object.fromEntries(next.exercises.map(lift=>[lift,P.build(draftState,lift,scratch)]));
+  if(Object.values(prescriptions).some(x=>!x))return fail('Unable to resolve all four prescriptions.');
+  for(const lift of old.lifts){const before=P.build(state,lift,storage);if(JSON.stringify(before)!==JSON.stringify(prescriptions[lift]))return fail('Existing primary prescription would change.');}
+  const support=layout.slots.find(slot=>slot.kind==='support');
+  const squat=support?.exercises.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name));
+  const bench=support?.exercises.some(e=>/^(?:Bench Press|Close-Grip Bench Press|Paused Bench Press)$/.test(e.name));
+  if(!squat||!bench)return fail('CORE recovery review cannot preserve both secondary exposures. Review the next week before adding OHP.');
+  return {valid:true,week,cycle:next,layout,prescriptions,message:'Five-day transition at Week '+week+' · existing main prescriptions unchanged · OHP introductory loading · secondary squat and bench retained.'};
  }
  function enabled(id,storage=global.localStorage){
   const c=id||activeCycle(storage)?.id;
@@ -2166,7 +2252,7 @@ if(!window.SXAscensionAdaptive){
  // on selected compounds, day count and support days already allocated.
  // A day only 24h before the next compound must avoid stressing that region.
  function supportProfile(c,prefs,index,week,storage=global.localStorage){
-  const days=DAYS[prefs.days]||[];
+  const days=transitionDays(c,prefs);
   const shortNext=days[index]==='SUN'&&days[0]==='MON';
   const firstLift=c.lifts[0];
   const nextGroup=['Back Squat','Deadlift'].includes(firstLift)?'lower':'upper';
@@ -2188,7 +2274,7 @@ if(!window.SXAscensionAdaptive){
   }
   // A late support day deliberately uses only easy, low-axial-fatigue
   // exercises. Do not programme a hack squat/leg press or second heavy hinge.
-  const guarded=shortNext||index>c.lifts.length||fatigue.upper||fatigue.lower;
+  const guarded=shortNext||index>c.lifts.length||fatigue.upper||fatigue.lower||c.compoundTransition?.version===1;
   return {role,guarded,shortNext,fatigue};
  }
  function rawSupportExercises(c,prefs,index,week,storage=global.localStorage){
@@ -2204,6 +2290,11 @@ if(!window.SXAscensionAdaptive){
    days:prefs.days,lifts:c.lifts,role:profile.role,week,fatigue:profile.fatigue
   });
   if(selected?.length)names=selected;
+  if(c.compoundTransition?.version===1&&week>=c.compoundTransition.startWeek&&prefs.days===5){
+   // Keep the established secondary exposures, reduce arm isolation and
+   // keep the original recovery guard. Monday follows Saturday by 48h.
+   names=[...(!profile.fatigue.lower?['Pause Squat']:[]),...(!profile.fatigue.upper?['Bench Press']:[]),'Seated Cable Row','Dumbbell Curl'];
+  }
   // In five-day programmes Saturday and Sunday are consecutive. Do not
   // prescribe the same accessories on both days. Fill with low-fatigue
   // alternatives, maintaining the last-day two-set recovery cap.
@@ -2268,6 +2359,14 @@ if(!window.SXAscensionAdaptive){
  // It is a planning heuristic, not a measured hypertrophy dose.
  // A substitution is a new exercise, not a transfer of the old movement's
  // load, reps, effort or fixed training-max prescription.
+ // Initial release: only the tested OHP transition and exact Smith press.
+ function primarySubstitute(exercise,name,storage=global.localStorage){
+  const link=exercise?.ascensionLink||exercise?.sxPrimarySubstitution,c=activeCycle(storage),week=Number(link?.week);
+  if(c?.compoundTransition?.version!==1||link?.cycleId!==c.id||link?.lift!=='Overhead Press'||
+     name!=='Smith Machine Shoulder Press'||week!==weekFor(c,'Overhead Press')||week>=6)return null;
+  const plan=prescribeSubstitution(exercise,name,week,{plannedSets:3,targetRpe:7},c.id,storage);
+  return plan?{...plan,sets:3,targetRpe:7,rir:3}:null;
+ }
  function substitutePrescription(exercise,name,storage=global.localStorage){
   const link=exercise?.sxStrengthSizeCompanion||exercise?.sxPowerbuildingSupport;
   const cycle=activeCycle(storage),week=Number(link?.week);
@@ -2635,6 +2734,10 @@ if(!window.SXAscensionAdaptive){
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
+  if(c.compoundTransition?.version===1&&w>=c.compoundTransition.startWeek){
+   const ohp=slots.find(slot=>slot.lift==='Overhead Press');
+   if(ohp)ohp.exercises=ohp.exercises.filter(e=>!/triceps|pushdown|shoulder press/i.test(e.name));
+  }
   for(let i=lifts.length;i<prefs.days;i++)slots.push({lift:null,exercises:rawSupportExercises(c,prefs,i,w,storage)});
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
@@ -2655,7 +2758,7 @@ if(!window.SXAscensionAdaptive){
    e.sets=approved?clamp(3+approved,2,4):guarded?Math.min(2,e.sets):w>=4&&e.cost>=2?2:3;
   }
   const exposure=()=>V.countExposure(slots.map(slot=>({exercises:[
-    ...(slot.lift?[{name:slot.lift,sets:context?.primaryCounts?.[slot.lift]??count}]:[]),...slot.exercises]})));
+    ...(slot.lift?[{name:slot.lift,sets:context?.primaryCounts?.[slot.lift]??(c.compoundTransition?.version===1&&slot.lift===c.compoundTransition.lift&&w>=c.compoundTransition.startWeek?3:count)}]:[]),...slot.exercises]})));
   for(const {slot,e,info} of entries){
    if(!info||protectedSet(e,slot))continue;
    const approved=w<=3&&c.id?global.SXAscensionCycleIntelligence?.adjustment?.(c.id,e.name,storage)||0:0;
@@ -2774,7 +2877,7 @@ if(!window.SXAscensionAdaptive){
   const planned=weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
   let reviewed=false;
   try{const cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;reviewed=cycle?.created===c.id&&!!cycle.optimisation}catch(_){}
-  if(reviewed&&week<6){
+  if((reviewed||c.compoundTransition?.version===1)&&week<6){
    const names=[];
    if(planned.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)))names.push('Squat');
    if(planned.some(e=>/^(?:Paused Deadlift|Tempo Deadlift)$/.test(e.name)))names.push('Deadlift');
@@ -2854,7 +2957,7 @@ if(!window.SXAscensionAdaptive){
  function pendingSupportDay(cycleArg,storage=global.localStorage){
   const c=cycleArg||activeCycle(storage);
   if(!c||!c.lifts?.length)return null;
-  const prefs=read(c.id,storage),days=DAYS[prefs.days]||[];
+  const prefs=read(c.id,storage),days=transitionDays(c,prefs);
   if(!prefs.enabled||prefs.days<=c.lifts.length||prefs.days<c.lifts.length)return null;
   const start=Date.parse(c.id);
   const logs=Array.isArray(c.logs)?c.logs:[];
@@ -2862,7 +2965,9 @@ if(!window.SXAscensionAdaptive){
   // The next main lift's week counter has already advanced by this point.
   let completedWeek=0;
   for(let week=5;week>=1;week--){
-   if(c.lifts.every(lift=>logs.some(log=>
+   if(c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek)continue;
+   const substitutes=global.SXAscensionPrescription?.substitutedDays?.({cycle:{created:c.id,exercises:c.lifts,compoundTransition:c.compoundTransition}},storage)||[];
+   if(c.lifts.every(lift=>substitutes.some(d=>d.lift===lift&&d.week===week)||logs.some(log=>
     log?.lift===lift&&Number(log.week)===week&&log.setsComplete===true&&
     (log.cycleId?log.cycleId===c.id:
      Number.isFinite(Date.parse(log.date))&&Date.parse(log.date)>=start)))){
@@ -2891,7 +2996,7 @@ if(!window.SXAscensionAdaptive){
   // The latest lift must not force a premature Week 5 taper on support
   // when another lift is still at Week 4 (or earlier).
   const week=pending?.week||Math.min(...c.lifts.map(l=>weekFor(c,l)));
-  const slots=DAYS[count].map((day,index)=>{
+  const slots=transitionDays(c,prefs).map((day,index)=>{
    const lift=c.lifts[index];
    if(lift)return {day,kind:'ascension',lift,week:weekFor(c,lift),
     title:lift+' · AscensionX · Week '+weekFor(c,lift),exercises:plan(lift,weekFor(c,lift),{},storage)};
@@ -3028,7 +3133,8 @@ if(!window.SXAscensionAdaptive){
    [...daysPicker.options].forEach(option=>{option.disabled=Number(option.value)<selected.length});
    // Selecting an extra main lift never corrupts an existing saved programme.
    // Temporarily preview a valid layout; persist changes only on a user action.
-   const previewDays=Math.max(requiredDays,pref.days);
+   const addingOHP=current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selected.includes('Overhead Press')&&selected.length===4;
+   const previewDays=addingOHP?5:Math.max(requiredDays,pref.days);
    daysPicker.value=String(previewDays);
    document.getElementById('sxAscAdaptiveOptions').hidden=!pref.enabled;
    const status=document.getElementById('sxAscAdaptiveStatus');
@@ -3044,7 +3150,8 @@ if(!window.SXAscensionAdaptive){
      'Enabled for this cycle · changes to these controls save automatically.';
    preview.replaceChildren();
    const previewSettings={...pref,days:previewDays};
-   const built=previewSchedule(selected,previewSettings,current&&!incompatible?current:null);
+   const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
+   const built=transition?(transition.valid?transition.layout:transition):previewSchedule(selected,previewSettings,current&&!incompatible?current:null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;
@@ -3093,6 +3200,7 @@ if(!window.SXAscensionAdaptive){
      id==='sxAscAdaptiveDays'?{days:Number(event.target.value)}:null;
    if(!update)return;
    if(id==='sxAscAdaptiveDays'&&Number(event.target.value)<selectedDraftLifts().length){render();return}
+   if(current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selectedDraftLifts().includes('Overhead Press')){render();return;}
    if(current){
     try{save(update)}catch(_){
      const status=document.getElementById('sxAscAdaptiveStatus');
@@ -3140,7 +3248,7 @@ if(!window.SXAscensionAdaptive){
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);
@@ -3444,7 +3552,7 @@ add('Cable Crossover|Single-Arm Cable Fly','chest-fly','Pectoralis major','Anter
 add('Overhead Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius|Core','Shoulder elevation|Elbow extension',[4,3,3,4],[0,2,0,5],4,'barbell');
 add('Seated Barbell Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,4],4,'barbell');
 add('Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,3],5,'dumbbell');
-add('Machine Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid','Shoulder elevation|Elbow extension',[4,2,1,1],[0,2,0,2],5,'machine');
+add('Smith Machine Shoulder Press|Machine Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid','Shoulder elevation|Elbow extension',[4,2,1,1],[0,2,0,2],5,'machine');
 add('Lateral Raise|Dumbbell Lateral Raise|Single-Arm Dumbbell Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'dumbbell');
 add('Cable Lateral Raise|Single-Arm Cable Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'cable');
 add('Machine Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,1],[0,0,0,1],5,'machine');

@@ -194,3 +194,94 @@ assert.ok(regional.regionalRoles('Machine Chest Fly').some(x=>x.group==='Chest'&
 assert.ok(regional.regionalRoles('Band Row').some(x=>x.group==='Biceps'));
 assert.equal(regional.exposure([{exercises:[{name:'Unrecognised movement',sets:3}]}],{planned:true}).unknown[0],'Unrecognised movement');
 console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and balanced pressing/pulling checked.');
+
+{
+ const adaptive=window.SXAscensionAdaptive,prescription=window.SXAscensionPrescription;
+ const lifts=['Back Squat','Bench Press','Deadlift'],id='2026-11-01T09:00:00.000Z';
+ function fixture(week,{missingSupport=false,asynchronous=false,activeDraft=false,priorOHP=false,invalidMax=false}={}){
+  const state={profile:{max:{'Back Squat':185,'Bench Press':160,'Deadlift':215,'Overhead Press':invalidMax?0:105},tmPct:95,rounding:5},
+   cycle:{created:id,exercises:lifts.slice(),currentWeek:week,weeks:Object.fromEntries(lifts.map(l=>[l,asynchronous&&l==='Bench Press'?week-1:week])),trainingMaxes:{'Back Squat':175,'Bench Press':155,'Deadlift':195},optimisation:{stickingPoints:{},recovery:'normal'},corePolicyVersion:'1.0'},
+   logs:Array.from({length:week-1},(_,i)=>lifts.map(lift=>({cycleId:id,lift,week:i+1,date:id,setsComplete:true,sets:[{weight:100,reps:5,rpe:7,done:true}]}))).flat(),draft:null};
+  if(priorOHP)state.logs.push({cycleId:id,lift:'Overhead Press',week:1,setsComplete:true,date:id});
+  const support={id:'previous-support',date:id,exercises:['Pause Squat','Bench Press','Seated Cable Row'].map(name=>({name,sxPowerbuildingSupport:{cycleId:id,week:week-1,day:'SAT',plannedExerciseCount:3,plannedSets:2},sets:[1,2].map(()=>({weight:60,reps:6,rpe:6,done:true,type:'Working Set'}))}))};
+  const values=new Map([['ascensionx_strength_v1',JSON.stringify(state)],['sx_ascension_adaptive_v1',JSON.stringify({[id]:{enabled:true,focus:'strength',days:4}})],['spartx_db',JSON.stringify({sessions:missingSupport?[]:[support]})],['spartx_draft_v1',JSON.stringify(activeDraft?{sessionActive:true}:null)]]);
+  const storage={getItem:k=>values.get(k)??null,setItem:()=>{throw Error('preview attempted storage write')}};
+  return {state,storage,values};
+ }
+ for(const week of [2,3,4,5]){
+  const {state,storage,values}=fixture(week),before=JSON.stringify(state),saved=[...values];
+  const old=Object.fromEntries(lifts.map(l=>[l,prescription.build(state,l,storage)]));
+  const result=adaptive.previewAddOHP(state,storage);
+  assert.equal(result.valid,true,JSON.stringify(result));
+  assert.equal(result.week,week);assert.equal(result.cycle.created,id);
+  assert.equal(JSON.stringify(result.cycle.trainingMaxes),JSON.stringify(state.cycle.trainingMaxes));
+  for(const lift of lifts){assert.equal(result.cycle.weeks[lift],week);assert.equal(JSON.stringify(result.prescriptions[lift]),JSON.stringify(old[lift]));}
+  assert.equal(result.cycle.weeks['Overhead Press'],week);
+  assert.equal(result.layout.slots.map(s=>s.day).join('|'),'MON|TUE|WED|THU|SAT');
+  const ohp=result.prescriptions['Overhead Press'];
+  assert.equal(ohp.targetRpe,7);assert.equal(ohp.sets.length,3);
+  assert.equal(ohp.sets[0].reps,6);
+  assert.equal(ohp.sets[0].weight,Math.round(ohp.tm*.725/5)*5);
+  assert.ok(result.layout.slots[4].exercises.some(e=>/Squat/.test(e.name)));
+  assert.ok(result.layout.slots[4].exercises.some(e=>/Bench Press/.test(e.name)));
+  assert.ok(!result.layout.slots[4].exercises.some(e=>/Deadlift/.test(e.name)));
+  assert.ok(!result.layout.slots[3].exercises.some(e=>/triceps|pushdown|shoulder press/i.test(e.name)));
+  const candidate={...state,cycle:result.cycle};
+  const scratch={getItem:k=>k==='ascensionx_strength_v1'?JSON.stringify(candidate):storage.getItem(k)};
+  assert.equal(adaptive.read(id,scratch).days,5);
+  assert.equal(adaptive.pendingSupportDay(null,scratch),null,'No replay of completed four-day week');
+  assert.equal(prescription.planFor(result.cycle,'Overhead Press')[5].deload,true);
+  assert.equal(prescription.liftStartWeek(result.cycle,'Overhead Press'),week);
+
+  // A completed introductory OHP must reconcile against its three actual
+  // prescribed sets, not the standard calendar week's set count.
+  const intro={id:'intro-ohp',date:new Date().toISOString(),exercises:[{
+    name:'Overhead Press',ascensionLink:{cycleId:id,lift:'Overhead Press',week,plannedSets:ohp.sets},
+    sets:ohp.sets.map((set,i)=>({...set,rpe:7,done:true,type:i===0?'Working Set':'Backdown Set'}))
+  }]};
+  const independentSmith={...intro,id:'smith-independent',exercises:[{name:'Smith Machine Shoulder Press',sets:intro.exercises[0].sets}]};
+  const fakeHistory={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[independentSmith,intro]}):scratch.getItem(k)};
+  const reconciled=prescription.reconcileSavedSpartanSessions(candidate,fakeHistory);
+  assert.equal(reconciled.cycle.weeks['Overhead Press'],week+1);
+  for(const lift of lifts)assert.equal(reconciled.cycle.weeks[lift],week);
+  assert.equal(reconciled.logs.length,state.logs.length+1);
+  assert.equal(reconciled.logs.at(-1).sourceSessionId,'intro-ohp');
+  const smithOnly={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[independentSmith]}):scratch.getItem(k)};
+  assert.equal(prescription.reconcileSavedSpartanSessions(candidate,smithOnly).cycle.weeks['Overhead Press'],week,'Unlinked Smith machine work must not advance barbell OHP');
+  vm.runInNewContext(fs.readFileSync('assets/ascension/cycle-progression.js','utf8'),{window});
+  const endLogs=[...state.logs,...Array.from({length:7-week},(_,i)=>({cycleId:id,lift:'Overhead Press',week:week+i,date:id,setsComplete:true,avgRpe:7,sets:[{rpe:7}]}))];
+  const review=window.SXAscensionProgression.review(result.cycle,endLogs,prescription.PLAN).lifts.find(x=>x.lift==='Overhead Press');
+  assert.equal(review.missing,0);assert.equal(review.delta,0);assert.equal(review.done6,true);
+
+  vm.runInNewContext(fs.readFileSync('assets/workouts/exercise-replacement.js','utf8'),{window});
+  const replacement=window.SpartanXExerciseReplacement.prepare({name:'Overhead Press',ascensionLink:{cycleId:id,lift:'Overhead Press',week,plannedSets:ohp.sets},sets:ohp.sets},'Smith Machine Shoulder Press',null,adaptive,scratch);
+  assert.ok(replacement.exercise.sxPrimarySubstitution);
+  assert.equal(replacement.exercise.ascensionLink,undefined);
+  assert.equal(replacement.exercise.sets.length,3);
+  assert.ok(replacement.exercise.sets.every(z=>!z.done&&z.weight===''));
+  const smith={id:'smith-substitute',date:new Date().toISOString(),exercises:[{...replacement.exercise,sets:replacement.exercise.sets.map(z=>({...z,weight:50,done:true}))}]};
+  const smithStorage={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[smith]}):scratch.getItem(k)};
+  const substituted=prescription.reconcileSavedSpartanSessions(candidate,smithStorage);
+  assert.equal(substituted.cycle.weeks['Overhead Press'],week+1);
+  assert.equal(substituted.logs.length,state.logs.length);
+  assert.equal(substituted.cycle.substitutedDays[0].exercise,'Smith Machine Shoulder Press');
+  assert.equal(substituted.cycle.trainingMaxes['Bench Press'],155);
+  for(const lift of lifts)assert.equal(substituted.cycle.weeks[lift],week);
+  if(week<5)assert.equal(prescription.build(substituted,'Overhead Press',smithStorage).sets[0].weight,ohp.sets[0].weight);
+  const partial={...smith,exercises:[{...smith.exercises[0],sets:smith.exercises[0].sets.slice(0,2)}]};
+  const partialStorage={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[partial]}):scratch.getItem(k)};
+  assert.equal(prescription.reconcileSavedSpartanSessions(candidate,partialStorage).cycle.weeks['Overhead Press'],week);
+  const allMain={...substituted,logs:[...state.logs,...lifts.map(lift=>({cycleId:id,lift,week,setsComplete:true,date:id}))],cycle:{...substituted.cycle,weeks:Object.fromEntries(result.cycle.exercises.map(l=>[l,week+1]))}};
+  const allStorage={getItem:k=>k==='ascensionx_strength_v1'?JSON.stringify(allMain):smithStorage.getItem(k)};
+  assert.equal(adaptive.pendingSupportDay(null,allStorage)?.week,week,'Substitute completes OHP calendar slot and unlocks secondary day');
+  const recovery={...candidate,cycle:{...candidate.cycle,weeks:{...candidate.cycle.weeks,'Overhead Press':6}}};
+  const deload=prescription.build(recovery,'Overhead Press',scratch);
+  assert.equal(deload.sets.length,3);assert.equal(deload.targetRpe,6);
+  assert.equal(JSON.stringify(state),before);assert.equal(JSON.stringify([...values]),JSON.stringify(saved));
+ }
+ for(const flags of [{missingSupport:true},{asynchronous:true},{activeDraft:true},{priorOHP:true},{invalidMax:true}]){
+  const {state,storage}=fixture(3,flags);
+  assert.equal(adaptive.previewAddOHP(state,storage).valid,false,JSON.stringify(flags));
+ }
+ console.log('PASS week-boundary SBD→SBD+OHP: four calendar entry weeks, primary preservation, controlled OHP, common deload, retained secondary day, no storage writes and rejection guards.');
+}

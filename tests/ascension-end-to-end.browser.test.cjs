@@ -175,8 +175,7 @@ async function run(type,device){
   assert.equal(existing.rdl?.length,3);
   assert.equal(existing.cycle,fixture.cycle);
   assert.equal(existing.history,fixture.history);
-  // Editing an existing cycle cannot accidentally reset previous lift weeks
-  // or discard a draft workout. Only the explicitly added fourth lift is new.
+  // A running workout must prevent the week-boundary transition.
   await page2.evaluate(()=>switchScreen('workout',{instant:true}));
   await page2.locator('#sxAscensionOptions').click();
   await page2.locator('#sxAscensionManage').click();
@@ -185,25 +184,97 @@ async function run(type,device){
   await page2.locator('#cycleExerciseOptions input[value="Overhead Press"]').check();
   assert.equal(await page2.locator('#sxCycleLiftCount').innerText(),'4 SELECTED');
   await page2.locator('#saveCycleSelectionBtn').click();
-  await page2.waitForFunction(()=>document.getElementById('cycleConfirmBackdrop')?.classList.contains('open'));
-  await page2.locator('#cycleConfirmAction').click();
+  await page2.waitForFunction(()=>document.getElementById('toast')?.textContent.includes('Finish or discard the active SpartanX workout first'));
+  assert.equal(await page2.locator('#cycleConfirmBackdrop').evaluate(el=>el.classList.contains('open')),false);
+  const blocked=await page2.evaluate(()=>({
+   cycle:JSON.parse(localStorage.getItem('ascensionx_strength_v1')),
+   history:localStorage.getItem('spartx_db'),
+   draft:JSON.parse(localStorage.getItem('spartx_draft_v1')||'null')
+  }));
+  assert.deepEqual(blocked.cycle.cycle,JSON.parse(fixture.cycle).cycle);
+  assert.equal(blocked.history,fixture.history);
+  fail(blocked.draft?.sessionActive&&blocked.draft.work?.some(x=>x.ascensionLink?.lift==='Deadlift'),
+   'Blocked transition must retain the current workout draft');
+  await page2.locator('#cycleEditorClose').click();
   await page2.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout');
-  const edited=await page2.evaluate(()=>{
-   const data=JSON.parse(localStorage.getItem('ascensionx_strength_v1'));
-   return {weeks:data.cycle.weeks,currentWeek:data.cycle.currentWeek,
-    history:localStorage.getItem('spartx_db'),
-    draft:JSON.parse(localStorage.getItem('spartx_draft_v1')||'null')};
-  });
-  assert.equal(edited.currentWeek,3);
-  assert.deepEqual(edited.weeks,{'Back Squat':3,'Bench Press':3,Deadlift:3,'Overhead Press':1});
-  assert.equal(edited.history,fixture.history);
-  fail(edited.draft?.work?.some(x=>x.ascensionLink?.lift==='Deadlift'),
-   'Editing a cycle does not delete an existing active workout draft');
-  console.log('PASS existing-cycle editor adds new lift without resetting prior weeks or active workout '+device);
   fail(!errors.length&&!runtimeErrors.length,
    'Unexpected JS exceptions in cycle workflows: '+errors.concat(runtimeErrors).join('; '));
-  console.log('PASS resumed Week 3, RDL loading, preserved history and no JS exceptions '+device);
+  console.log('PASS active-draft transition protection and resumed Week 3 parity '+device);
   await context2.close();
+
+  // The valid transition must work through the actual mobile editor,
+  // not only through a direct engine call. Use independent synthetic storage.
+  const boundary=cycleFixture(),boundaryState=JSON.parse(boundary.cycle);
+  const lifts=boundaryState.cycle.exercises.slice();
+  boundaryState.logs=[1,2].flatMap(week=>lifts.map(lift=>({
+   cycleId:boundary.id,lift,week,date:boundary.id,setsComplete:true,
+   sets:[{weight:100,reps:5,rpe:7,done:true}]
+  })));
+  boundary.cycle=JSON.stringify(boundaryState);
+  const boundaryHistory=JSON.parse(boundary.history);
+  boundaryHistory.sessions.push({id:'completed-support',date:boundary.id,
+   exercises:['Pause Squat','Bench Press','Seated Cable Row'].map(name=>({
+    name,sxPowerbuildingSupport:{cycleId:boundary.id,week:2,day:'SAT',plannedExerciseCount:3,plannedSets:2},
+    sets:[1,2].map(()=>({weight:'60',reps:'6',rpe:'6',done:true,type:'Working Set'}))
+   }))});
+  boundary.history=JSON.stringify(boundaryHistory);
+  const boundaryContext=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await boundaryContext.addInitScript(values=>{
+   if(!localStorage.getItem('ascensionx_strength_v1')){
+    localStorage.setItem('ascensionx_strength_v1',values.cycle);
+    localStorage.setItem('spartx_db',values.history);
+    localStorage.setItem('sx_ascension_adaptive_v1',JSON.stringify({
+     [values.id]:{enabled:true,days:4,focus:'strength'}
+    }));
+   }
+  },boundary);
+  const boundaryPage=await boundaryContext.newPage(),boundaryErrors=[];
+  boundaryPage.on('pageerror',e=>boundaryErrors.push(String(e)));
+  await boundaryPage.goto(BASE,{waitUntil:'load'});
+  await boundaryPage.waitForFunction(()=>!!window.SXAscensionPrescription&&!!window.SXAscensionAdaptive&&!document.getElementById('sxAscensionQuickCard')?.hidden);
+  const beforeTransition=await boundaryPage.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('ascensionx_strength_v1'));
+   return {state:s,history:localStorage.getItem('spartx_db'),
+    primary:Object.fromEntries(s.cycle.exercises.map(l=>[l,window.SXAscensionPrescription.build(s,l)]))};
+  });
+  await boundaryPage.evaluate(()=>switchScreen('workout',{instant:true}));
+  await boundaryPage.locator('#sxAscensionOptions').click();
+  await boundaryPage.locator('#sxAscensionManage').click();
+  await boundaryPage.waitForFunction(()=>document.getElementById('cycleEditorBackdrop')?.classList.contains('open'));
+  await boundaryPage.locator('#cycleExerciseOptions input[value="Overhead Press"]').check();
+  await boundaryPage.waitForFunction(()=>document.querySelectorAll('#sxAscAdaptivePreview .sx-adaptive-preview-day').length===5);
+  await boundaryPage.locator('#saveCycleSelectionBtn').click();
+  await boundaryPage.waitForFunction(()=>document.getElementById('cycleConfirmBackdrop')?.classList.contains('open'));
+  assert.match(await boundaryPage.locator('#cycleConfirmSummary').innerText(),/Five-day transition at Week 3/);
+  await boundaryPage.locator('#cycleConfirmAction').click();
+  await boundaryPage.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout'&&!!window.SXAscensionPrescription&&!!window.SXAscensionAdaptive);
+  const transitioned=await boundaryPage.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('ascensionx_strength_v1'));
+   return {state:s,history:localStorage.getItem('spartx_db'),
+    prefs:window.SXAscensionAdaptive.read(s.cycle.created),
+    layout:window.SXAscensionAdaptive.schedule(),
+    primary:Object.fromEntries(['Back Squat','Bench Press','Deadlift'].map(l=>[l,window.SXAscensionPrescription.build(s,l)]))};
+  });
+  assert.equal(transitioned.state.cycle.created,beforeTransition.state.cycle.created);
+  assert.equal(transitioned.state.cycle.currentWeek,3);
+  assert.deepEqual(transitioned.state.cycle.weeks,{'Back Squat':3,'Bench Press':3,Deadlift:3,'Overhead Press':3});
+  assert.deepEqual(transitioned.state.cycle.trainingMaxes,beforeTransition.state.cycle.trainingMaxes);
+  assert.deepEqual(transitioned.state.logs,beforeTransition.state.logs);
+  assert.equal(transitioned.history,beforeTransition.history);
+  assert.deepEqual(transitioned.primary,beforeTransition.primary);
+  assert.equal(transitioned.prefs.days,5);
+  assert.equal(transitioned.layout.slots.length,5);
+  assert.equal(await boundaryPage.locator('#sxAscensionQuickCard').isVisible(),true);
+  await boundaryPage.locator('#sxAscensionContinue').click();
+  await boundaryPage.locator('#sxAscContinueLift').selectOption('Overhead Press');
+  await boundaryPage.locator('#sxAscContinueLoad').click();
+  await boundaryPage.waitForFunction(()=>document.querySelector('.screen.active')?.id==='activeWorkout');
+  const ohp=await boundaryPage.evaluate(()=>work.find(x=>x.ascensionLink?.lift==='Overhead Press'));
+  assert.equal(ohp.ascensionLink.week,3);
+  assert.equal(ohp.sets.filter(s=>['Working Set','Backdown Set','B'].includes(s.type)).length,3);
+  fail(!boundaryErrors.length,'Unexpected JS exceptions during week-boundary transition: '+boundaryErrors.join('; '));
+  console.log('PASS mobile week-boundary transition, preserved SBD and introductory OHP handoff '+device);
+  await boundaryContext.close();
   // Regression: an athlete opens the app with an ALREADY-STARTED Week 5
   // squat draft containing the previous Pallof press and out-of-order rows.
   // Existing completed sets and manually added movements must not be erased.

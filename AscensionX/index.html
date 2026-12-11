@@ -894,8 +894,8 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
 <nav aria-label="Main navigation"><button class="active" data-screen="home"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-7h6v7"/></svg></b>HOME</button><button data-screen="workout"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6M6 7v10M9 10v4M15 10v4M18 7v10M21 9v6M6 12h12"/></svg></b>WORKOUT</button><button data-screen="profile"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg><img id="navRankEmblem" src="../ranks/mortal.svg" alt="" hidden style="display:none!important"></b>PROFILE</button></nav>
 <div id="toast" class="toast"></div>
 <script src="../assets/ascension/load-guard.js?v=480"></script>
-<script src="../assets/ascension/workout-prescription.js?v=480"></script>
-<script src="../assets/ascension/cycle-progression.js?v=468"></script>
+<script src="../assets/ascension/workout-prescription.js?v=513"></script>
+<script src="../assets/ascension/cycle-progression.js?v=513"></script>
 <script src="../assets/ascension/cycle-intelligence.js?v=473"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1228,11 +1228,11 @@ function spartanHistoryForLoadGuard(){
 // cycle-linked week. A stored workout is never rewritten or retroactively
 // judged against a newly edited 1RM / TM.
 function prescribed(lift,week){
- const p=PLAN[week-1],base=tm(lift),normalTop=roundTo(base*p.topPct/100),
+ const template=window.SXAscensionPrescription.planFor(state.cycle,lift),p=template[week-1],base=tm(lift),normalTop=roundTo(base*p.topPct/100),
   normalBack=p.backPct===null?null:roundTo(base*p.backPct/100);
  const safe=window.SXAscensionLoadGuard?.reconcile({
   lift,week,trainingMax:base,rounding:state.profile.rounding||2.5,
-  plan:PLAN,cycleId:state.cycle.created,logs:activeCycleLogs(),
+  plan:template,cycleId:state.cycle.created,logs:activeCycleLogs(),
   sessions:spartanHistoryForLoadGuard
  });
  return {p,topLoad:safe?.topLoad??normalTop,
@@ -1331,9 +1331,9 @@ function syncCompletedLiftProgress(){
  // old completion queue may have left a verified workout unsynchronised.
  const repaired=window.SXAscensionPrescription?.reconcileSavedSpartanSessions?.(state,localStorage);
  if(!repaired||repaired===state)return false;
- const oldLogs=state.logs,oldWeeks=state.cycle.weeks;
- state.logs=repaired.logs;state.cycle.weeks=repaired.cycle.weeks;
- if(!persist(false)){state.logs=oldLogs;state.cycle.weeks=oldWeeks;return false;}
+ const oldLogs=state.logs,oldCycle=state.cycle;
+ state.logs=repaired.logs;state.cycle=repaired.cycle;
+ if(!persist(false)){state.logs=oldLogs;state.cycle=oldCycle;return false;}
  return true;
 }
 function openDeleteCycle(){
@@ -1388,10 +1388,13 @@ function saveCycleSelection(){
  }
  const added=chosen.filter(x=>!selectedLifts().includes(x));
  const removed=selectedLifts().filter(x=>!chosen.includes(x));
- const prompt=existing
+ const transition=existing&&added.join('|')==='Overhead Press'&&!removed.length&&selectedLifts().join('|')==='Back Squat|Bench Press|Deadlift';
+ const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):null;
+ if(transition&&!preview?.valid){toast(preview?.message||'Five-day transition unavailable.');return;}
+ const prompt=transition?preview.message+'\n\n'+preview.layout.slots.map(slot=>slot.day+' · '+slot.title).join('\n')+'\n\nSmith-machine substitutions count towards the training day, not barbell OHP strength.':existing
   ? 'Update your active cycle?'+(added.length?'\n\nNew exercises start at Week 1.':'')+(removed.length?'\n\nRemoved exercises leave the active cycle, but their workout history will be kept.':'')
   : 'Create a six-week cycle for '+chosen.join(', ')+'?';
- pendingCycleSelection={chosen,existing,prompt};
+ pendingCycleSelection={chosen,existing,prompt,transition};
  $('cycleConfirmTitle').textContent=existing?'Save cycle changes?':'Start your six-week cycle?';
  $('cycleConfirmAction').textContent=existing?'Save':'Start';
  $('cycleConfirmSummary').textContent=prompt;
@@ -1401,8 +1404,15 @@ let pendingCycleSelection=null;
 function discardCycleConfirmation(){pendingCycleSelection=null;$('cycleConfirmBackdrop').classList.remove('open')}
 function confirmCycleStart(){
  if(!pendingCycleSelection)return;
- const {chosen,existing}=pendingCycleSelection;
+ const {chosen,existing,transition}=pendingCycleSelection;
  discardCycleConfirmation();
+ if(transition){
+  const preview=window.SXAscensionAdaptive?.previewAddOHP(state,localStorage);
+  if(!preview?.valid){toast(preview?.message||'Transition no longer valid.');return;}
+  const prior=state.cycle;state.cycle=preview.cycle;
+  if(!persist(false)){state.cycle=prior;return;}
+  renderAll();closeCycleEditor();toast('Five-day programme updated · original progression retained');return;
+ }
  applyCycleSelection(chosen,existing);
  // Dispatch before closing: the editor can also emit ManageExit, and the
  // parent needs the creation event before the embedded overlay closes.
@@ -1889,7 +1899,8 @@ function processAscensionSpartanCompletionQueue(){
   }
   const existing=activeCycleLogs().find(x=>x.lift===packet.lift&&x.week===packet.week);
   if(existing?.setsComplete===true){processed.add(packet.id);continue}
-  const plan=PLAN[packet.week-1],requiredCount=plan.deload?3:1+plan.backSets;
+  if(packet.week<window.SXAscensionPrescription.liftStartWeek(state.cycle,packet.lift)){processed.add(packet.id);continue;}
+  const plan=window.SXAscensionPrescription.planFor(state.cycle,packet.lift)[packet.week-1],requiredCount=plan.deload?3:1+plan.backSets;
   const sets=packet.sets.map((x,i)=>({
    label:plan.deload?'Deload '+(i+1):i===0?'Top set':'Back-off '+i,
    weight:Number(x.weight),reps:Number(x.reps),
@@ -1961,7 +1972,8 @@ function findAscSpartanRecoverySessions(){
    if(!Number.isInteger(week)||week<1||week>PLAN.length)continue;
    if(state.logs.some(log=>log.cycleId===state.cycle.created&&log.lift===exercise.name&&
         ((String(log.sourceSessionId||'')===String(session.id)&&log.setsComplete===true)||(log.week===week&&log.setsComplete===true))))continue;
-   const plan=PLAN[week-1],required=plan.deload?3:1+plan.backSets;
+   if(week<window.SXAscensionPrescription.liftStartWeek(state.cycle,exercise.name))continue;
+   const plan=window.SXAscensionPrescription.planFor(state.cycle,exercise.name)[week-1],required=plan.deload?3:1+plan.backSets;
    const sets=(Array.isArray(exercise.sets)?exercise.sets:[])
     .filter(set=>['Working Set','Backdown Set','B'].includes(set?.type)&&set.done===true)
     .map(set=>({weight:Number(set.weight),reps:Number(set.reps),
@@ -2025,7 +2037,7 @@ function renderDashboard(){
  const cycleLogs=activeCycleLogs();const nextCycleReady=cycleProgressionReview().ready;const pct=state.cycle.created?Math.round(weeks.reduce((total,w,i)=>{const lift=active[i],finished=cycleLogs.some(x=>x.lift===lift&&x.week===6&&x.setsComplete===true);return total+(finished?6:w-1)/6},0)/Math.max(1,weeks.length)*100):0;
  $('cycleProgressText').textContent=state.cycle.created?active.map(l=>l+' · W'+currentWeekFor(l)).join('  |  '):'Create a cycle to begin.';
  $('cycleProgressPct').textContent=pct+'%';$('cycleProgressBar').style.width=pct+'%';
- $('homeWeeks').innerHTML=state.cycle.created?active.map(lift=>{const week=currentWeekFor(lift);const completed=cycleLogs.some(x=>x.lift===lift&&x.week===6&&x.setsComplete===true);return '<div class="cycle-lift-row"><div class="cycle-lift-name">'+lift+'</div><div class="weekgrid">'+PLAN.map(p=>{const done=p.week<week||(completed&&p.week===6);return '<div class="weektile '+(p.week===week?'current ':'')+(done?'done':'')+'" aria-label="'+lift+' week '+p.week+(p.week===week?' active':'')+'"><strong>W'+p.week+'</strong></div>'}).join('')+'</div></div>'}).join(''):'<p class="tiny">Create a cycle to see each lift\'s six-week progression.</p>';
+ $('homeWeeks').innerHTML=state.cycle.created?active.map(lift=>{const week=currentWeekFor(lift);const completed=cycleLogs.some(x=>x.lift===lift&&x.week===6&&x.setsComplete===true);return '<div class="cycle-lift-row"><div class="cycle-lift-name">'+lift+'</div><div class="weekgrid">'+PLAN.map(p=>{const joined=window.SXAscensionPrescription.liftStartWeek(state.cycle,lift),done=p.week>=joined&&(p.week<week||(completed&&p.week===6));return '<div class="weektile '+(p.week===week?'current ':'')+(done?'done':'')+'" aria-label="'+lift+' week '+p.week+(p.week===week?' active':'')+'"><strong>W'+p.week+'</strong></div>'}).join('')+'</div></div>'}).join(''):'<p class="tiny">Create a cycle to see each lift\'s six-week progression.</p>';
  $('ascRecoveryOpen').hidden=!(ascensionEmbeddedBySpartanX&&state.cycle.created);
  const buildView=$('ascBuildCycleView');
  const activeCreated=!!state.cycle.created;
@@ -2239,7 +2251,9 @@ function renderCycleLoads(){
  if(Number.isInteger(option.index)){renderCycleSupportRoadmap(context,option);return;}
  const lift=option.value,logs=activeCycleLogs().filter(log=>log.lift===lift);
  let adjustmentNote='';
- const rows=PLAN.map(p=>{
+ const template=window.SXAscensionPrescription.planFor(state.cycle,lift),start=window.SXAscensionPrescription.liftStartWeek(state.cycle,lift);
+ const rows=template.map(p=>{
+  if(p.week<start)return '<tr><td>W'+p.week+'</td><td colspan="3">Not yet in programme</td></tr>';
   const x=prescribed(lift,p.week),saved=logs.find(log=>Number(log.week)===p.week);
   if(x.loadGuard&&p.week===currentWeekFor(lift))adjustmentNote=loadGuardSummary(x);
   const actual=saved&&Number(saved.topWeight)>0?
@@ -2264,7 +2278,7 @@ function renderCycleLoads(){
   title.textContent=lift+' · Six-week accessory roadmap';
   section.appendChild(title);
   for(const week of PLAN.map(p=>p.week)){
-   const exercises=adaptive.plan(lift,week);
+   const exercises=week<start?[]:adaptive.plan(lift,week);
    const row=document.createElement('div');
    row.className='sx-cycle-adaptive-weekly-row';
    const weekTag=document.createElement('strong');
@@ -2480,7 +2494,7 @@ function approveAscensionNextCycle(){
  const optimisation={stickingPoints,recovery,previousCycleId:previousId,reviewVersion:2,baselineTrainingMaxes,approvedTrainingMaxes:nextTms};
  state.cycle=inPlace?{...oldCycle,trainingMaxes:nextTms,optimisation}:{...oldCycle,created:newId,currentWeek:1,
   cycleNumber:Math.max(1,Number(oldCycle.cycleNumber)||1)+1,
-  previousCycleId:oldId,corePolicyVersion:'1.0',exercises:review.lifts.map(x=>x.lift),
+  previousCycleId:oldId,corePolicyVersion:'1.0',compoundTransition:null,substitutedDays:[],exercises:review.lifts.map(x=>x.lift),
   weeks:Object.fromEntries(review.lifts.map(x=>[x.lift,1])),trainingMaxes:nextTms,optimisation};
  state.draft=null;
  if(!persist(false)){state.cycle=oldCycle;state.draft=oldDraft;return}
@@ -2542,7 +2556,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=168').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=169').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2557,7 +2571,7 @@ init();
 <script src="../assets/science/volume-intelligence.js?v=443"></script>
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
 <script src="../assets/ascension/adaptive-set-guidance.js?v=497"></script>
-<script src="../assets/ascension/adaptive-programming.js?v=510"></script>
+<script src="../assets/ascension/adaptive-programming.js?v=513"></script>
 <script src="../assets/core/programming-engine.js?v=509"></script>
 <script src="../assets/bodybuilding/ascension-companion.js?v=473"></script>
 <script>renderCycleLoads();</script>

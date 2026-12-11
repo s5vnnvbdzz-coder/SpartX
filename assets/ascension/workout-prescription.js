@@ -51,6 +51,38 @@
  // A completed SpartanX workout is the durable source of truth when the
  // cross-page completion queue was consumed by an older broken app version.
  // Only same-cycle, explicitly linked, fully prescribed sets may be recovered.
+ // Day completion is a separate evidence channel. It never creates a
+ // main-lift log, never transfers substitute loads, and never alters a TM.
+ function substitutedDays(state,storage=global.localStorage){
+  const c=state?.cycle,start=Date.parse(c?.created||'');
+  if(!Number.isFinite(start))return [];
+  const allowed=new Set(c.exercises||[]),found=new Map();
+  for(const session of sessions(storage)){
+   if(session.id==null||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   for(const ex of session.exercises||[]){
+    const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
+    if(l?.version!==1||l.cycleId!==c.created||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
+     !Number.isInteger(week)||week<liftStartWeek(c,l.lift)||week>6||!Number.isInteger(count)||count<2||count>4||!Number.isInteger(reps)||reps<1||reps>20)continue;
+    const work=(ex.sets||[]).filter(z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number(z.reps)>=reps);
+    if(work.length<count)continue;
+    found.set(l.lift+'|'+week,{lift:l.lift,week,exercise:ex.name,sessionId:String(session.id)});
+   }
+  }
+  return [...found.values()];
+ }
+ function reconcileSubstitutedDays(state,storage=global.localStorage){
+  const c=state?.cycle;if(!c?.created)return state;
+  const days=substitutedDays(state,storage),weeks={...(c.weeks||{})};
+  let changed=false;
+  for(const lift of c.exercises||[]){
+   let w=Math.max(1,Number(weeks[lift]||c.currentWeek)||1);
+   while(w<6&&days.some(d=>d.lift===lift&&d.week===w)){w++;changed=true;}
+   if(w!==Number(weeks[lift]||c.currentWeek||1))weeks[lift]=w;
+  }
+  const prior=JSON.stringify(c.substitutedDays||[]);
+  if(!changed&&prior===JSON.stringify(days))return state;
+  return {...state,cycle:{...c,weeks,substitutedDays:days}};
+ }
  function reconcileSavedSpartanSessions(state,storage=global.localStorage){
   const cycle=state?.cycle;
   if(!cycle?.created||!Array.isArray(state.logs))return state;
@@ -108,7 +140,7 @@
     changed=true;
    }
   }
-  return reconcileCompletedWeeks(changed?{...state,logs}:state);
+  return reconcileSubstitutedDays(reconcileCompletedWeeks(changed?{...state,logs}:state),storage);
  }
  function read(storage=global.localStorage){
   try{
@@ -214,15 +246,20 @@
   const lifts=Array.isArray(c.exercises)?c.exercises.filter(x=>LIFTS.includes(x)):LIFTS;
   if(!lifts.includes(lift))return null;
   const week=Math.min(6,Math.max(1,Number(c.weeks?.[lift]||c.currentWeek||1)));
-  const template=planFor(c,lift),plan=template[week-1],step=Number(p.rounding)||2.5;
+  const template=planFor(c,lift),basePlan=template[week-1],step=Number(p.rounding)||2.5;
   if(week<liftStartWeek(c,lift))return null;
+  // If only substitutions have been recorded, restart conservatively at
+  // introductory intensity, not the calendar's heavy percentage.
+  const skipped=(c.substitutedDays||[]).filter(d=>d.lift===lift&&d.week<week);
+  const actual=activeLogs(state).filter(l=>l.lift===lift&&l.setsComplete===true&&Number(l.week)<week);
+  const plan=skipped.length&&!actual.length&&!basePlan.deload?{...PLAN[0],week,name:'Return to original lift · introductory',backSets:2}:basePlan;
   const approved=Number(c.trainingMaxes?.[lift]);
   const tm=round(approved>0?approved:(Number(p.max[lift])||0)*(Number(p.tmPct)||95)/100,step);
   if(!(tm>0))return null;
   const topNormal=round(tm*plan.topPct/100,step);
   const backNormal=plan.backPct===null?null:round(tm*plan.backPct/100,step);
   const safe=global.SXAscensionLoadGuard?.reconcile({
-   lift,week,trainingMax:tm,rounding:step,plan:template,
+   lift,week,trainingMax:tm,rounding:step,plan:template.map(p=>p.week===week?plan:p),
    cycleId:c.created,logs:activeLogs(state),sessions:sessions(storage)
   });
   const top=safe?.topLoad??topNormal,back=safe?.backLoad??backNormal;
@@ -240,5 +277,5 @@
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays});
 })(typeof window!=='undefined'?window:globalThis);

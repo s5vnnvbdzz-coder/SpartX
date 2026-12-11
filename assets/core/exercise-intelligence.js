@@ -82,8 +82,10 @@ add('Straight-Arm Pulldown','shoulder-extension','Latissimus dorsi|Teres major',
 add('Barbell Curl|EZ-Bar Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis|Grip','Elbow flexion',[4,1,1,2],[0,0,0,0],5,'barbell');
 add('Dumbbell Curl|Alternating Dumbbell Curl|Concentration Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis|Grip','Elbow flexion|Forearm supination',[4,1,1,2],[0,0,0,0],5,'dumbbell');
 add('Hammer Curl|Cross-Body Hammer Curl','elbow-flexion','Brachialis|Brachioradialis|Biceps brachii','Grip','Elbow flexion',[4,1,1,2],[0,0,0,0],5,'dumbbell');
+add('Machine Preacher Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[4,1,1,1],[0,0,0,0],5,'machine');
 add('Preacher Curl|Single-Arm Preacher Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[4,1,1,1],[0,0,0,0],5,'variable');
 add('Single-Arm Cable Curl|Cable Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis','Elbow flexion',[4,1,1,1],[0,0,0,0],5,'cable');
+add('Machine Tricep Extension','elbow-extension','Triceps','','Elbow extension',[4,1,1,1],[0,1,0,1],5,'machine');
 add('Triceps Pushdown|Triceps Pushdown (Bar)|Triceps Pushdown (Rope)|Single-Arm Triceps Pushdown','elbow-extension','Triceps','','Elbow extension',[4,1,1,1],[0,1,0,1],5,'cable');
 add('Overhead Triceps Extension|Single-Arm Overhead Triceps Extension','overhead-elbow-extension','Triceps long head|Triceps lateral and medial heads','Shoulder stabilisers','Elbow extension|Sustained shoulder flexion',[4,1,1,2],[0,1,0,1],5,'variable',['length']);
 add('Skull Crusher|Dumbbell Skull Crusher','elbow-extension','Triceps','Shoulder stabilisers','Elbow extension',[4,1,1,2],[0,1,0,1],5,'variable');
@@ -109,7 +111,7 @@ add('Band Triceps Pushdown','elbow-extension','Triceps','','Elbow extension',[3,
 add('Band Good Morning','hinge','Hamstrings|Gluteus maximus','Spinal erectors|Core','Hip extension|Trunk stabilisation',[3,2,2,3],[1,0,1,0],3,'band',['elastic']);
 add('Band Glute Bridge','hip-extension','Gluteus maximus','Hamstrings|Core','Hip extension',[3,1,1,1],[0,0,1,0],4,'band',['elastic']);
 add('Band Squat','squat','Quadriceps|Gluteus maximus','Adductors|Core','Knee extension|Hip extension',[3,2,2,2],[1,0,0,0],3,'band',['elastic']);
-const aliases={squat:'Back Squat',pausedbacksquat:'Pause Squat',pausedsquat:'Pause Squat',calfraise:'Standing Calf Raise',backextension:'45° Back Extension',dumbbellshoulderpress:'Seated Dumbbell Shoulder Press',chestsupportedrow:'Chest-Supported Row',tricepspushdown:'Triceps Pushdown (Bar)'};
+const aliases={machinebicepcurl:'Machine Preacher Curl',machinebicepscurl:'Machine Preacher Curl',lifefitnessbicepcurl:'Machine Preacher Curl',lifefitnessbicepscurl:'Machine Preacher Curl',machinetricepsextension:'Machine Tricep Extension',lifefitnesstricepextension:'Machine Tricep Extension',lifefitnesstricepsextension:'Machine Tricep Extension',squat:'Back Squat',pausedbacksquat:'Pause Squat',pausedsquat:'Pause Squat',calfraise:'Standing Calf Raise',backextension:'45° Back Extension',dumbbellshoulderpress:'Seated Dumbbell Shoulder Press',chestsupportedrow:'Chest-Supported Row',tricepspushdown:'Triceps Pushdown (Bar)'};
 function get(name){return registry.get(normal(name))||registry.get(normal(aliases[normal(name)]))||null;}
 function isBand(name){return get(name)?.equipment==='band';}
 function register(profile){

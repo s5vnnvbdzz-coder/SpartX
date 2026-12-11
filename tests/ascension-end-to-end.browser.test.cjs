@@ -155,6 +155,13 @@ async function run(type,device){
   await page2.waitForFunction(()=>!document.getElementById('sxAscensionQuickCard')?.hidden &&
    !!window.SXAscensionCompanion && !!window.SXAscensionPrescription);
   await page2.evaluate(()=>switchScreen('workout',{instant:true}));
+  // Hub is a display-label rename only; existing workout routes stay stable.
+  const hubButton=page2.locator('#trackerNav button[data-screen="workout"]');
+  assert.equal((await hubButton.innerText()).trim(),'HUB');
+  await page2.locator('#trackerNav button[data-screen="home"]').click();
+  await hubButton.click();
+  await page2.waitForFunction(()=>document.querySelector('.screen.active')?.id==='workout');
+
   // Programme information is separate from setup/Continue, stays modal on
   // phone-sized Chromium and WebKit, and restores normal scrolling on close.
   for(const [slot,title,segments] of [

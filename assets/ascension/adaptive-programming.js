@@ -824,7 +824,7 @@
   // Reverse flys target posterior deltoids, not the chest.
   if(/reardelt|reversefly|reversepecdeck|facepull|lateralraise/.test(key))
    spec={min:12,max:20,rest:75,cost:1,rir:2};
-  else if(/triceps|pushdown|skullcrusher|biceps|curl/.test(key)&&!/legcurl|singlelegcurl/.test(key))
+  else if(/triceps?|pushdown|skullcrusher|biceps|curl/.test(key)&&!/legcurl|singlelegcurl/.test(key))
    spec={min:10,max:15,rest:75,cost:1,rir:2};
   else if(/legextension|legcurl|singlelegcurl/.test(key))spec={min:10,max:15,rest:90,cost:1,rir:2};
   else if(/calf/.test(key))spec={min:10,max:20,rest:75,cost:1,rir:2};

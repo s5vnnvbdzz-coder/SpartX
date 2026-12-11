@@ -31,7 +31,7 @@ function classify(name){
  let match=catalogue.find(e=>n(e.name)===key||n(e.id)===key);
  if(!match){const id=aliases[key];if(id)match=catalogue.find(e=>e.id===id);}
  if(match)return {name:String(name),primary:match.primary,primaryGroups:[...(match.primaryGroups||[match.primary])],secondary:match.secondary.slice(),axial:match.axial,pattern:match.pattern,main:match.kind==='main'};
- if(/triceps|pushdown|skullcrusher/.test(key))return {name,primary:'Triceps',secondary:[],axial:0,pattern:'triceps',main:false};
+ if(/triceps?|pushdown|skullcrusher/.test(key))return {name,primary:'Triceps',secondary:[],axial:0,pattern:'triceps',main:false};
  if(/latpulldown|row|pullup|chinup/.test(key))return {name,primary:'Back',secondary:['Biceps'],axial:0,pattern:'row',main:false};
  if(/shoulderpress|militarypress/.test(key))return {name,primary:'Shoulders',secondary:['Triceps'],axial:1,pattern:'verticalPress',main:false};
  if(/rear.?delt|reversefly|reversepecdeck|lateralraise|facepull/.test(key))return {name,primary:'Shoulders',secondary:[],axial:0,pattern:'lateral',main:false};

@@ -23,7 +23,7 @@
     }catch(_){}
     return 'overview';
   }
-  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:''};
+  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:'',showCombined:true,showContext:false};
   const titles={
     overview:['','Spartan Intelligence',''],
     performance:['','Strength',''],
@@ -224,13 +224,14 @@
     document.querySelector('.main-shell').scrollIntoView({behavior:'instant',block:'start'});
     renderAll();
   }
-  function pathChart(tracks,large=false){
+  function pathChart(strength,large=false){
     const groups=[
-      {id:'primary',label:'Programmed main lift',color:'#e3e7ed',dash:''},
-      {id:'support',label:'Assistance / support',color:'#76ce98',dash:''},
-      {id:'independent',label:'Independent workouts',color:'#86b7ec',dash:'5 4'},
-      {id:'deload',label:'Deload',color:'#a3a8b1',dash:'',pointsOnly:true}
-    ].map(g=>({...g,records:tracks?.[g.id]||[]})).filter(g=>g.records.length);
+      {id:strength.hasPrimary?'primary':'independent',label:strength.hasPrimary?'Top sets':'Top sets / legacy working sets',color:'#e3e7ed',dash:'',records:strength.trendRecords},
+      {id:'combined',label:'Top + back-off sets (mean)',color:'#91b7e1',dash:'6 5',records:state.showCombined?strength.combinedRecords:[]},
+      {id:'support',label:'Assistance / support',color:'#76ce98',dash:'',pointsOnly:true,records:state.showContext?strength.tracks.support:[]},
+      {id:'independent-context',label:'Independent workouts',color:'#86b7ec',dash:'',pointsOnly:true,records:state.showContext&&strength.hasPrimary?strength.tracks.independent:[]},
+      {id:'deload',label:'Deload',color:'#a3a8b1',dash:'',pointsOnly:true,records:state.showContext?strength.tracks.deload:[]}
+    ].filter(g=>g.records?.length);
     const records=groups.flatMap(g=>g.records);
     if(!records.length)return '<div class="chart-empty">No completed comparable sets in this range yet.</div>';
     const width=650,height=large?258:190,padLeft=44,padRight=15,padTop=23,padBottom=35;
@@ -247,13 +248,13 @@
     const label=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
     const series=groups.map(g=>{
       const points=g.records.slice().sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-      const path=points.map((r,i)=>(i?'L':'M')+xx(r).toFixed(1)+' '+yy(r.max).toFixed(1)).join(' ');
+      const path=points.map((r,i)=>{const adjacent=g.id!=='combined'||(i>0&&strength.trendRecords.findIndex(x=>x.id===r.id&&x.date===r.date)===strength.trendRecords.findIndex(x=>x.id===points[i-1].id&&x.date===points[i-1].date)+1);return (i&&adjacent?'L':'M')+xx(r).toFixed(1)+' '+yy(r.max).toFixed(1);}).join(' ');
       const line=!g.pointsOnly&&points.length>1?'<path data-strength-track="'+g.id+'" d="'+path+'" fill="none" stroke="'+g.color+'" stroke-width="3" stroke-dasharray="'+g.dash+'" stroke-linecap="round" stroke-linejoin="round"/>':'';
-      const dots=points.map(r=>'<circle tabindex="0" data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+(r.cycleId?' · Cycle '+label(new Date(r.cycleId))+' W'+r.week:'')+' · '+fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM · RPE '+(r.set.rpe==null?'—':r.set.rpe))+'</title></circle>').join('');
+      const dots=points.map(r=>'<circle tabindex="0" data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+(r.cycleId?' · Cycle '+label(new Date(r.cycleId))+' W'+r.week:'')+' · '+(g.id==='combined'?r.workingSets.map(s=>fmtKg(s.weight)+' × '+s.reps+' · RPE '+(s.rpe??'—')+' · '+fmtKg(s.max)).join(' / ')+' · Mean '+fmtKg(r.max):fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM · RPE '+(r.set.rpe==null?'—':r.set.rpe)+(r.topSource==='legacy-working'?' · Legacy working-set fallback':'')))+'</title></circle>').join('');
       return line+dots;
     }).join('');
-    const legend='<div class="sx-strength-track-legend">'+groups.map(g=>'<span><i style="--track-color:'+g.color+';'+(g.pointsOnly?'background:transparent;border:2px solid var(--track-color);':'')+'"></i>'+g.label+'</span>').join('')+'</div>';
-    return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Separate estimated one rep max series for programmed, assistance, independent and deload sessions">'+guides+series+
+    const legend='<div class="sx-strength-track-legend">'+groups.map(g=>'<span><i style="--track-color:'+g.color+';'+(g.pointsOnly?'background:transparent;border:2px solid var(--track-color);':g.id==='combined'?'background:transparent;border:0;border-top:2px dashed var(--track-color);width:20px;height:0;border-radius:0;':'')+'"></i>'+g.label+'</span>').join('')+'</div>';
+    return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Estimated top-set strength and mean working-set performance; optional contextual records">'+guides+series+
       '<text x="'+padLeft+'" y="'+(height-9)+'" fill="#898e96" font-size="12">'+label(new Date(from))+'</text>'+
       (from===to?'':'<text x="'+(width-padRight)+'" y="'+(height-9)+'" fill="#898e96" font-size="12" text-anchor="end">'+label(new Date(to))+'</text>')+'</svg>'+legend;
   }
@@ -357,7 +358,10 @@
     $('liftTabs').innerHTML=core.map(name=>'<button type="button" class="lift-tab '+(state.selectedLift===name?'active':'')+'" data-lift="'+escapeHtml(name)+'">'+escapeHtml(name)+'</button>').join('');
     const s=stats[state.selectedLift];
     $('performanceTitle').textContent=state.selectedLift+' estimated 1RM';
-    $('performanceChart').innerHTML=pathChart(s.tracks,true);
+    $('performanceChart').innerHTML=pathChart(s,true);
+    $('sxCombinedLatest').textContent=fmtKg(s.combinedRecords.at(-1)?.max);
+    $('sxCombinedToggle').checked=state.showCombined;
+    $('sxContextToggle').checked=state.showContext;
     const history=$('sxStrengthRecordList');
     if(history){
       const included=new Set(s.trendRecords);
@@ -368,7 +372,7 @@
         const cycleNumber=s.cycleCoverage.findIndex(c=>c.cycleId===cycleId)+1;
         const label=cycleId?'Cycle '+(cycleNumber||'')+' · W'+week+' · '+dateLabel(cycleId):r.track==='support'?'Support':'Independent';
         const reason=included.has(r)?'Included':r.excludedReason||(r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded');
-        return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM · RPE '+(Number.isFinite(r.set.rpe)?format(r.set.rpe,1):'—')+'</small></span><small>'+escapeHtml(reason)+'<br>'+escapeHtml(r.source||'Workout history')+'</small></div>';
+        return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM · RPE '+(Number.isFinite(r.set.rpe)?format(r.set.rpe,1):'—')+(r.topSource==='legacy-working'?' · legacy working-set fallback':' · top set')+(r.combinedMax!=null?' · mean '+fmtKg(r.combinedMax)+' ('+r.workingSets.length+' sets)':'')+'</small></span><small>'+escapeHtml(reason)+'<br>'+escapeHtml(r.source||'Workout history')+'</small></div>';
       }).join('')||'<p class="small-copy">No saved eligible working sets in this range.</p>';
       $('sxStrengthRecordSummary').textContent=s.trendRecords.length+' included · '+s.allRecords.length+' eligible saved records';
       const coverage=$('sxStrengthCoverage');
@@ -528,6 +532,8 @@
   $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance');const audit=$('sxStrengthRecordDetails');if(audit)audit.open=false;}});
   $('sxAthleteSignals')?.addEventListener('click',e=>{if(e.target.closest('[data-insight-detail]'))setTab('intelligence')});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
+  $('sxCombinedToggle').addEventListener('change',e=>{state.showCombined=e.target.checked;renderPerformance()});
+  $('sxContextToggle').addEventListener('change',e=>{state.showContext=e.target.checked;renderPerformance()});
   const goalField=$('goalInput');
   // Text input + numeric keyboard allows full text selection on mobile Safari.
   // Native <input type=number min=1 step=2.5> rejected valid goals such as

@@ -14,6 +14,19 @@
  {week:6,name:'Deload & consolidate',topPct:60,topReps:5,backPct:null,backSets:0,backReps:0,rpe:6,deload:true}
 ];
  const LIFTS=['Back Squat','Bench Press','Deadlift','Overhead Press'];
+ // A new lift joins the calendar, not the intensity already reached by
+ // existing lifts. Preserve the common Week 6 deload and cap introductory work.
+ function planFor(cycle,lift){
+  const join=cycle?.compoundTransition;
+  if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
+  return PLAN.map(p=>{
+   if(p.week<join.startWeek||p.deload)return p;
+   const index=Math.min(2,p.week-join.startWeek),base=PLAN[index];
+   return {...base,week:p.week,name:'OHP introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
+  });
+ }
+ function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return j?.version===1&&j.lift===lift?j.startWeek:1;}
+
  const key='ascensionx_strength_v1';
  const round=(n,step)=>Math.round(n/step)*step;
  // Repair a stale per-lift pointer only when a completed, cycle-linked log
@@ -200,14 +213,15 @@
   const lifts=Array.isArray(c.exercises)?c.exercises.filter(x=>LIFTS.includes(x)):LIFTS;
   if(!lifts.includes(lift))return null;
   const week=Math.min(6,Math.max(1,Number(c.weeks?.[lift]||c.currentWeek||1)));
-  const plan=PLAN[week-1],step=Number(p.rounding)||2.5;
+  const template=planFor(c,lift),plan=template[week-1],step=Number(p.rounding)||2.5;
+  if(week<liftStartWeek(c,lift))return null;
   const approved=Number(c.trainingMaxes?.[lift]);
   const tm=round(approved>0?approved:(Number(p.max[lift])||0)*(Number(p.tmPct)||95)/100,step);
   if(!(tm>0))return null;
   const topNormal=round(tm*plan.topPct/100,step);
   const backNormal=plan.backPct===null?null:round(tm*plan.backPct/100,step);
   const safe=global.SXAscensionLoadGuard?.reconcile({
-   lift,week,trainingMax:tm,rounding:step,plan:PLAN,
+   lift,week,trainingMax:tm,rounding:step,plan:template,
    cycleId:c.created,logs:activeLogs(state),sessions:sessions(storage)
   });
   const top=safe?.topLoad??topNormal,back=safe?.backLoad??backNormal;
@@ -225,5 +239,5 @@
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions});
 })(typeof window!=='undefined'?window:globalThis);

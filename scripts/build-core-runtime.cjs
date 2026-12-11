@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
 const sources=[
+  ["intelligence/muscle-library.js","SXMuscleLibrary"],
   [
     "assets/science/evidence-engine.js",
     "SXScientificEngine"

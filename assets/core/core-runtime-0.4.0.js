@@ -1546,7 +1546,7 @@ if(!window.SXAscensionAdaptive){
    const x=JSON.parse(storage.getItem(CYCLE_KEY)||'null'),c=x?.cycle;
    if(!c||typeof c.created!=='string'||!Number.isFinite(Date.parse(c.created)))return null;
    const lifts=(Array.isArray(c.exercises)?c.exercises:[]).filter(l=>LIFTS.includes(l));
-   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[]}:null;
+   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null}:null;
   }catch(_){return null}
  }
  function read(id,storage=global.localStorage){
@@ -2479,6 +2479,38 @@ if(!window.SXAscensionAdaptive){
   }
   return slots;
  }
+ // Shared discipline-specific dose policy. Actual, comparable exposure is required;
+ // no automatic primary, technical, fixed-RDL or recovery prescriptions are changed.
+ function methodologyDose(spec={},observations=[],options={}){
+  const count=Number(spec.sets),target=Number(spec.targetRpe),reps=Number(spec.min),goal=options.goal;
+  const hold=reason=>({sets:count,delta:0,reason,status:'hold'});
+  if(!['powerlifting','bodybuilding','powerbuilding'].includes(goal)||!Number.isInteger(count)||count<2||
+     !Number.isFinite(target)||target<6||target>9||!Number.isInteger(reps)||reps<1||
+     options.protected||options.recovery||options.locked)return hold('Protected or insufficient prescription.');
+  const recent=observations.slice(0,3);
+  const comparable=recent.filter(o=>Array.isArray(o.sets)&&o.sets.length===count&&o.sets.every(s=>
+    s&&s.done!==false&&s.weight!==''&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&
+    s.rpe!==''&&s.rpe!=null&&Number(s.rpe)>=6&&Number(s.rpe)<=10));
+  const hard=o=>o.sets.some(s=>Number(s.reps)<reps||Number(s.rpe)>=Math.min(9.5,target+1.5));
+  const controlled=o=>o.sets.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<=target+.25);
+  const equalDose=(a,b)=>a.sets.every((s,i)=>Number(s.weight)===Number(b.sets[i].weight));
+  const pair=comparable.length>=2&&comparable[0]===recent[0]&&comparable[1]===recent[1];
+  const early=!options.intensification;
+  if(pair&&hard(recent[0])&&hard(recent[1])&&count>2&&(options.highFatigue||options.intensification||options.effective-1>=options.floor))
+   return {sets:count-1,delta:-1,status:'recovery',reason:'Two difficult complete exposures; trial one fewer assistance set within coverage limits.'};
+  const stable=comparable.length===3&&recent.every(controlled)&&recent.every(o=>equalDose(o,recent[0]))&&
+   recent.every(o=>o.sets.every((s,i)=>Number(s.reps)===Number(recent[0].sets[i].reps)))&&
+   Math.abs(recent[0].sets.reduce((n,s)=>n+Number(s.rpe),0)-recent[2].sets.reduce((n,s)=>n+Number(s.rpe),0))/count<.5;
+  const room=Number.isFinite(options.effective)&&Number.isFinite(options.floor)&&Number.isFinite(options.ceiling)&&
+    options.effective<options.floor&&options.effective+1<=options.ceiling&&count<4&&Number(options.cost)<2;
+  if(room&&!options.highFatigue&&options.allowIncrease!==false){
+   if(goal==='powerlifting'&&early&&pair&&recent.slice(0,2).every(controlled))
+    return {sets:count+1,delta:1,status:'coverage',reason:'Low assistance coverage with two controlled exposures; trial one low-fatigue set.'};
+   if(goal!=='powerlifting'&&early&&stable)
+    return {sets:count+1,delta:1,status:'hypertrophy-trial',reason:'Three stable comparable exposures and low stimulus estimate; trial one set, then reassess.'};
+  }
+  return hold('Maintain dose; progress load or repetitions first and collect comparable evidence.');
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
@@ -2518,11 +2550,17 @@ if(!window.SXAscensionAdaptive){
    const hard=full&&records.every(r=>r.sets.some(s=>Number(s.rpe)>=Math.max(9,Number(e.targetRpe)+1.5)));
    const insufficient=effective<band.min;
    const baseline=e.sets;
-   if(hard&&(fatigue[region]||effective>=band.min||w>=4))e.sets=2;
-   else if(w<=3&&e.cost<2&&e.sets===3&&insufficient&&low&&!fatigue[region])e.sets=4;
-   const why=e.sets>baseline?'Below weekly starting range with two controlled prior exposures; add one low-fatigue set.':
+   if(c.corePolicyVersion==='1.0'){
+    const history=exerciseHistory(e.name,c.id,w,storage,String(rule?.equipmentId||'')).slice(0,3);
+    const decision=methodologyDose(e,history,{goal:'powerlifting',cost:e.cost,effective,floor:band.min,ceiling:band.max,highFatigue:!!fatigue[region],intensification:w>=4});
+    e.sets=decision.sets;e.methodologyDecision=decision;
+   }else{
+    if(hard&&(fatigue[region]||effective>=band.min||w>=4))e.sets=2;
+    else if(w<=3&&e.cost<2&&e.sets===3&&insufficient&&low&&!fatigue[region])e.sets=4;
+   }
+   const why=e.methodologyDecision?.reason||(e.sets>baseline?'Below weekly starting range with two controlled prior exposures; add one low-fatigue set.':
     e.sets<baseline?'Repeated high effort plus fatigue or sufficient exposure; reduce accessory sets.':
-    'Keep the normal assistance allocation; no automatic extra set without evidence.';
+    'Keep the normal assistance allocation; no automatic extra set without evidence.');
    e.volumeEvidence={muscle:info.primary,weeklyEffective:effective,targetRange:[band.min,band.max],previousExposures:records.length,controlled:low,highEffort:hard};
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
@@ -2981,7 +3019,7 @@ if(!window.SXAscensionAdaptive){
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);
@@ -3404,7 +3442,7 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const copy=o=>JSON.parse(JSON.stringify(o));
 const groups=['Chest','Back','Quads','Hamstrings','Glutes','Front delts','Side delts','Rear delts','Biceps','Triceps','Calves','Core'];
 const targets={bodybuilding:{Chest:[8,16],Back:[8,16],Quads:[8,16],Hamstrings:[6,12],Glutes:[5,12],'Front delts':[3,10],'Side delts':[4,12],'Rear delts':[4,12],Biceps:[4,12],Triceps:[4,12],Calves:[4,10],Core:[4,10]},powerbuilding:{Chest:[7,14],Back:[8,15],Quads:[6,13],Hamstrings:[5,11],Glutes:[4,11],'Front delts':[3,8],'Side delts':[4,10],'Rear delts':[4,10],Biceps:[4,10],Triceps:[4,10],Calves:[3,9],Core:[3,9]},powerlifting:{Chest:[4,12],Back:[5,12],Quads:[4,11],Hamstrings:[4,10],Glutes:[3,10],'Front delts':[2,8],'Side delts':[2,8],'Rear delts':[2,8],Biceps:[2,8],Triceps:[3,9],Calves:[2,8],Core:[3,8]}};
-function band(g,goal,experience){const [lo,hi]=(targets[goal]||targets.powerbuilding)[g];const f=experience==='beginner'?.7:experience==='advanced'?1.1:experience==='experienced'?1.03:1;return {min:Math.max(2,Math.round(lo*f)),max:Math.max(3,Math.round(hi*f))};}
+function band(g,goal,experience,priority=null){const bounds=(targets[goal]||targets.powerbuilding)[g];if(!bounds)return null;const [lo,hi]=bounds;const f=experience==='beginner'?.7:experience==='advanced'?1.1:experience==='experienced'?1.03:1;const extra=goal==='bodybuilding'&&g===priority?2:0;return {min:Math.max(2,Math.round(lo*f))+extra,max:Math.max(3,Math.round(hi*f))+extra};}
 function evidenceFor(name){const p=I.get(name);if(!p)return null;const refs=['ACSM','MACHINE','VARIATION','HEURISTIC'];if(p.pattern==='knee-flexion')refs.push('CURL');if(['elbow-extension','overhead-elbow-extension'].includes(p.pattern))refs.push('TRICEPS');if(['squat','hip-extension'].includes(p.pattern))refs.push('GLUTES');if(p.pattern==='row')refs.push('ROW');return {name:p.name,anatomy:{grade:'C',status:'curated; exercise-level source review incomplete'},ratings:{grade:'E',status:'ordinal coaching heuristics'},claims:refs.map(id=>({id,...EVIDENCE[id]}))};}
 const isWarm=s=>/^(warm[\s-]*up|w)$/i.test(String(s?.type||''));
 const valid=s=>s&&!isWarm(s)&&s.done!==false&&finite(s.weight)&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&finite(s.rpe)&&Number(s.rpe)>=6&&Number(s.rpe)<=10;
@@ -3451,8 +3489,8 @@ function measure(sessions,options){
   }
   days.push({id:s.id,axial,systemic,local});
  }
- for(const g of groups){const v=coverage[g];v.effective=v.direct+v.indirect;const b=band(g,goal,experience);v.range=b;const low=Math.max(0,b.min-v.effective),high=Math.max(0,v.effective-b.max);
-  if(low){const penalty=low**2*(goal==='bodybuilding'?1.1:.8);score+=penalty;issues.push({code:'low-stimulus',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
+ for(const g of groups){const v=coverage[g];v.effective=v.direct+v.indirect;const b=band(g,goal,experience,options.priority);v.range=b;const low=Math.max(0,b.min-v.effective),high=Math.max(0,v.effective-b.max);
+  if(low){const penalty=low**2*(goal==='bodybuilding'?(options.priority===g?1.65:1.1):.8);score+=penalty;issues.push({code:'low-stimulus',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
   if(high){const penalty=high**2*.8;score+=penalty;issues.push({code:'high-workload',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
  }
  const dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
@@ -4103,7 +4141,7 @@ function scoreCandidate(plan,cfg,start){
  }
  for(let w=begin;w<=11;w++){const sessions=plan.filter(s=>s.week===w);const a=programmeAudit(sessions);const mean=a.sets.reduce((x,y)=>x+y,0)/sessions.length;
   score+=a.sets.reduce((v,x)=>v+(x-mean)**2,0)*.13;
-  for(const [m,target] of Object.entries(targets)){const direct=a.direct[m]||0,weighted=direct+(a.indirect[m]||0)*.6;const goal=target*scale;score+=Math.max(0,goal-weighted)**2*.5+Math.max(0,weighted-goal*1.65)**2*.65;}
+  for(const [m,target] of Object.entries(targets)){const direct=a.direct[m]||0,weighted=direct+(a.indirect[m]||0)*.6;const prioritised=cfg.corePolicyVersion==='1.0'&&cfg.goal==='bodybuilding'&&cfg.musclePriority===m;const goal=target*scale+(prioritised?2:0);score+=Math.max(0,goal-weighted)**2*(prioritised?1:.5)+Math.max(0,weighted-goal*1.65)**2*.65;}
   for(const n of active){if((w-1)*cfg.days<cfg.lifts[n].added)continue;const count=sessions.filter(s=>s.exercises.some(e=>e.name===n&&e.compound)).length;const target=n==='Bench Press'&&cfg.days>=4?2:1;score+=Math.max(0,target-count)**2*12;}
  }
  for(let i=1;i<stress.length;i++){const prev=stress[i-1],now=stress[i];if(now.day-prev.day>1)continue; if(prev.axial&&now.axial)score+=18;for(const m of Object.keys(now.loads))score+=Math.max(0,Math.min(now.loads[m],prev.loads[m]||0)-1.5)**2*1.15;for(const n of now.mains)if(prev.mains.includes(n))score+=5;}
@@ -4231,8 +4269,12 @@ const COREStimulusFatigue=Object.freeze({
    const evidence=COREIndividualResponse.records(logs,x.name,x.secondary,level),response=COREIndividualResponse.assess(evidence),last=response.last;
    if(!last)continue;
    const muscle=role(x.name).m,min=x.compound?2:1;
+   const discipline=config.corePolicyVersion==='1.0'&&config.goal==='bodybuilding'&&!x.compound;
+   const exact=discipline?logs.slice().reverse().filter(l=>!l.skipped&&l.week<s.week&&l.week!==12&&l.completedAt).flatMap(l=>(l.exercises||[]).filter(e=>e.name===x.name&&!e.compound&&String(e.equipmentId||'')===String(x.equipmentId||'')&&e.sets===x.sets&&Number(e.targetReps)===Number(x.targetReps)&&Math.abs(Number(e.targetRpe)-x.targetRpe)<=.5).map(e=>({sets:e.actual||[]}))).slice(0,3):[];
+   const band=discipline&&sharedCORE.optimisation.band(muscle,config.goal,level,config.musclePriority);
+   const dose=band&&sharedCORE.assistance.methodologyDose({...x,min:x.targetReps},exact,{goal:'bodybuilding',cost:sharedCORE.profile(sharedName(x.name))?.axial??2,effective:(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5,floor:band.min,ceiling:band.max,intensification:s.week>=11,highFatigue:nativeWarnings.has(x.name)});
    const nativeRecovery=!x.compound&&nativeWarnings.has(x.name)&&last.full&&last.known&&last.mean>=9;
-   if(response.kind==='recovery'||nativeRecovery){
+   if((discipline?dose?.delta===-1:response.kind==='recovery')||nativeRecovery){
     const before=x.sets,priorWeight=x.weight;
     x.sets=Math.max(min,Math.min(x.sets,Math.max(min,last.count-1)));
     if(x.compound&&response.severe&&x.weight>0&&last.lastWeight>0){const anchor=Math.min(x.weight,last.lastWeight);x.weight=Math.max(2.5,floor(anchor*.95));}
@@ -4242,12 +4284,12 @@ const COREStimulusFatigue=Object.freeze({
    }else if(last.decision?.kind==='recovery'&&!(evidence.slice(-2).length===2&&evidence.slice(-2).every(r=>r.full&&r.known&&!r.miss&&!r.high))){
     x.sets=Math.min(x.sets,last.count);if(x.compound&&last.lastWeight>0&&x.weight>0)x.weight=Math.min(x.weight,last.lastWeight);
     x.coreDecision={kind:'recovery',reason:'Maintain reduced training dose until two controlled exposures are recorded.',anchor:last.id};
-   }else if(last.decision?.kind==='volume'&&!x.compound&&last.full&&last.known&&!last.miss&&!last.high&&s.week<=10&&last.count===x.sets+1&&added<1&&!addedMuscles.has(muscle)&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
+   }else if(last.decision?.kind==='volume'&&!x.compound&&last.full&&last.known&&!last.miss&&!last.high&&s.week<=10&&last.count===x.sets+1&&added<1&&!addedMuscles.has(muscle)&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(discipline?(band?.min??targets[muscle]??4):(targets[muscle]||4))){
     x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
     x.coreDecision={kind:'volume',reason:'Additional set tolerated at target effort. Retain the trial dose; do not increase it again without new evidence.',anchor:last.id};
-   }else if(response.kind==='plateau'&&!x.compound&&level!=='beginner'&&s.week<=10&&added<1&&!addedMuscles.has(muscle)&&!nativeRecovery&&last.decision?.kind!=='volume'&&x.sets>=last.count&&x.sets<4&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
+   }else if((discipline?dose?.delta===1:response.kind==='plateau')&&!x.compound&&level!=='beginner'&&s.week<=10&&added<1&&!addedMuscles.has(muscle)&&!nativeRecovery&&last.decision?.kind!=='volume'&&x.sets>=last.count&&x.sets<4&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(discipline?(band?.min??targets[muscle]??4):(targets[muscle]||4))){
     x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
-    x.coreDecision={kind:'volume',reason:'Three controlled plateau exposures and low estimated muscle exposure: trial one additional assistance set; reassess recovery.',anchor:last.id};
+    x.coreDecision={kind:'volume',reason:discipline?dose.reason:'Three controlled plateau exposures and low estimated muscle exposure: trial one additional assistance set; reassess recovery.',anchor:last.id};
    }else if(response.kind==='hold'||response.kind==='plateau'){
     if(x.compound&&last.lastWeight>0&&x.weight>0&&response.kind==='hold')x.weight=Math.min(x.weight,last.lastWeight);
     x.coreDecision={kind:response.kind,reason:response.reason,anchor:last.id};
@@ -4288,7 +4330,7 @@ function generate(config,logs=[],start=0,old=[],locked=null){const out=[];for(le
 main.sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary));const exs=[...main,...CORE.order(base,main,week).map(x=>accessoryPrescription(x,week,logs,config))];out.push({id:slot,week,day:day+1,title,phase:globalPhase(week),exercises:exs});}for(let w=1;w<=12;w++){const sessions=out.filter(s=>s.week===w);optimiseWeek(sessions,config,start,locked);CORE.stimulusFatigue.apply(sessions,config,logs,start,locked);let correction=null;
  if(config.coreOptimisation==='0.5.0'&&sharedCORE.optimisation&&w!==12){
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  correction=sharedCORE.optimisation.optimisePowerWeek(sessions,{role,cap:sessionCap(config.days,config),goal:config.goal,experience:levelKey(config.experience),week:w,start,lockedId:locked?.id,logs,lifts:config.lifts,trainingDays:plannedOffsets(config.days).map(i=>days[i]),allowedNames:Object.keys(META),prescribe:(ex,week,history)=>accessoryPrescription({name:ex.name,sets:ex.sets},week,history,config)});
+  correction=sharedCORE.optimisation.optimisePowerWeek(sessions,{role,cap:sessionCap(config.days,config),goal:config.goal,priority:config.corePolicyVersion==='1.0'?config.musclePriority:null,experience:levelKey(config.experience),week:w,start,lockedId:locked?.id,logs,lifts:config.lifts,trainingDays:plannedOffsets(config.days).map(i=>days[i]),allowedNames:Object.keys(META),prescribe:(ex,week,history)=>accessoryPrescription({name:ex.name,sets:ex.sets},week,history,config)});
   if(!correction.skipped)for(const session of sessions)if(session.id>=start&&session.id!==locked?.id){const changed=correction.sessions.find(x=>x.id===session.id);if(changed)session.exercises=changed.exercises;}
  }
  const audit=sharedWeekAudit(sessions,config,w);for(const session of sessions)if(session.id>=start&&session.id!==locked?.id)session.sharedCore={version:sharedCORE.VERSION,warnings:audit.warnings.map(x=>x.message),scheduleKnown:audit.scheduleKnown,...(correction&&!correction.skipped?{optimisation:{version:sharedCORE.optimisation.VERSION,before:correction.before,after:correction.after,changes:correction.changes.filter(x=>x.day===session.id),remaining:correction.remaining.map(x=>({code:x.code,muscle:x.muscle,day:x.day,exercises:x.exercises,evidence:x.evidence})),responseObservations:correction.response.observations}}:{})};}return out;}

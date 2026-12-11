@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=457" defer></script>
-  <script src="./engine.js?v=492" defer></script>
+  <script src="./engine.js?v=507-strength" defer></script>
   <script src="./bridge.js?v=491" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -29,7 +29,7 @@
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
   <script src="../assets/core/core-runtime-0.4.0.js?v=504" defer></script>
-  <script src="./app.js?v=506-intel" defer></script>
+  <script src="./app.js?v=507-strength" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -136,8 +136,13 @@
         <div class="two-col performance-layout">
           <article class="panel">
             <div class="panel-head"><div><div class="eyebrow">ESTIMATED STRENGTH</div><h3 id="performanceTitle">Bench Press trend</h3></div><span class="micro-tag">KG</span></div>
+            <div class="sx-strength-series-controls" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:12px 0;font-size:12px">
+              <label><input type="checkbox" id="sxCombinedToggle" checked> Working-set mean · dashed</label>
+              <label><input type="checkbox" id="sxContextToggle"> Show support / deload records</label>
+              <span>Latest working-set mean: <strong id="sxCombinedLatest">—</strong></span>
+            </div>
             <div class="large-chart" id="performanceChart"></div>
-            <div class="panel-foot">Actual working sets · 1–12 reps. Main-lift trends exclude assistance and deloads.</div>
+            <div class="panel-foot">Solid: completed top sets (legacy: heaviest eligible non-back-off set). Dashed: mean of eligible top and working/back-off sets · 1–12 reps. Support and deloads excluded from both trends.</div>
             <details class="sx-strength-record-details" id="sxStrengthRecordDetails"><summary>Strength records · <span id="sxStrengthRecordSummary"></span></summary><div id="sxStrengthCoverage"></div><div id="sxStrengthRecordList"></div></details>
           </article>
           <article class="panel goal-panel">

@@ -6,6 +6,7 @@ const core=root.SXCore,P=core?.powerProgramme;
 if(!P)return;
 const KEY='sx_physique_programmes_v1',modes=['aesthetic','hybrid'];
 const names={aesthetic:'AestheticX',hybrid:'HybridX'};
+const MUSCLE_PRIORITIES=['Balanced','Chest','Back','Quads','Hamstrings','Glutes','Front delts','Side delts','Rear delts','Biceps','Triceps','Calves','Core'];
 const label=m=>names[m]||'Programme';
 const canonical=n=>({'Squat':'Back Squat','Calf Raise':'Standing Calf Raise','Triceps Pushdown':'Triceps Pushdown (Bar)','Back Extension':'45° Back Extension','Dumbbell Shoulder Press':'Seated Dumbbell Shoulder Press'}[n]||n);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,6 +18,7 @@ function create(o){
  if(!modes.includes(o.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a programme and 3–5 days.');
  if(!['beginner','intermediate','experienced','advanced'].includes(o.experience))throw Error('Choose your training experience.');
  const config=P.makeConfig();config.days=Number(o.days);config.experience=o.experience;config.goal=o.mode==='aesthetic'?'bodybuilding':'powerbuilding';config.coreOptimisation='0.5.0';
+ if(o.mode==='aesthetic'){config.corePolicyVersion='1.0';config.musclePriority=MUSCLE_PRIORITIES.includes(o.priority)?o.priority:'Balanced';}
  for(const n of P.LIFTS){
   const enabled=o.mode==='hybrid'&&!!o.lifts?.[n]?.active;
   const max=Number(o.lifts?.[n]?.max);
@@ -92,7 +94,8 @@ function refreshCards(){
 function setup(){
  const saved=read().programmes.filter(p=>p.mode===mode);
  const lifts=mode==='hybrid'?'<fieldset><legend>Primary strength lifts</legend><p class="muted">Select at least one lift and enter its current tested or estimated 1RM. CORE decides the split and supporting exercises.</p>'+P.LIFTS.map(n=>'<label class="sx-block-check"><input name="lift" type="checkbox" value="'+esc(n)+'" '+(n==='Bench Press'?'checked':'')+'>'+esc(canonical(n))+'</label><label>1RM (kg) · '+esc(canonical(n))+'<input name="max-'+esc(n)+'" type="number" min="20" max="600" step="0.5" inputmode="decimal"></label>').join('')+'</fieldset>':'<p class="muted">No mandatory strength lifts or 1RM tests. CORE selects exercises and sets for muscular development.</p>';
- return '<article class="card"><div class="eyebrow">PROGRAMME SETUP</div><h2>Build your '+label(mode)+' programme</h2><form id="sxPhysiqueSetup"><label>Training days per week<select name="days"><option>3</option><option selected>4</option><option>5</option></select></label><label>Training experience<select name="experience"><option value="beginner">Beginner</option><option value="intermediate" selected>Intermediate</option><option value="experienced">Experienced</option><option value="advanced">Advanced</option></select></label><p class="muted">12 weeks · Full gym equipment assumed · CORE selects your training split automatically.</p>'+lifts+'<p class="muted">Choose movements that you can perform comfortably. This independent programme does not modify your other cycles; avoid stacking full training programmes.</p><button type="submit">CREATE PROGRAMME</button></form></article>'+(saved.length?'<article class="card"><h2>Saved programmes</h2>'+saved.map(p=>'<button type="button" class="secondary" data-phys-action="activate" data-id="'+esc(p.id)+'">'+esc(p.createdAt.slice(0,10))+' · '+p.days+' days · Resume</button>').join('')+'</article>':'');
+ const priorities=mode==='aesthetic'?'<label>Muscle priority<select name="priority">'+MUSCLE_PRIORITIES.map(m=>'<option>'+esc(m)+'</option>').join('')+'</select></label>':'';
+ return '<article class="card"><div class="eyebrow">PROGRAMME SETUP</div><h2>Build your '+label(mode)+' programme</h2><form id="sxPhysiqueSetup"><label>Training days per week<select name="days"><option>3</option><option selected>4</option><option>5</option></select></label><label>Training experience<select name="experience"><option value="beginner">Beginner</option><option value="intermediate" selected>Intermediate</option><option value="experienced">Experienced</option><option value="advanced">Advanced</option></select></label><p class="muted">12 weeks · Full gym equipment assumed · CORE selects your training split automatically.</p>'+priorities+lifts+'<p class="muted">Choose movements that you can perform comfortably. This independent programme does not modify your other cycles; avoid stacking full training programmes.</p><button type="submit">CREATE PROGRAMME</button></form></article>'+(saved.length?'<article class="card"><h2>Saved programmes</h2>'+saved.map(p=>'<button type="button" class="secondary" data-phys-action="activate" data-id="'+esc(p.id)+'">'+esc(p.createdAt.slice(0,10))+' · '+p.days+' days · Resume</button>').join('')+'</article>':'');
 }
 function dashboard(p){
  const h=history(),g=progress(p,h),sessions=plan(p,h),next=g.next?sessions[g.next.slot]:null;
@@ -113,7 +116,7 @@ screen.addEventListener('submit',e=>{
  if(e.target.id!=='sxPhysiqueSetup')return;e.preventDefault();
  const f=new FormData(e.target),selected=f.getAll('lift');
  try{
-  const p=create({mode,days:Number(f.get('days')),experience:f.get('experience'),lifts:Object.fromEntries(P.LIFTS.map(n=>[n,{active:selected.includes(n),max:Number(f.get('max-'+n))}]))});
+  const p=create({mode,days:Number(f.get('days')),experience:f.get('experience'),priority:f.get('priority'),lifts:Object.fromEntries(P.LIFTS.map(n=>[n,{active:selected.includes(n),max:Number(f.get('max-'+n))}]))});
   const s=read();if(s.active[mode]&&!root.confirm('Replace the active '+label(mode)+' plan? The previous plan remains saved.'))return;
   s.programmes.push(p);s.active[mode]=p.id;save(s);newPlan=false;week=1;render();
  }catch(error){root.alert(error.message);}

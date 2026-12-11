@@ -306,6 +306,76 @@ function fatigueAudit(sessions=[],options={}){
  return {mode:planned?'planned':'completed',days,pairs,penalty:round(penalty),scheduleKnown:known,unknown,missingEffort,heuristic:true,advisory:true};
 }
 
+// Persistent evidence is derived from durable completed workout records, not
+// synthetic scores or a second mutable store. Separate equipment, roles, goals
+// and prescriptions. Never interpret strength changes as measured hypertrophy.
+function responseProfile(history=[],options={}){
+ const now=Number.isFinite(options.now)?options.now:Date.now(),rows=new Map();
+ for(const session of Array.isArray(history)?history:[]){
+  const date=Date.parse(session?.date||session?.completedAt||'');if(!Number.isFinite(date)||date>now)continue;
+  for(const e of session.exercises||[]){
+   const l=e.programmeLink,a=e.ascensionLink;
+   const classic=!!a&&Array.isArray(a.plannedSets)&&norm(a.lift)===norm(e.name)&&Number.isFinite(Date.parse(a.cycleId));
+   const linked=l?.system==='adaptive-block'&&typeof l.programmeId==='string'&&!!l.programmeId&&norm(l.exerciseName)===norm(e.name)&&['primary','secondary','assistance'].includes(l.role);
+   if(!classic&&!linked)continue;
+   const programmeId=classic?a.cycleId:l.programmeId,week=Number(classic?a.week:l.week);
+   if(!Number.isInteger(week)||week<1||week>52||classic&&week>6)continue;
+   if(options.programmeId===programmeId&&Number.isFinite(options.beforeWeek)&&week>=options.beforeWeek)continue;
+   const recovery=classic?week===6:!!l.recovery;
+   const goal=classic?'powerlifting':l.mode==='aesthetic'?'bodybuilding':l.mode==='hybrid'?'powerbuilding':l.goal;
+   if(!methodology(goal)||options.goal&&options.goal!==goal)continue;
+   const count=Number(classic?a.plannedSets.length:l.plannedSets),target=num(classic?a.targetRpe:l.targetRpe),min=num(classic?a.plannedSets[0]?.reps:l.prescribedReps??l.repsMin);
+   if(!Number.isInteger(count)||count<1||count>30||!Number.isInteger(min)||min<1||!Number.isFinite(target)||target<6||target>10)continue;
+   const work=(e.sets||[]).filter(z=>z&&!/^(?:w\d*|warm[\s-]*up(?: set)?)$/i.test(String(z.type||'')));
+   if(work.length!==count||work.some(z=>z.done!==true||z.completed===false||!Number.isFinite(num(z.weight))||num(z.weight)<=0||!Number.isInteger(num(z.reps))||num(z.reps)<1||!/^(?:working(?: set)?|top(?: set)?(?: \d+)?|back[\s-]*(?:off|down)(?: set)?(?: \d+)?|b|deload(?: \d+)?)$/i.test(String(z.type||'Working Set'))))continue;
+   const known=work.every(z=>Number.isFinite(num(z.rpe))&&num(z.rpe)>=6&&num(z.rpe)<=10);
+   const role=classic?'primary':l.role,equipment=String(e.equipmentId||''),day=classic?norm(a.lift):String(l.dayId??l.slot??'');
+   if(!day)continue;
+   const primary=role==='primary',top=work.find(z=>/^top(?: set)?(?: \d+)?$/i.test(z.type||''))||work[0];
+   const hard=known&&work.some((z,i)=>num(z.reps)<(classic?Number(a.plannedSets[i]?.reps):min)||num(z.rpe)>=9.5||num(z.rpe)>target+1);
+   const controlled=known&&work.every((z,i)=>num(z.reps)>=(classic?Number(a.plannedSets[i]?.reps):min)&&num(z.rpe)<=target+.25);
+   const average=f=>work.reduce((sum,z)=>sum+num(z[f]),0)/count;
+   const info=profile(e.name);
+   const key=[programmeId,week,day,norm(e.name),equipment,role].join('|');
+   const row={programmeId,week,day,date,goal,name:e.name,equipment,role,count,target,min,recovery,known,hard,controlled,muscle:info?.primary||null,meanKg:average('weight'),meanReps:average('reps'),meanRpe:known?average('rpe'):null,estimate:primary&&num(top.reps)<=12?num(top.weight)*(num(top.reps)===1?1:1+num(top.reps)/30):null};
+   if(!rows.has(key)||rows.get(key).date<date)rows.set(key,row);
+  }
+ }
+ const exposures=[...rows.values()].sort((a,b)=>a.date-b.date||a.week-b.week),cohorts=new Map();
+ for(const row of exposures.filter(x=>x.known&&!x.recovery)){
+  const k=[row.goal,norm(row.name),row.equipment,row.role,row.day,row.count,row.min,row.target].join('|');if(!cohorts.has(k))cohorts.set(k,[]);cohorts.get(k).push(row);
+ }
+ const exerciseResponses=[...cohorts.values()].map(list=>{
+  const recent=list.slice(-5),a=recent[0],b=recent.at(-1),n=recent.length;
+  const comparable=n>=3,controlled=recent.filter(x=>x.controlled).length,hard=recent.filter(x=>x.hard).length;
+  const improved=comparable&&b.controlled&&(b.meanKg>a.meanKg+.01&&b.meanReps>=a.meanReps-.01||Math.abs(b.meanKg-a.meanKg)<.01&&(b.meanReps>a.meanReps+.25||b.meanReps>=a.meanReps-.01&&b.meanRpe<a.meanRpe-.5));
+  return {goal:b.goal,name:b.name,equipment:b.equipment,role:b.role,day:b.day,muscle:b.muscle,sets:b.count,reps:b.min,targetRpe:b.target,observations:n,programmes:new Set(recent.map(x=>x.programmeId)).size,status:!comparable?'learning':recent.slice(-2).every(x=>x.hard)?'repeated-difficulty':improved?'improving':controlled===n&&Math.abs(b.meanKg-a.meanKg)<.01&&Math.abs(b.meanReps-a.meanReps)<=.25&&Math.abs(b.meanRpe-a.meanRpe)<=.5?'stable-tolerated':'mixed',controlled,hard,lastDate:b.date};
+ });
+ return {version:'1.1',exposures,exerciseResponses,programmeCount:new Set(exposures.map(x=>x.programmeId)).size,observations:exposures.length,knownEffort:exposures.filter(x=>x.known).length,heuristic:true,readOnly:true};
+}
+// Phase decisions are based on two consecutive finished weeks, never a single bad set.
+// Classic AscensionX remains review-only: do not move its competition-lift calendar.
+function phaseDecision(model,options={}){
+ const {programmeId,week,goal}=options,phase=options.phase||'Development';
+ const base={phase,action:'maintain',muscles:[],flags:[],reason:'Keep planned phase; insufficient comparable recent evidence.',heuristic:true};
+ if(!methodology(goal)||!programmeId||!Number.isInteger(week)||week<3)return base;
+ if(options.fixedRecovery||options.peak||options.assessment)return {...base,reason:'Preserve protected peak, assessment or scheduled recovery.'};
+ const prior=(model.exposures||[]).filter(x=>x.programmeId===programmeId&&x.goal===goal&&x.week<week);
+ if(prior.some(x=>x.week===week-1&&x.recovery))return {...base,reason:'Previous week included recovery; collect fresh evidence before another adjustment.'};
+ const current=prior.filter(x=>x.week===week-1&&x.known&&!x.recovery),previous=prior.filter(x=>x.week===week-2&&x.known&&!x.recovery);
+ if(current.length<2||previous.length<2||options.completeWeeks!==true)return base;
+ const key=x=>[norm(x.name),x.equipment,x.role,x.day,x.count].join('|');
+ const flags=current.filter(x=>x.hard&&previous.some(y=>key(x)===key(y)&&y.hard&&Math.abs(x.target-y.target)<=.5&&(goal==='powerlifting'||x.min===y.min)));
+ const muscles=[...new Set(flags.map(x=>x.muscle).filter(Boolean))];
+ const reason=flags.length? 'Repeated high effort or missed repetitions in comparable exposures across two completed weeks.':'No repeated difficulty across the last two comparable weeks.';
+ if(goal==='powerlifting')return {...base,action:flags.length?'review-strength-phase':'maintain',flags:flags.map(x=>x.name),muscles,reason:reason+' Preserve classic loading and review readiness before the next phase.'};
+ if(goal==='bodybuilding'&&flags.length){
+  const broad=muscles.length>=3&&flags.length>=3&&flags.length/current.length>=.4;
+  return {...base,action:broad?'recovery-week':muscles.length?'local-recovery':'maintain',muscles,flags:flags.map(x=>x.name),reason};
+ }
+ return {...base,reason};
+}
+
 const api=Object.freeze({VERSION,
  // Full original implementations are accessible under one CORE namespace.
  get exerciseIntelligence(){return exerciseIntelligence;},
@@ -323,6 +393,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- methodology,fatigueAudit,restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ methodology,responseProfile,phaseDecision,fatigueAudit,restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -5089,6 +5089,8 @@ function commitFinishSession(){
  });
  if(activeCycle){if(typeof window.spartanx531RecordCompleted==='function')window.spartanx531RecordCompleted(activeCycle,db.sessions[0]);else markCycleWeekCompleted(activeCycle.id,activeCycle.week);activeCycle=null;}
  persist();queueAscensionWorkoutCompletion(db.sessions[0]);
+ // Reconcile a saved day-only substitution before the Continue card refreshes.
+ if(exercises.some(ex=>ex.sxPrimarySubstitution))window.SXAscensionPrescription?.read?.(localStorage);
  // A completed fourth support day is stored in SpartanX history, not
  // AscensionX's compound lift log. Refresh Next immediately after Save.
  window.dispatchEvent(new CustomEvent('spartx:ascensionCycleUpdated'));

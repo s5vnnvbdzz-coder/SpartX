@@ -298,7 +298,7 @@
     // Untrained lifts must not suppress genuine progression in recorded lifts.
     const change=valid.length?valid.reduce((n,r)=>n+r.delta,0)/valid.length:null;
     const strengthCaption=valid.length?valid.length+' comparable lifts':'No comparable trend yet';
-    $('sxIntelEmpty').hidden=!!a.sessionsRange||!!active;
+    $('sxIntelEmpty').hidden=!!a.sessionsRange||!!active||rows.some(row=>row.points.length>0);
     for(const id of ['sxOverviewStrengthHeading','sxOverviewStrengthNote','sxAthleteLifts'])$(id).hidden=!rows.length;
     if(active){
       const main=report.lifts.reduce((n,l)=>n+l.recordedWeeks,0),possible=report.lifts.length*5;
@@ -477,7 +477,7 @@
   function renderIntelligence(){
     const stats=state.analysis.strength;
     const names=core.filter(name=>stats[name].records.length>0);
-    const history=state.analysis.sessionsRange>0;
+    const history=state.analysis.sessionsRange>0||names.length>0;
     $('sxInsightsEmpty').hidden=history;
     $('sxRecommendationsDetails').hidden=!names.length;
     $('sxLatestInsightDetails').hidden=!state.profile.sessions.length;

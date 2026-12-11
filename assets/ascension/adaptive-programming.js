@@ -1170,9 +1170,9 @@
  // onto a classic assistance effort tier; the classic cycle is never read
  // or written. Main-lift counts/TMs are supplied by the caller.
  function coreSupportPlan(input={},history=[],equipment={}){
-  const lifts=['Back Squat','Bench Press','Deadlift'];
+  const lifts=Array.isArray(input.lifts)?LIFTS.filter(l=>input.lifts.includes(l)):['Back Squat','Bench Press','Deadlift'];
   const w=Number(input.effortWeek),days=Number(input.days);
-  if(!Number.isInteger(w)||w<1||w>6||![3,4,5].includes(days)||lifts.some(l=>!(Number(input.tms?.[l])>0)))throw Error('Invalid CORE assistance context.');
+  if(!Number.isInteger(w)||w<1||w>6||![3,4,5].includes(days)||!lifts.length||lifts.length>days||lifts.some(l=>!(Number(input.tms?.[l])>0)))throw Error('Invalid CORE assistance context.');
   const id='2000-01-01T00:00:00.000Z';
   const aliases={'midpoint':'midrange','midrange':'midrange','torso':'bracing','knees':'depth','bar-path':'bar-path','tightness':'stability','leg-drive':'stability','touch-point':'bar-path','off-floor':'off-floor','lockout':'above-knee','back-position':'position','tension':'position','hips-first':'position','bar-drift':'position'};
   const stickingPoints={};

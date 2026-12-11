@@ -1228,7 +1228,9 @@
    }else if(effort>6.5||drift>=1){
     load=Math.floor(base*.95/2.5)*2.5;status='reduce-effort';
    }else if(comparable&&last.sets.length>=2&&effort<=6&&drift<=.5){
-    load=base+(effort<6?2.5:0);status=effort<6?'controlled-progression':'maintain-controlled';
+    const prior=records.find(r=>r.week<last.week);
+    const repeated=prior?.sets.length>=2&&prior.sets.every(z=>Number(z.weight)===base&&Number(z.reps)===reps&&Number(z.rpe)<=6);
+    load=base+(repeated?2.5:0);status=repeated?'controlled-progression':'maintain-controlled';
    }else{
     load=Math.min(base,floor);status='hold-insufficient-evidence';
    }

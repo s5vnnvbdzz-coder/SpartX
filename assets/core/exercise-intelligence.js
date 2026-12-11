@@ -63,7 +63,7 @@ add('Cable Crossover|Single-Arm Cable Fly','chest-fly','Pectoralis major','Anter
 add('Overhead Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius|Core','Shoulder elevation|Elbow extension',[4,3,3,4],[0,2,0,5],4,'barbell');
 add('Seated Barbell Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,4],4,'barbell');
 add('Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid|Trapezius','Shoulder elevation|Elbow extension',[4,3,2,3],[0,2,0,3],5,'dumbbell');
-add('Machine Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid','Shoulder elevation|Elbow extension',[4,2,1,1],[0,2,0,2],5,'machine');
+add('Smith Machine Shoulder Press|Machine Shoulder Press','vertical-press','Anterior deltoid|Triceps','Lateral deltoid','Shoulder elevation|Elbow extension',[4,2,1,1],[0,2,0,2],5,'machine');
 add('Lateral Raise|Dumbbell Lateral Raise|Single-Arm Dumbbell Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'dumbbell');
 add('Cable Lateral Raise|Single-Arm Cable Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,2],[0,0,0,1],5,'cable');
 add('Machine Lateral Raise','lateral-raise','Lateral deltoid','Upper trapezius|Supraspinatus','Shoulder abduction',[4,1,1,1],[0,0,0,1],5,'machine');

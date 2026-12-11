@@ -46,6 +46,11 @@
     const t=String(set.type||'working').toLowerCase();
     return !/(warm|drop|failure|excluded)/.test(t) && !['w','b','x'].includes(t);
   };
+  // Strength-only classification; leave existing volume and prescription logic intact.
+  const strengthType=s=>String(s?.type||s?.label||'Working Set').trim();
+  const designatedTop=s=>/^(?:top(?:[\s-]*set)?(?:\s*\d+)?|t)$/i.test(strengthType(s));
+  const backOff=s=>/^(?:back[\s-]*(?:down|off)(?:[\s-]*set)?(?:\s*\d+)?|b)$/i.test(strengthType(s));
+  const strengthWorking=s=>!/(warm|drop|failure|excluded|deload|technique|technical)/i.test(strengthType(s))&&(isWorking({...s,type:strengthType(s)})||backOff(s));
   // A saved AscensionX import is the only reliable proof of a programmed day.
   // Names/notes alone are NOT evidence that this was a prescribed lift.
   function ascensionLink(raw,name){
@@ -111,7 +116,8 @@
         const name=canonical(ex.name||ex.exerciseName);
         if(!name)return null;
         const entries=(Array.isArray(ex.sets)?ex.sets:[]).slice(0,30);
-        const firstTop=entries.findIndex(s=>isWorking(s)&&!/back.?down|back.?off|^b$/i.test(String(s?.type||'')));
+        const firstTop=entries.findIndex(s=>isWorking(s)&&!/back.?down|back.?off|^b$/i.test(strengthType(s)));
+        const hasDesignatedTop=ex.hasDesignatedTop===true||entries.some(designatedTop);
         const sets=entries.flatMap((set,index)=>{
           if(set.done===false||set.completed===false)return [];
           const weight=safeNumber(set.weight,NaN),reps=safeNumber(set.reps,NaN);
@@ -121,9 +127,9 @@
           }
           if(!Number.isFinite(weight)||weight<0||weight>1500||!Number.isFinite(reps)||reps<1||reps>100)return [];
           const rpe=set.rpe==null||set.rpe===''?null:safeNumber(set.rpe,NaN);
-          return [{weight,reps,rpe:Number.isFinite(rpe)&&rpe>=6&&rpe<=10?rpe:null,type:String(set.type||'Working Set'),done:true,isTopSet:index===firstTop}];
+          return [{weight,reps,rpe:Number.isFinite(rpe)&&rpe>=6&&rpe<=10?rpe:null,type:strengthType(set),done:true,isTopSet:index===firstTop}];
         });
-        return sets.length?{name,sets,ascensionLink:ascensionLink(ex.ascensionLink,name),historyLink:historyLink(ex.ascensionLink||ex.historyLink,name),programmeLink:programmeLink(ex,name),sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
+        return sets.length?{name,sets,hasDesignatedTop,ascensionLink:ascensionLink(ex.ascensionLink,name),historyLink:historyLink(ex.ascensionLink||ex.historyLink,name),programmeLink:programmeLink(ex,name),sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
       }).filter(Boolean):[];
       return exercises.length?[{id:String(s.id??'import-'+idx),name:String(s.name||'Workout').slice(0,100),date:new Date(time).toISOString(),duration:clamp(safeNumber(s.duration,0),0,86400),exercises}]:[];
     }).sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
@@ -134,10 +140,17 @@
     if(!set || set.type==='Isometric Hold'||set.weight<=0 || set.reps<1 || set.reps>12)return null;
     return +(set.weight*(set.reps===1?1:1+set.reps/30)).toFixed(1);
   }
-  function topSet(ex){
-    const sets=ex.sets.filter(isWorking).filter(s=>estimatedMax(s)!=null);
-    // Use the heaviest eligible completed working set; reps break equal-load ties.
-    return sets.length?sets.reduce((best,s)=>s.weight>best.weight||(s.weight===best.weight&&s.reps>best.reps)?s:best):null;
+  function strengthEvidence(ex){
+    const eligible=ex.sets.filter(s=>s.done!==false&&s.completed!==false&&strengthWorking(s)&&estimatedMax(s)!=null);
+    const explicit=ex.hasDesignatedTop===true||ex.sets.some(designatedTop);
+    const candidates=eligible.filter(s=>explicit?designatedTop(s):!backOff(s));
+    const set=candidates.length?candidates.reduce((best,s)=>s.weight>best.weight||(s.weight===best.weight&&s.reps>best.reps)?s:best):null;
+    // A missing or unfinished designated top set cannot be replaced by a back-off.
+    // Legacy unlabelled records retain their heaviest non-back-off working set.
+    if(!set)return null;
+    const workingSets=eligible.map(s=>({...s,max:estimatedMax(s)}));
+    const combinedMax=workingSets.length>=2?+(workingSets.reduce((sum,s)=>sum+s.max,0)/workingSets.length).toFixed(1):null;
+    return {set,max:estimatedMax(set),combinedMax,workingSets,topSource:explicit?'designated':'legacy-working'};
   }
   function makeDemoProfile(type='strength'){
     const configs={
@@ -187,10 +200,10 @@
     const volumeOf=list=>list.reduce((sum,s)=>sum+s.exercises.reduce((v,ex)=>v+ex.sets.filter(isWorking).reduce((n,x)=>n+x.weight*x.reps,0),0),0);
     const moves={};
     for(const s of valid)for(const ex of s.exercises){
-      const set=topSet(ex);
-      if(!set)continue;
+      const evidence=strengthEvidence(ex);
+      if(!evidence)continue;
       (moves[ex.name] ||= []).push({
-        date:s.date,set,max:estimatedMax(set),id:s.id,
+        date:s.date,...evidence,id:s.id,
         cycleId:ex.historyLink?.cycleId,week:ex.historyLink?.week,
         programme:normalisedProgramme(ex),source:'Workout history',
         track:ex.historyLink?(ex.historyLink.week===6?'deload':'primary'):
@@ -210,13 +223,13 @@
         !Number.isFinite(date)||date>now||log.setsComplete!==true||!Array.isArray(log.sets))continue;
       const key=linkedKey(name,cycleId,week);
       if(covered.has(key))continue;
-      const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&isWorking({type:s.type||s.label||'Working Set'}))
+      const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&strengthWorking(s))
         .map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe==null?null:Number(s.rpe),type:String(s.type||s.label||'Working Set'),done:true}))
         .filter(s=>Number.isFinite(s.weight)&&s.weight>0&&s.weight<=1500&&Number.isInteger(s.reps)&&estimatedMax(s)!=null);
-      const set=topSet({sets});
-      if(!set)continue;
+      const evidence=strengthEvidence({sets,hasDesignatedTop:log.sets.some(designatedTop)});
+      if(!evidence)continue;
       const previous=fallback.get(key);
-      if(!previous||date>=dayStamp(previous.date))fallback.set(key,{name,date:new Date(date).toISOString(),set,max:estimatedMax(set),
+      if(!previous||date>=dayStamp(previous.date))fallback.set(key,{name,date:new Date(date).toISOString(),...evidence,
         id:'ascension:'+String(log.id??key),cycleId,week,programme:null,source:'AscensionX log',track:week===6?'deload':'primary'});
     }
     for(const r of fallback.values())(moves[r.name] ||= []).push(r);
@@ -251,7 +264,8 @@
         const rows=[...latestBySlot.values()].filter(r=>r.cycleId===cycleId);
         return {cycleId,weeks:rows.filter(r=>r.week!==6).map(r=>r.week).sort((a,b)=>a-b),deload:rows.some(r=>r.week===6)};
       });
-      strength[name]={records,trendRecords,allRecords,tracks,hasPrimary,latest,best,delta,cycleCoverage};
+      const combinedRecords=trendRecords.filter(r=>Number.isFinite(r.combinedMax)).map(r=>({...r,max:r.combinedMax}));
+      strength[name]={records,trendRecords,combinedRecords,allRecords,tracks,hasPrimary,latest,best,delta,cycleCoverage};
     }
     // Exercise-specific dashboard statistics. Workouts containing multiple sets
     // of a lift count as ONE session/day; volume is always measured in kg.

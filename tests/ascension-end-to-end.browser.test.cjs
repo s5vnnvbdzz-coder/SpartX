@@ -297,6 +297,34 @@ async function run(type,device){
   assert.equal(aligned.extension.sessionId,'smith-day-five');assert.deepEqual(aligned.logs,skewState.logs);
   assert.equal(aligned.history,skew.history);
   assert.equal(aligned.layout.slots.length,5);assert.ok(aligned.layout.slots.every(s=>s.week===2));
+  // The fifth training day has only 48h until the next main squat and
+  // 72h until bench; preceding OHP is also only 48h away. Never let the
+  // volume/weak-point optimisation override the final recovery caps.
+  const guarded=await skewPage.evaluate(()=>{
+   const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,s=P.read(),c=A.activeCycle(),prefs=A.read(c.id);
+   const variants=[];
+   for(const week of [2,3,4,5]){
+    const plan=A.weeklyVolumePlan(c,prefs,week,localStorage);
+    variants.push({week,exercises:plan[4].exercises});
+   }
+   const values=new Map(),scratch={getItem:k=>values.has(k)?values.get(k):localStorage.getItem(k)};
+   const limited={...s,cycle:{...s.cycle,optimisation:{...s.cycle.optimisation,recovery:'limited'}}};
+   values.set('ascensionx_strength_v1',JSON.stringify(limited));
+   const limitedSupport=A.weeklyVolumePlan(A.activeCycle(scratch),prefs,2,scratch)[4].exercises;
+   return {variants,limitedSupport};
+  });
+  for(const {week,exercises} of guarded.variants){
+   const squat=exercises.find(e=>/squat/i.test(e.name)),bench=exercises.find(e=>/bench press/i.test(e.name));
+   assert.ok(squat&&bench,'Expected low-fatigue secondary exposures in normal Week '+week);
+   for(const [ex,hours,reps] of [[squat,48,3],[bench,72,5]]){
+    assert.equal(ex.recoveryGuard.nextHours,hours);
+    assert.ok(ex.sets<=2);assert.equal(ex.targetRpe,6);assert.equal(ex.min,reps);assert.equal(ex.max,reps);
+   }
+   assert.equal(bench.recoveryGuard.previousPressHours,48);
+   assert.ok(!exercises.some(e=>/deadlift|good morning/i.test(e.name)));
+  }
+  assert.ok(!guarded.limitedSupport.some(e=>/squat|bench press|deadlift/i.test(e.name)));
+
   assert.equal(aligned.ohp.sets.length,3);
   await skewPage.locator('#sxAscensionContinue').click();
   assert.equal(await skewPage.locator('#sxAscContinueLift').inputValue(),'Back Squat');

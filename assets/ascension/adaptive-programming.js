@@ -788,6 +788,14 @@
  // It is a planning heuristic, not a measured hypertrophy dose.
  // A substitution is a new exercise, not a transfer of the old movement's
  // load, reps, effort or fixed training-max prescription.
+ // Initial release: only the tested OHP transition and exact Smith press.
+ function primarySubstitute(exercise,name,storage=global.localStorage){
+  const link=exercise?.ascensionLink||exercise?.sxPrimarySubstitution,c=activeCycle(storage),week=Number(link?.week);
+  if(c?.compoundTransition?.version!==1||link?.cycleId!==c.id||link?.lift!=='Overhead Press'||
+     name!=='Smith Machine Shoulder Press'||week!==weekFor(c,'Overhead Press')||week>=6)return null;
+  const plan=prescribeSubstitution(exercise,name,week,{plannedSets:3,targetRpe:7},c.id,storage);
+  return plan?{...plan,sets:3,targetRpe:7,rir:3}:null;
+ }
  function substitutePrescription(exercise,name,storage=global.localStorage){
   const link=exercise?.sxStrengthSizeCompanion||exercise?.sxPowerbuildingSupport;
   const cycle=activeCycle(storage),week=Number(link?.week);
@@ -1387,7 +1395,8 @@
   let completedWeek=0;
   for(let week=5;week>=1;week--){
    if(c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek)continue;
-   if(c.lifts.every(lift=>logs.some(log=>
+   const substitutes=global.SXAscensionPrescription?.substitutedDays?.({cycle:{created:c.id,exercises:c.lifts,compoundTransition:c.compoundTransition}},storage)||[];
+   if(c.lifts.every(lift=>substitutes.some(d=>d.lift===lift&&d.week===week)||logs.some(log=>
     log?.lift===lift&&Number(log.week)===week&&log.setsComplete===true&&
     (log.cycleId?log.cycleId===c.id:
      Number.isFinite(Date.parse(log.date))&&Date.parse(log.date)>=start)))){
@@ -1553,7 +1562,8 @@
    [...daysPicker.options].forEach(option=>{option.disabled=Number(option.value)<selected.length});
    // Selecting an extra main lift never corrupts an existing saved programme.
    // Temporarily preview a valid layout; persist changes only on a user action.
-   const previewDays=Math.max(requiredDays,pref.days);
+   const addingOHP=current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selected.includes('Overhead Press')&&selected.length===4;
+   const previewDays=addingOHP?5:Math.max(requiredDays,pref.days);
    daysPicker.value=String(previewDays);
    document.getElementById('sxAscAdaptiveOptions').hidden=!pref.enabled;
    const status=document.getElementById('sxAscAdaptiveStatus');
@@ -1569,7 +1579,8 @@
      'Enabled for this cycle · changes to these controls save automatically.';
    preview.replaceChildren();
    const previewSettings={...pref,days:previewDays};
-   const built=previewSchedule(selected,previewSettings,current&&!incompatible?current:null);
+   const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
+   const built=transition?(transition.valid?transition.layout:transition):previewSchedule(selected,previewSettings,current&&!incompatible?current:null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;
@@ -1618,6 +1629,7 @@
      id==='sxAscAdaptiveDays'?{days:Number(event.target.value)}:null;
    if(!update)return;
    if(id==='sxAscAdaptiveDays'&&Number(event.target.value)<selectedDraftLifts().length){render();return}
+   if(current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selectedDraftLifts().includes('Overhead Press')){render();return;}
    if(current){
     try{save(update)}catch(_){
      const status=document.getElementById('sxAscAdaptiveStatus');
@@ -1665,7 +1677,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

@@ -39,20 +39,21 @@ async function run(){
     const session=card.querySelector('.sx-session-log');
     const followers=social?.querySelector('[data-sx-social-jump="followers"]');
     const following=social?.querySelector('[data-sx-social-jump="following"]');
-    const border=el=>getComputedStyle(el).borderBottomWidth;
+    const border=(el,side)=>getComputedStyle(el)[side==='top'?'borderTopWidth':'borderBottomWidth'];
     const font=el=>Number.parseFloat(getComputedStyle(el).fontSize);
     return {
      card:rect(card),outer:rect(card.closest('.workout-feed-card--profile')),
      name:rect(card.querySelector('.sx-gamer-top>strong')),
      rank:rect(rank),pr:rect(pr),
      prestige:rect(card.querySelector('.sx-gamer-prestige')),
-     emblem:rect(emblem),flag:rect(flag),
+     emblem:rect(emblem),frame:rect(emblem?.querySelector('.sx-rank-portrait-frame')),flag:rect(flag),flagImage:rect(flag?.querySelector('img')),
      social:rect(social),session:rect(session),
      followers:rect(followers),following:rect(following),
      followerLabelSize:font(followers),followerNumberSize:font(followers?.querySelector('strong')),
      followingLabelSize:font(following),followingNumberSize:font(following?.querySelector('strong')),
-     separators:[top,rank,pr].map(border),
-     separatorWidths:[top,rank,pr].map(el=>rect(el)?.w),
+     topDisplay:getComputedStyle(top).display,
+     separators:{rankTop:border(rank,'top'),rankBottom:border(rank,'bottom'),prTop:border(pr,'top'),prBottom:border(pr,'bottom'),sessionTop:border(session,'top')},
+     socialDisplay:getComputedStyle(social).display,
      socialAlignment:getComputedStyle(social).justifyContent,
      socialGap:parseFloat(getComputedStyle(social).columnGap),
      socialToSessionGap:rect(session).y-rect(social).bottom,
@@ -69,33 +70,22 @@ async function run(){
    });
    assert(m.flagLoaded&&m.flagWithinEmblem&&!m.flagInRank,'Country flag belongs beneath portrait, not rank line: '+width);
    assert.equal(m.socialLinks,2,'Follower and Following buttons survive reflow');
-   assert(m.separators.every(width=>width==='1px'),
-    'Name, rank and PR each have their own separator line: '+JSON.stringify(m));
-   assert(m.separatorWidths.every(width=>width>40),
-    'Separator rules remain visible on small screens: '+JSON.stringify(m));
-   assert.equal(m.socialAlignment,'flex-start','Followers/Following group near each other');
-   assert(Math.abs(m.followerLabelSize-m.followerNumberSize)<.2
-    && Math.abs(m.followingLabelSize-m.followingNumberSize)<.2,
-    'Follower and Following numbers are exactly the same size as their labels: '+JSON.stringify(m));
-   assert(m.socialGap<=7 && m.socialGap>=5,
-    'Followers/Following now have a compact six-pixel group gap: '+JSON.stringify(m));
-   assert(m.socialTapHeight>=43,
-    'Social links retain an accessible touch area despite tighter spacing');
-   assert(m.socialToSessionGap<22,
-    'Remove wasted height between social stats and session row: '+JSON.stringify(m));
-   assert(m.following.x-m.followers.right<=9 && m.following.x-m.followers.right>=0,
-    'Social metrics are grouped close together without overlapping: '+JSON.stringify(m));
+   assert.equal(m.topDisplay,'contents','Name and prestige use compact grid, not a separate bordered row');
+   assert.deepEqual(m.separators,{rankTop:'0px',rankBottom:'0px',prTop:'1px',prBottom:'0px',sessionTop:'1px'},
+    'Approved layout: one divider above PR, one above workout title: '+JSON.stringify(m));
+   assert(m.pr.w>40&&m.session.w>m.pr.w,'PR and full-width session dividers remain visible');
+   assert.equal(m.socialDisplay,'none','Home feed hides redundant social metrics; the underlying two buttons remain present');
+   assert(m.social.w===0&&m.social.h===0,'Hidden social metrics consume no layout space');
    assert(m.prestigeAction,'Prestige Showcase button remains interactive');
    assert.equal(m.sessionTitle,'Bench Press - Week 4','Saved workout remains unchanged');
    assert.equal(m.lineDirection,'column','Rank stacks directly beneath name');
    assert(m.rank.y>=m.name.y && m.rank.y-m.name.y<48,'Rank moves directly under name: '+JSON.stringify(m));
    assert(m.pr.y>m.rank.y && m.pr.y-m.name.y<112,'Compound PR follows rank near header: '+JSON.stringify(m));
-   assert(m.prestige.x>=m.rank.right-2,'Prestige does not obstruct rank or compound PR: '+JSON.stringify(m));
+   assert(m.prestige.bottom<=m.rank.y+2&&m.name.right<=m.prestige.x+2,'Prestige stays in the name row above rank: '+JSON.stringify(m));
    assert(Math.abs(m.flag.center-m.emblem.center)<3,'Country flag centred underneath rank frame: '+JSON.stringify(m));
-   assert(m.flag.y>=m.emblem.bottom-2,'Country flag is below picture frame: '+JSON.stringify(m));
+   assert(m.frame&&m.flagImage&&m.flagImage.y>=m.frame.bottom-4&&m.flagImage.bottom<=m.emblem.bottom+2,'Visible country flag sits beneath portrait artwork inside the compact frame: '+JSON.stringify(m));
    assert(m.flag.bottom<=m.session.y+10,'Flag should not collide with the session row: '+JSON.stringify(m));
-   assert(m.pr.bottom<=m.social.y+2,'PR ends above followers: '+JSON.stringify(m));
-   assert(m.social.bottom<=m.session.y+10,'Followers remain above the workout title: '+JSON.stringify(m));
+   assert(m.pr.bottom<=m.session.y+2,'PR ends above the workout title: '+JSON.stringify(m));
    assert(m.scrollOverflow<=2,'No sideways scroll at '+width+'px: '+JSON.stringify(m));
    // The Compound PR rotates through three lifts. In particular, the
    // two-word Bench Press must remain on ONE line at every phone size.
@@ -136,7 +126,7 @@ async function run(){
     await card.screenshot({path:'gaming-profile-compact-390.png'});
    }
   }
-  console.log('PASS: shorter feed card, closer social stats, touch targets, separators and four lift labels at 4 widths');
+  console.log('PASS: approved compact feed card, hidden social metrics, dividers, portrait alignment and four lift labels at 4 widths');
   if(errors.length)console.log('Browser warnings:',errors.slice(0,5));
  }catch(e){
   try{await page.screenshot({path:'gaming-profile-compact-failure.png'})}catch(_){}

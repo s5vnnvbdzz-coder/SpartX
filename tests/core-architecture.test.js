@@ -16,15 +16,20 @@ const result=A.audit([{exercises:[bench,pause]},{exercises:[x('Close-Grip Bench 
 assert.equal(result.exposure[0].days.length,2);assert.equal(result.exposure[1].days.length,1);assert.equal(result.issues.length,0);
 assert.ok(A.audit([{exercises:[bench,pause,x('Close-Grip Bench Press')]}],{requiredLifts:['Bench Press','Back Squat'],maxVariations:2}).issues.length===2);
 let checked=0;
-for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','experienced','advanced'])for(const goal of ['bodybuilding','powerbuilding'])for(const mask of [0,1,7,15]){
+for(const days of [3,4,5,6])for(const experience of ['beginner','intermediate','experienced','advanced'])for(const goal of ['bodybuilding','powerbuilding'])for(let mask=0;mask<16;mask++){
  const cfg=P.makeConfig({days,experience,goal});
  // The configuration factory may use defaults; set explicit test dimensions.
  cfg.days=days;cfg.experience=experience;cfg.goal=goal;
  for(const [i,n] of P.LIFTS.entries()){cfg.lifts[n].active=!!(mask&(1<<i));cfg.lifts[n].max=[185,215,160,105][i];}
  const result=P.chooseProgramme(cfg);
  assert.equal(result.issues.length,0,JSON.stringify({days,experience,goal,mask,issues:result.issues}));assert.equal(result.plan.length,12*days);
- assert.ok(cfg.optimisation.architecture.candidates.length>0);checked++;
+ assert.equal(cfg.optimisation.architecture.candidates.length,3);
+ const selected=cfg.optimisation.architecture.candidates.find(c=>c.split===cfg.optimisation.architecture.selected);
+ assert.ok(selected, 'Selected architecture must be an evaluated candidate');
+ assert.equal(selected.issues.length,0,JSON.stringify({days,experience,goal,mask,selected}));
+ checked++;
 }
+assert.equal(checked,512,'All optional-lift masks across both POWER goals, experience levels and day counts must be tested');
 console.log('CORE architecture:',checked,'POWER candidate configurations; rank, exposure, sequencing and continuity checks passed.');
 
 const C=window.SXCore,log=(week,rpe,programmeId='p')=>({date:'2026-11-'+String(week+10).padStart(2,'0'),exercises:['Bench Press','Seated Leg Curl'].map(name=>({name,programmeLink:{system:'adaptive-block',programmeId,week,dayId:'d',exerciseName:name,role:name==='Bench Press'?'primary':'assistance',plannedSets:2,repsMin:5,targetRpe:8},sets:[1,2].map(()=>({weight:60,reps:5,rpe,done:true,type:'Working Set'}))}))});
@@ -37,3 +42,128 @@ assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3}).programmeCount,2
 assert.equal(JSON.stringify(logs),before);
 assert.equal(C.reviewBlock(logs,{programmeId:'p',beforeWeek:3,lowReadiness:true}).status,'recovery-review');
 console.log('CORE block review: missing evidence, repeated difficulty, history preservation and cross-programme count checked.');
+
+ // CORE 1.0 experimental policies: explicit opt-in; legacy prescriptions unchanged.
+assert.equal(C.methodology('powerlifting').peak,true);
+assert.equal(C.methodology('bodybuilding').peak,false);
+assert.ok(C.methodology('powerlifting').specificity>C.methodology('bodybuilding').specificity);
+assert.ok(C.methodology('bodybuilding').coverage>C.methodology('powerlifting').coverage);
+assert.equal(C.methodology('unknown'),null);
+const fatigueDays=[{name:'Press A',exercises:[{name:'Bench Press',sets:4,targetRpe:9}]},{name:'Press B',exercises:[{name:'Bench Press',sets:4,targetRpe:9}]}];
+const original=JSON.stringify(fatigueDays);
+const adjacent=C.fatigueAudit(fatigueDays,{dayOffsets:[0,1]});
+assert.ok(adjacent.penalty>0);
+assert.equal(C.fatigueAudit(fatigueDays,{dayOffsets:[0,4]}).penalty,0);
+assert.equal(C.fatigueAudit(fatigueDays).scheduleKnown,false);
+assert.equal(JSON.stringify(fatigueDays),original);
+const completed=C.fatigueAudit([{exercises:[{name:'Bench Press',sets:[{type:'Warm-up',done:true,rpe:8},{type:'Working Set',done:false,rpe:10},{type:'Working Set',done:true,rpe:8}]}]}],{mode:'completed',dayOffsets:[0]});
+assert.equal(completed.days[0].total,1);
+assert.equal(C.fatigueAudit([{exercises:[{name:'Bench Press',sets:[{done:true}]}]}],{mode:'completed',dayOffsets:[0]}).missingEffort.length,1);
+const draft={name:'Bench Press',compound:true,secondary:false,reps:'3',targetRpe:8.5,weight:100};
+const legacy=P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding'},10);
+assert.equal(legacy.reps,'3');
+const hypertrophy=P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding',corePolicyVersion:'1.0'},10);
+assert.equal(hypertrophy.reps,'6');assert.ok(hypertrophy.weight<=draft.weight);
+assert.equal(P.COREExperience.prescribe(draft,{experience:'advanced',goal:'powerbuilding',corePolicyVersion:'1.0'},10).reps,'3');
+assert.equal(P.COREExperience.prescribe(draft,{experience:'advanced',goal:'bodybuilding',corePolicyVersion:'1.0'},12),draft);
+for(const goal of ['bodybuilding','powerbuilding']){
+ const cfg=P.makeConfig();cfg.days=4;cfg.experience='advanced';cfg.goal=goal;cfg.corePolicyVersion='1.0';
+ cfg.lifts.Squat.active=true;cfg.lifts.Squat.max=185;cfg.lifts['Bench Press'].max=160;
+ const result=P.chooseProgramme(cfg);assert.equal(result.issues.length,0,JSON.stringify(result.issues));
+ assert.equal(result.plan.length,48);
+ if(goal==='bodybuilding')assert.ok(result.plan.filter(s=>s.week!==12).flatMap(s=>s.exercises).filter(e=>e.compound&&!e.calibration).every(e=>parseInt(e.reps,10)>=6));
+}
+console.log('CORE 1.0 experimental methodology and fatigue checks passed.');
+
+const D=C.assistance.methodologyDose;
+const spec={sets:3,min:8,targetRpe:8};
+const record=(rpe,weight=50,reps=8)=>({sets:Array.from({length:3},()=>({weight,reps,rpe,done:true}))});
+const base={cost:1,effective:5,floor:8,ceiling:14};
+const controlled=[record(8),record(8),record(8)],difficulty=[record(9.5),record(9.5)];
+assert.equal(D(spec,controlled.slice(0,2),{...base,goal:'powerlifting'}).delta,1);
+assert.equal(D(spec,controlled.slice(0,2),{...base,goal:'bodybuilding'}).delta,0);
+assert.equal(D(spec,controlled,{...base,goal:'bodybuilding'}).delta,1);
+assert.equal(D(spec,[record(8,55),record(8,52.5),record(8,50)],{...base,goal:'bodybuilding'}).delta,0,'Progressing loads should not trigger plateau volume addition');
+assert.equal(D(spec,controlled,{...base,goal:'powerlifting',intensification:true}).delta,0);
+assert.equal(D(spec,difficulty,{...base,goal:'powerlifting',intensification:true}).delta,-1);
+assert.equal(D(spec,difficulty,{...base,effective:10,goal:'bodybuilding'}).delta,-1);
+for(const goal of ['powerlifting','bodybuilding']){
+ assert.equal(D(spec,difficulty,{...base,goal,protected:true,highFatigue:true}).delta,0);
+ assert.equal(D(spec,controlled,{...base,goal,recovery:true}).delta,0);
+ assert.equal(D(spec,controlled,{...base,goal,highFatigue:true}).delta,0);
+ assert.equal(D(spec,[record(null),record(8),record(8)],{...base,goal}).delta,0);
+}
+assert.equal(C.optimisation.band('Side delts','bodybuilding','intermediate','Side delts').min,C.optimisation.band('Side delts','bodybuilding','intermediate').min+2);
+assert.equal(C.optimisation.band('Side delts','powerlifting','intermediate','Side delts').min,C.optimisation.band('Side delts','powerlifting','intermediate').min);
+const physiqueWindow=window;
+vm.runInNewContext(fs.readFileSync('assets/bodybuilding/physique-programmes.js','utf8'),{window:physiqueWindow});
+const physique=physiqueWindow.SXPhysiqueProgrammes;
+const aesthetic=physique.create({mode:'aesthetic',days:4,experience:'intermediate',priority:'Side delts'});
+assert.equal(aesthetic.config.corePolicyVersion,'1.0');
+assert.equal(aesthetic.config.musclePriority,'Side delts');
+assert.equal(aesthetic.baseline.length,48);
+assert.ok(aesthetic.baseline.every(day=>day.exercises.every(e=>!e.compound)));
+assert.equal(P.validatePlan(aesthetic.baseline,aesthetic.config,0).length,0);
+const lockedSnapshot=JSON.stringify(aesthetic.baseline);
+physique.plan(aesthetic,[]);
+assert.equal(JSON.stringify(aesthetic.baseline),lockedSnapshot);
+console.log('CORE methodology dose, priority bands, real AestheticX adapter and baseline preservation checked.');
+
+const responseHistory=[];
+const bodyExposure=(pid,w,name,kg,rpe,equipment='machine-a',recovery=false)=>({id:pid+'-'+w+'-'+name+'-'+equipment,date:'2026-10-'+String(w+1).padStart(2,'0'),exercises:[{name,equipmentId:equipment,programmeLink:{system:'adaptive-block',programmeId:pid,mode:'aesthetic',week:w,dayId:'day-1',exerciseName:name,role:'assistance',plannedSets:3,repsMin:8,prescribedReps:8,targetRpe:8,recovery},sets:Array.from({length:3},()=>({weight:kg,reps:8,rpe,done:true,type:'Working Set'}))}]});
+responseHistory.push(bodyExposure('old',1,'Machine Chest Press',50,8),bodyExposure('old',2,'Machine Chest Press',52.5,8),bodyExposure('new',3,'Machine Chest Press',55,8),bodyExposure('new',4,'Machine Chest Press',100,8,'machine-b'));
+const responseBefore=JSON.stringify(responseHistory),model=C.responseProfile(responseHistory,{goal:'bodybuilding'});
+assert.equal(model.programmeCount,2);assert.equal(model.observations,4);
+assert.equal(model.exerciseResponses.find(x=>x.equipment==='machine-a').status,'improving');
+assert.equal(model.exerciseResponses.find(x=>x.equipment==='machine-b').status,'learning');
+assert.equal(JSON.stringify(responseHistory),responseBefore);
+assert.equal(C.responseProfile(responseHistory,{goal:'powerlifting'}).observations,0);
+const difficult=[1,2].flatMap(w=>['Machine Chest Press','Leg Press','Seated Leg Curl'].map(name=>bodyExposure('trial',w,name,50,9.5)));
+const phaseOptions={programmeId:'trial',goal:'bodybuilding',week:3,phase:'Foundation',completeWeeks:true};
+assert.equal(C.phaseDecision(C.responseProfile(difficult),phaseOptions).action,'recovery-week');
+assert.equal(C.phaseDecision(C.responseProfile(difficult),{...phaseOptions,completeWeeks:false}).action,'maintain');
+assert.equal(C.phaseDecision(C.responseProfile(difficult),{...phaseOptions,fixedRecovery:true}).action,'maintain');
+const local=difficult.map(s=>({...s,exercises:s.exercises.map(e=>({...e,sets:e.sets.map(z=>({...z,rpe:e.name==='Machine Chest Press'?9.5:8}))}))}));
+assert.equal(C.phaseDecision(C.responseProfile(local),phaseOptions).action,'local-recovery');
+const withRecovery=[...difficult,bodyExposure('trial',2,'Machine Chest Press',40,6,'machine-recovery',true)];
+// Recovery is separately linked, not an invitation to schedule another recovery week.
+assert.equal(C.phaseDecision(C.responseProfile(withRecovery),phaseOptions).action,'maintain');
+const strengthHistory=[1,2].flatMap(w=>['Bench Press','Back Squat'].map(name=>({date:'2026-10-'+String(w+10),exercises:[{name,ascensionLink:{cycleId:'2026-10-01T00:00:00Z',week:w,lift:name,plannedSets:[{weight:100,reps:5},{weight:90,reps:5}],targetRpe:8},sets:[{type:'Top Set',weight:100,reps:5,rpe:9.5,done:true},{type:'Backdown Set',weight:90,reps:5,rpe:9.5,done:true}]}]})));
+assert.equal(C.phaseDecision(C.responseProfile(strengthHistory),{programmeId:'2026-10-01T00:00:00Z',goal:'powerlifting',week:3,completeWeeks:true}).action,'review-strength-phase');
+const pHistory=[];
+for(let i=0;i<aesthetic.days*2;i++){
+ const d=aesthetic.baseline[i],day={...d,id:'day-'+d.day,slot:d.id,recovery:false};
+ pHistory.push({id:'trial-slot-'+i,date:'2026-10-'+String(i+1).padStart(2,'0'),exercises:physique.logger(aesthetic,day).map(e=>({...e,sets:e.sets.map(z=>({...z,weight:'50',rpe:9.5,done:true}))}))});
+}
+const savedBefore=JSON.stringify(pHistory),planBefore=JSON.stringify(aesthetic.baseline),recoveryPlan=physique.plan(aesthetic,pHistory),nextSlot=aesthetic.days*2;
+assert.ok(['local-recovery','recovery-week'].includes(recoveryPlan[nextSlot].phaseDecision.action),JSON.stringify(recoveryPlan[nextSlot].phaseDecision));
+assert.ok(recoveryPlan.slice(nextSlot,nextSlot+aesthetic.days).some(d=>d.exercises.some(e=>e.adaptiveRecovery&&e.targetRpe===6)));
+assert.equal(JSON.stringify(pHistory),savedBefore);assert.equal(JSON.stringify(aesthetic.baseline),planBefore);
+assert.equal(JSON.stringify(recoveryPlan.slice(0,nextSlot)),JSON.stringify(aesthetic.baseline.slice(0,nextSlot)));
+const oldPhysique={...aesthetic,config:{...aesthetic.config,adaptivePeriodisation:undefined}};
+assert.ok(physique.plan(oldPhysique,pHistory).every(d=>!d.phaseDecision));
+console.log('Cross-cycle athlete evidence, equipment isolation, phase review, recovery protections and actual AestheticX integration checked.');
+
+vm.runInNewContext(fs.readFileSync('assets/bodybuilding/adaptive-blocks.js','utf8'),{window});
+const Blocks=window.SXAdaptiveBlocks;
+const classic={profile:{max:{'Bench Press':160,'Back Squat':185},tmPct:95,rounding:5},cycle:{created:'2026-11-01T00:00:00Z',exercises:['Bench Press','Back Squat'],trainingMaxes:{'Bench Press':155,'Back Squat':175},optimisation:{stickingPoints:{'Back Squat':['hips-first']},recovery:'normal'}},logs:[{cycleId:'2026-11-01T00:00:00Z',lift:'Bench Press',week:1,setsComplete:true}]};
+const savedClassic=JSON.stringify(classic),periodised=Blocks.duplicateClassic(classic,{days:4,enabled:true,focus:'strength'});
+assert.equal(periodised.weeks,12);assert.equal(periodised.days,4);assert.equal(periodised.tms['Bench Press'],155);assert.equal(periodised.tms['Back Squat'],175);
+assert.equal(periodised.sourceCompleted,1);assert.equal(periodised.weakPoints['Back Squat'][0],'hips-first');
+assert.equal(JSON.stringify(classic),savedClassic);assert.equal(Blocks.progress(periodised,[]).completed,0);
+for(const [lifts,days] of [[['Bench Press'],3],[['Back Squat','Bench Press'],4],[['Back Squat','Bench Press','Deadlift'],4],[['Back Squat','Bench Press','Deadlift','Overhead Press'],5]]){
+ const p=Blocks.create({periodisedVersion:1,lifts,days,tms:Object.fromEntries(lifts.map(l=>[l,155]))});
+ for(let w=1;w<=12;w++){
+  const result=Blocks.prescribeWeek(p,w,[]);
+  assert.equal(result.sessions.length,Blocks.template(p,w).length);
+  assert.ok(result.sessions.every(d=>d.exercises.length&&!d.blocked),JSON.stringify({lifts,days,w}));
+  const prim=result.sessions.flatMap(d=>d.exercises.filter(e=>e.role==='primary'));
+  assert.equal(prim.length,lifts.length);assert.ok(prim.every(e=>lifts.includes(e.lift)));
+  assert.ok(prim.every(e=>e.sets.filter(s=>s.type!=='Warm-up').every(s=>s.weight%5===0)));
+  if(w===12)assert.ok(prim.every(e=>e.sets.filter(s=>s.type!=='Warm-up').length===1&&e.targetRpe<=7));
+ }
+}
+assert.equal(Blocks.phaseFor(periodised,4),'Volume');assert.equal(Blocks.phaseFor(periodised,5),'Intensification');assert.equal(Blocks.phaseFor(periodised,11),'Taper');
+const legacyBlock=Blocks.create({mode:'powerlifting',days:4,tms:{'Back Squat':175,'Bench Press':155,'Deadlift':190}});
+assert.equal(legacyBlock.weeks,14);
+console.log('AscensionX Periodised: fixed horizon, optional compounds, migration evidence isolation and legacy protection checked.');

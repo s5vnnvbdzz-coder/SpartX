@@ -9,6 +9,8 @@ on:
       - 'AscensionX2/**'
       - 'tests/core-unified-programming.test.js'
       - 'tests/core-runtime-parity.test.js'
+      - 'tests/core-architecture.test.js'
+      - 'tests/core-rest-intelligence.test.js'
       - 'scripts/build-core-runtime.cjs'
       - 'POWER/**'
       - 'tests/power-shared-core.test.js'

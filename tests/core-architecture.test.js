@@ -74,3 +74,37 @@ for(const goal of ['bodybuilding','powerbuilding']){
  if(goal==='bodybuilding')assert.ok(result.plan.filter(s=>s.week!==12).flatMap(s=>s.exercises).filter(e=>e.compound&&!e.calibration).every(e=>parseInt(e.reps,10)>=6));
 }
 console.log('CORE 1.0 experimental methodology and fatigue checks passed.');
+
+const D=C.assistance.methodologyDose;
+const spec={sets:3,min:8,targetRpe:8};
+const record=(rpe,weight=50,reps=8)=>({sets:Array.from({length:3},()=>({weight,reps,rpe,done:true}))});
+const base={cost:1,effective:5,floor:8,ceiling:14};
+const controlled=[record(8),record(8),record(8)],difficulty=[record(9.5),record(9.5)];
+assert.equal(D(spec,controlled.slice(0,2),{...base,goal:'powerlifting'}).delta,1);
+assert.equal(D(spec,controlled.slice(0,2),{...base,goal:'bodybuilding'}).delta,0);
+assert.equal(D(spec,controlled,{...base,goal:'bodybuilding'}).delta,1);
+assert.equal(D(spec,[record(8,55),record(8,52.5),record(8,50)],{...base,goal:'bodybuilding'}).delta,0,'Progressing loads should not trigger plateau volume addition');
+assert.equal(D(spec,controlled,{...base,goal:'powerlifting',intensification:true}).delta,0);
+assert.equal(D(spec,difficulty,{...base,goal:'powerlifting',intensification:true}).delta,-1);
+assert.equal(D(spec,difficulty,{...base,effective:10,goal:'bodybuilding'}).delta,-1);
+for(const goal of ['powerlifting','bodybuilding']){
+ assert.equal(D(spec,difficulty,{...base,goal,protected:true,highFatigue:true}).delta,0);
+ assert.equal(D(spec,controlled,{...base,goal,recovery:true}).delta,0);
+ assert.equal(D(spec,controlled,{...base,goal,highFatigue:true}).delta,0);
+ assert.equal(D(spec,[record(null),record(8),record(8)],{...base,goal}).delta,0);
+}
+assert.equal(C.optimisation.band('Side delts','bodybuilding','intermediate','Side delts').min,C.optimisation.band('Side delts','bodybuilding','intermediate').min+2);
+assert.equal(C.optimisation.band('Side delts','powerlifting','intermediate','Side delts').min,C.optimisation.band('Side delts','powerlifting','intermediate').min);
+const physiqueWindow=window;
+vm.runInNewContext(fs.readFileSync('assets/bodybuilding/physique-programmes.js','utf8'),{window:physiqueWindow});
+const physique=physiqueWindow.SXPhysiqueProgrammes;
+const aesthetic=physique.create({mode:'aesthetic',days:4,experience:'intermediate',priority:'Side delts'});
+assert.equal(aesthetic.config.corePolicyVersion,'1.0');
+assert.equal(aesthetic.config.musclePriority,'Side delts');
+assert.equal(aesthetic.baseline.length,48);
+assert.ok(aesthetic.baseline.every(day=>day.exercises.every(e=>!e.compound)));
+assert.equal(P.validatePlan(aesthetic.baseline,aesthetic.config,0).length,0);
+const lockedSnapshot=JSON.stringify(aesthetic.baseline);
+physique.plan(aesthetic,[]);
+assert.equal(JSON.stringify(aesthetic.baseline),lockedSnapshot);
+console.log('CORE methodology dose, priority bands, real AestheticX adapter and baseline preservation checked.');

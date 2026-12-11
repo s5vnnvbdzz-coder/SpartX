@@ -254,6 +254,55 @@ async function run(type,device){
   console.log('PASS active-draft transition protection and resumed Week 3 parity '+device);
   await context2.close();
 
+  // Reproduce the reported legacy state: SBD Week 2, OHP Week 1,
+  // no transition metadata, and a completed unlinked Smith press session.
+  const skew=cycleFixture(),skewState=JSON.parse(skew.cycle),skewLifts=[...skewState.cycle.exercises];
+  skewState.cycle.exercises.push('Overhead Press');
+  skewState.cycle.weeks=Object.fromEntries(skewState.cycle.exercises.map(l=>[l,l==='Overhead Press'?1:2]));
+  skewState.cycle.currentWeek=2;
+  skewState.logs=skewLifts.map(lift=>({cycleId:skew.id,lift,week:1,date:skew.id,setsComplete:true,sets:[{weight:100,reps:6,rpe:7,done:true}]}));
+  skew.cycle=JSON.stringify(skewState);
+  const skewHistory=JSON.parse(skew.history);
+  skewHistory.sessions.push({id:'smith-day-five',name:'OHP session',date:skew.id,exercises:[{name:'Smith Machine Shoulder Press',sets:[1,2,3].map(()=>({weight:60,reps:8,rpe:7,done:true,type:'Working Set'}))}]});
+  skew.history=JSON.stringify(skewHistory);
+  const skewContext=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await skewContext.addInitScript(values=>{
+   if(!localStorage.getItem('ascensionx_strength_v1')){
+    localStorage.setItem('ascensionx_strength_v1',values.cycle);
+    localStorage.setItem('spartx_db',values.history);
+    localStorage.setItem('sx_ascension_adaptive_v1',JSON.stringify({[values.id]:{enabled:true,days:5,focus:'strength'}}));
+   }
+  },skew);
+  const skewPage=await skewContext.newPage();
+  await skewPage.goto(BASE,{waitUntil:'load'});
+  await skewPage.waitForFunction(()=>!!window.SXAscensionPrescription&&!!window.SXAscensionAdaptive);
+  await skewPage.evaluate(()=>switchScreen('workout',{instant:true}));
+  await skewPage.locator('#sxWeekOneApply').waitFor({state:'visible'});
+  const dry=await skewPage.evaluate(()=>{
+   const P=window.SXAscensionPrescription,state=P.read(),before=JSON.stringify(state.logs),db=localStorage.getItem('spartx_db');
+   const fallback=P.previewWeekTwoAlignment(state,'',localStorage);
+   const chosen=P.previewWeekTwoAlignment(state,'smith-day-five',localStorage);
+   return {fallback:fallback.valid,chosen:chosen.valid,extension:chosen.extension,unchanged:JSON.stringify(P.read().logs)===before&&localStorage.getItem('spartx_db')===db,blocked:P.previewWeekTwoAlignment({...state,draft:{active:true}},'',localStorage).valid};
+  });
+  assert.equal(dry.fallback,true);assert.equal(dry.chosen,true);assert.equal(dry.extension.week,1);assert.equal(dry.unchanged,true);assert.equal(dry.blocked,false);
+  await skewPage.locator('#sxWeekOneSession').selectOption('smith-day-five');
+  skewPage.once('dialog',d=>d.accept());
+  await skewPage.locator('#sxWeekOneApply').click();
+  await skewPage.waitForFunction(()=>document.getElementById('sxWeekOneExtension').hidden);
+  const aligned=await skewPage.evaluate(()=>{
+   const P=window.SXAscensionPrescription,S=window.SXAscensionAdaptive,s=P.read();
+   return {weeks:s.cycle.weeks,extension:s.cycle.compoundTransition.weekOneExtension,logs:s.logs,layout:S.schedule(),history:localStorage.getItem('spartx_db'),ohp:P.build(s,'Overhead Press')};
+  });
+  assert.ok(Object.values(aligned.weeks).every(w=>w===2));
+  assert.equal(aligned.extension.sessionId,'smith-day-five');assert.deepEqual(aligned.logs,skewState.logs);
+  assert.equal(aligned.history,skew.history);
+  assert.equal(aligned.layout.slots.length,5);assert.ok(aligned.layout.slots.every(s=>s.week===2));
+  assert.equal(aligned.ohp.sets.length,3);
+  await skewPage.locator('#sxAscensionContinue').click();
+  assert.equal(await skewPage.locator('#sxAscContinueLift').inputValue(),'Back Squat');
+  assert.ok((await skewPage.locator('#sxAscContinueLift option').allTextContents()).every(t=>t.includes('Week 2')));
+  await skewContext.close();
+
   // The valid transition must work through the actual mobile editor,
   // not only through a direct engine call. Use independent synthetic storage.
   const boundary=cycleFixture(),boundaryState=JSON.parse(boundary.cycle);

@@ -59,7 +59,7 @@ const muscleAliases={
  assign('Machine Chest Press|Single-Arm Machine Chest Press','chest','triceps,shoulders');
  assign('Close-Grip Bench Press|Close-Grip Push-Up','triceps','chest,shoulders','upper_back,core');
  assign('Overhead Press|Seated Barbell Shoulder Press|Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press','shoulders','triceps,traps','core');
- assign('Machine Shoulder Press','shoulders','triceps,traps');
+ assign('Machine Shoulder Press|Smith Machine Shoulder Press','shoulders','triceps,traps');
  assign('Barbell Row|Pendlay Row|Dumbbell Row|Single-Arm Dumbbell Row','upper_back,lats','biceps,shoulders,traps','forearms,lower_back,core');
  assign('Chest-Supported Row|Seated Cable Row|Single-Arm Cable Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row','upper_back,lats','biceps,shoulders,traps','forearms');
  assign('Wide-Grip Seated Cable Row','upper_back','lats,biceps,shoulders,traps','forearms');

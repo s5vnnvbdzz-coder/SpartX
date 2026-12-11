@@ -285,3 +285,23 @@ console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and
  }
  console.log('PASS week-boundary SBD→SBD+OHP: four calendar entry weeks, primary preservation, controlled OHP, common deload, retained secondary day, no storage writes and rejection guards.');
 }
+
+{
+ const registry=window.SXExerciseIntelligence,regional=window.SXMuscleLibrary,V=window.SXVolumeIntelligence,adaptive=window.SXAscensionAdaptive;
+ const html=fs.readFileSync('index.html','utf8');
+ const storage={getItem:()=>null};
+ for(const [name,primary,original] of [['Machine Preacher Curl','Biceps','Preacher Curl'],['Machine Tricep Extension','Triceps','Triceps Pushdown (Bar)']]){
+  assert.equal(registry.get(name).equipment,'machine');
+  assert.equal(regional.primaryGroup(name),primary);
+  assert.equal(V.classify(name).primary,primary);
+  assert.equal(V.classify(name).axial,0);
+  assert.ok(html.match(new RegExp("'"+name+"'","g")).length>=2,'Exercise is in the searchable library and Arms category');
+  const plan=adaptive.prescribeSubstitution({name:original},name,2,{plannedSets:3,targetRpe:8},null,storage);
+  assert.equal(plan.sets,3);assert.equal(plan.min,10);assert.equal(plan.max,15);assert.equal(plan.targetRpe,8);assert.equal(plan.rest,75);
+  assert.ok(!plan.suggestedKg,'No unrelated load history');
+ }
+ assert.equal(registry.get('Machine Triceps Extension').name,'Machine Tricep Extension');
+ assert.equal(regional.primaryGroup('Life Fitness Biceps Curl'),'Biceps');
+ assert.equal(window.SXCore.restAdvice({name:'Machine Tricep Extension',targetRpe:8},{baseSeconds:75,completedSet:{done:true,rpe:9,reps:12}}).category,'isolation');
+ console.log('PASS machine arm exercises: canonical names, aliases, muscle exposure, equipment, substitution and rest classification.');
+}

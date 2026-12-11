@@ -131,7 +131,7 @@ function scoreCandidate(plan,cfg,start){
  }
  for(let w=begin;w<=11;w++){const sessions=plan.filter(s=>s.week===w);const a=programmeAudit(sessions);const mean=a.sets.reduce((x,y)=>x+y,0)/sessions.length;
   score+=a.sets.reduce((v,x)=>v+(x-mean)**2,0)*.13;
-  for(const [m,target] of Object.entries(targets)){const direct=a.direct[m]||0,weighted=direct+(a.indirect[m]||0)*.6;const goal=target*scale;score+=Math.max(0,goal-weighted)**2*.5+Math.max(0,weighted-goal*1.65)**2*.65;}
+  for(const [m,target] of Object.entries(targets)){const direct=a.direct[m]||0,weighted=direct+(a.indirect[m]||0)*.6;const prioritised=cfg.corePolicyVersion==='1.0'&&cfg.goal==='bodybuilding'&&cfg.musclePriority===m;const goal=target*scale+(prioritised?2:0);score+=Math.max(0,goal-weighted)**2*(prioritised?1:.5)+Math.max(0,weighted-goal*1.65)**2*.65;}
   for(const n of active){if((w-1)*cfg.days<cfg.lifts[n].added)continue;const count=sessions.filter(s=>s.exercises.some(e=>e.name===n&&e.compound)).length;const target=n==='Bench Press'&&cfg.days>=4?2:1;score+=Math.max(0,target-count)**2*12;}
  }
  for(let i=1;i<stress.length;i++){const prev=stress[i-1],now=stress[i];if(now.day-prev.day>1)continue; if(prev.axial&&now.axial)score+=18;for(const m of Object.keys(now.loads))score+=Math.max(0,Math.min(now.loads[m],prev.loads[m]||0)-1.5)**2*1.15;for(const n of now.mains)if(prev.mains.includes(n))score+=5;}
@@ -259,8 +259,12 @@ const COREStimulusFatigue=Object.freeze({
    const evidence=COREIndividualResponse.records(logs,x.name,x.secondary,level),response=COREIndividualResponse.assess(evidence),last=response.last;
    if(!last)continue;
    const muscle=role(x.name).m,min=x.compound?2:1;
+   const discipline=config.corePolicyVersion==='1.0'&&config.goal==='bodybuilding'&&!x.compound;
+   const exact=discipline?logs.slice().reverse().filter(l=>!l.skipped&&l.week<s.week&&l.week!==12&&l.completedAt).flatMap(l=>(l.exercises||[]).filter(e=>e.name===x.name&&!e.compound&&String(e.equipmentId||'')===String(x.equipmentId||'')&&e.sets===x.sets&&Number(e.targetReps)===Number(x.targetReps)&&Math.abs(Number(e.targetRpe)-x.targetRpe)<=.5).map(e=>({sets:e.actual||[]}))).slice(0,3):[];
+   const band=discipline&&sharedCORE.optimisation.band(muscle,config.goal,level,config.musclePriority);
+   const dose=band&&sharedCORE.assistance.methodologyDose({...x,min:x.targetReps},exact,{goal:'bodybuilding',cost:sharedCORE.profile(sharedName(x.name))?.axial??2,effective:(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5,floor:band.min,ceiling:band.max,intensification:s.week>=11,highFatigue:nativeWarnings.has(x.name)});
    const nativeRecovery=!x.compound&&nativeWarnings.has(x.name)&&last.full&&last.known&&last.mean>=9;
-   if(response.kind==='recovery'||nativeRecovery){
+   if((discipline?dose?.delta===-1:response.kind==='recovery')||nativeRecovery){
     const before=x.sets,priorWeight=x.weight;
     x.sets=Math.max(min,Math.min(x.sets,Math.max(min,last.count-1)));
     if(x.compound&&response.severe&&x.weight>0&&last.lastWeight>0){const anchor=Math.min(x.weight,last.lastWeight);x.weight=Math.max(2.5,floor(anchor*.95));}
@@ -273,7 +277,7 @@ const COREStimulusFatigue=Object.freeze({
    }else if(last.decision?.kind==='volume'&&!x.compound&&last.full&&last.known&&!last.miss&&!last.high&&s.week<=10&&last.count===x.sets+1&&added<1&&!addedMuscles.has(muscle)&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
     x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
     x.coreDecision={kind:'volume',reason:'Additional set tolerated at target effort. Retain the trial dose; do not increase it again without new evidence.',anchor:last.id};
-   }else if(response.kind==='plateau'&&!x.compound&&level!=='beginner'&&s.week<=10&&added<1&&!addedMuscles.has(muscle)&&!nativeRecovery&&last.decision?.kind!=='volume'&&x.sets>=last.count&&x.sets<4&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
+   }else if((discipline?dose?.delta===1:response.kind==='plateau')&&!x.compound&&level!=='beginner'&&s.week<=10&&added<1&&!addedMuscles.has(muscle)&&!nativeRecovery&&last.decision?.kind!=='volume'&&x.sets>=last.count&&x.sets<4&&s.exercises.reduce((n,e)=>n+e.sets,0)<sessionCap(config.days,config)&&(audit.direct[muscle]||0)+(audit.indirect[muscle]||0)*.5<(targets[muscle]||4)){
     x.sets++;added++;addedMuscles.add(muscle);audit.direct[muscle]=(audit.direct[muscle]||0)+1;
     x.coreDecision={kind:'volume',reason:'Three controlled plateau exposures and low estimated muscle exposure: trial one additional assistance set; reassess recovery.',anchor:last.id};
    }else if(response.kind==='hold'||response.kind==='plateau'){
@@ -316,7 +320,7 @@ function generate(config,logs=[],start=0,old=[],locked=null){const out=[];for(le
 main.sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary));const exs=[...main,...CORE.order(base,main,week).map(x=>accessoryPrescription(x,week,logs,config))];out.push({id:slot,week,day:day+1,title,phase:globalPhase(week),exercises:exs});}for(let w=1;w<=12;w++){const sessions=out.filter(s=>s.week===w);optimiseWeek(sessions,config,start,locked);CORE.stimulusFatigue.apply(sessions,config,logs,start,locked);let correction=null;
  if(config.coreOptimisation==='0.5.0'&&sharedCORE.optimisation&&w!==12){
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  correction=sharedCORE.optimisation.optimisePowerWeek(sessions,{role,cap:sessionCap(config.days,config),goal:config.goal,experience:levelKey(config.experience),week:w,start,lockedId:locked?.id,logs,lifts:config.lifts,trainingDays:plannedOffsets(config.days).map(i=>days[i]),allowedNames:Object.keys(META),prescribe:(ex,week,history)=>accessoryPrescription({name:ex.name,sets:ex.sets},week,history,config)});
+  correction=sharedCORE.optimisation.optimisePowerWeek(sessions,{role,cap:sessionCap(config.days,config),goal:config.goal,priority:config.corePolicyVersion==='1.0'?config.musclePriority:null,experience:levelKey(config.experience),week:w,start,lockedId:locked?.id,logs,lifts:config.lifts,trainingDays:plannedOffsets(config.days).map(i=>days[i]),allowedNames:Object.keys(META),prescribe:(ex,week,history)=>accessoryPrescription({name:ex.name,sets:ex.sets},week,history,config)});
   if(!correction.skipped)for(const session of sessions)if(session.id>=start&&session.id!==locked?.id){const changed=correction.sessions.find(x=>x.id===session.id);if(changed)session.exercises=changed.exercises;}
  }
  const audit=sharedWeekAudit(sessions,config,w);for(const session of sessions)if(session.id>=start&&session.id!==locked?.id)session.sharedCore={version:sharedCORE.VERSION,warnings:audit.warnings.map(x=>x.message),scheduleKnown:audit.scheduleKnown,...(correction&&!correction.skipped?{optimisation:{version:sharedCORE.optimisation.VERSION,before:correction.before,after:correction.after,changes:correction.changes.filter(x=>x.day===session.id),remaining:correction.remaining.map(x=>({code:x.code,muscle:x.muscle,day:x.day,exercises:x.exercises,evidence:x.evidence})),responseObservations:correction.response.observations}}:{})};}return out;}

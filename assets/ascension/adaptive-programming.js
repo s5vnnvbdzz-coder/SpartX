@@ -157,7 +157,7 @@
    const p=JSON.parse(raw)?.[id]||{};
    return {cycleId:id,enabled:p.enabled===true,
     focus:['strength','balanced','hypertrophy'].includes(p.focus)?p.focus:'strength',
-    days:[3,4,5].includes(Number(p.days))?Number(p.days):4};
+    days:activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4};
   }catch(_){return initial}
  }
  // A transition is stored in the cycle itself, atomically with the lift list

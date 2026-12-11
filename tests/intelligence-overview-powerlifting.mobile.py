@@ -131,6 +131,23 @@ try:
    c.querySelector('circle[data-strength-track="independent-context"]');""")
  assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
  print('PASS solid top-set trend, dashed working-set mean, context and toggle isolation',flush=True)
+ # Simulate a missing optional live-preview asset. Historical intelligence must
+ # still initialize, and its source records must remain byte-for-byte intact.
+ snapshot=run("return localStorage.getItem('spartx_db')")
+ driver.execute_cdp_cmd('Network.enable',{})
+ driver.execute_cdp_cmd('Network.setBlockedURLs',{'urls':['*/intelligence/live.js*']})
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=performance')
+ wait.until(lambda _:run("return document.getElementById('modePill').textContent.includes('CONNECTED') && document.querySelectorAll('#performanceChart circle[data-strength-track=primary]').length===2"))
+ assert run("return localStorage.getItem('spartx_db')")==snapshot
+ driver.execute_cdp_cmd('Network.setBlockedURLs',{'urls':['*/intelligence/app.js*']})
+ driver.refresh()
+ wait.until(lambda _:run("return document.getElementById('modePill').textContent.includes('LOAD ERROR')"))
+ assert run("return document.querySelector('#dataBanner button').textContent==='Retry'")
+ assert run("return localStorage.getItem('spartx_db')")==snapshot
+ driver.execute_cdp_cmd('Network.setBlockedURLs',{'urls':[]})
+ driver.refresh()
+ wait.until(lambda _:run("return document.getElementById('modePill').textContent.includes('CONNECTED')"))
+ print('PASS optional live asset failure, explicit startup error, retry recovery and unchanged workout records',flush=True)
  # A genuinely empty device must not show fictitious strength or repetitive empty cards.
  run("localStorage.removeItem('spartx_db');localStorage.removeItem('ascensionx_strength_v1')")
  driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=overview')

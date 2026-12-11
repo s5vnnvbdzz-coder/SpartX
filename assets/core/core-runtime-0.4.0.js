@@ -1061,7 +1061,8 @@ if(!window.SXAscensionPrescription){
     if(!link||link.cycleId!==cycle.created||link.lift!==exercise.name||!allowed.has(link.lift))continue;
     const week=Number(link.week);
     if(!Number.isInteger(week)||week<1||week>PLAN.length)continue;
-    const plan=PLAN[week-1],required=plan.deload?3:1+plan.backSets;
+    if(week<liftStartWeek(cycle,link.lift))continue;
+    const plan=planFor(cycle,link.lift)[week-1],required=plan.deload?3:1+plan.backSets;
     const prescribed=Array.isArray(link.plannedSets)?link.plannedSets:[];
     const completed=(Array.isArray(exercise.sets)?exercise.sets:[]).filter(x=>
      ['Working Set','Backdown Set','B'].includes(x?.type));

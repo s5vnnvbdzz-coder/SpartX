@@ -2849,6 +2849,46 @@ if(!window.SXAscensionAdaptive){
   }
   return hold('Maintain dose; progress load or repetitions first and collect comparable evidence.');
  }
+ // Final recovery gate for the four-lift, five-day AscensionX transition.
+ // Compute circular calendar distances, not just the within-week sequence.
+ // Apply AFTER coordination and volume allocation so neither can re-escalate
+ // a protected secondary exposure. Days are planned, not measured recovery.
+ function protectTransitionRecovery(slots,c,prefs,week,storage){
+  if(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||week>=6||
+     prefs.days!==5||c.lifts.length!==4)return slots;
+  const days=transitionDays(c,prefs),calendar=['MON','TUE','WED','THU','FRI','SAT','SUN'];
+  const gap=(a,b)=>((calendar.indexOf(b)-calendar.indexOf(a)+7)%7)*24;
+  const fatigue=recentMainFatigue(c,storage);
+  let limited=false;try{limited=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle?.optimisation?.recovery==='limited'}catch(_){}
+  for(let i=c.lifts.length;i<slots.length;i++){
+   const slot=slots[i],day=days[i];
+   slot.exercises=slot.exercises.flatMap(e=>{
+    const name=norm(e.name),squat=/^(?:back|pause|paused|tempo|front|box|safetybar)squat$/.test(name),
+     bench=/^(?:benchpress|pausedbenchpress|closegripbenchpress|spotopress|pinbenchpress)$/.test(name);
+    const hinge=/^(?:deadlift|romaniandeadlift|stifflegdeadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift|rackpull|pausedromaniandeadlift|goodmorning)$/.test(name);
+    // Do not let weak-point coordination add another axial hinge on Day 5.
+    if(hinge)return [];
+    if(!squat&&!bench)return [e];
+    const lift=squat?'Back Squat':'Bench Press',region=squat?'lower':'upper',targetDay=days[c.lifts.indexOf(lift)];
+    const nextHours=gap(day,targetDay),previousPressHours=bench&&c.lifts.includes('Overhead Press')?gap(days[c.lifts.indexOf('Overhead Press')],day):null;
+    if(limited||fatigue[region]||nextHours<=24)return [];
+    if(nextHours>72&&(previousPressHours===null||previousPressHours>48))return [e];
+    // Starting caps, deliberately below the normal assistance dose. When
+    // the next week gets heavy, reduce the dose rather than chase volume.
+    const pct=squat?(week<=2?55:week===3?50:week===4?45:40):(week<=2?60:week===3?55:week===4?50:45);
+    const tm=currentTrainingMax(lift,storage),cap=tm>0?Math.floor(tm*pct/100/2.5)*2.5:null;
+    const current=Number(e.suggestedKg),reps=squat?3:5;
+    return [{...e,sets:Math.min(2,e.sets),min:reps,max:reps,targetReps:reps,targetRpe:6,rir:4,
+     suggestedKg:cap>0?(current>0?Math.min(current,cap):cap):null,tmPercent:null,
+     weakPointTechnique:true,weakPointAdaptive:false,coordinatedSecondary:true,
+     recoveryGuard:{version:1,nextHours,previousPressHours,capPercent:pct,planned:true},
+     reason:e.reason+' Cross-week recovery guard: '+nextHours+'h planned to next '+lift+
+      (previousPressHours!==null?'; '+previousPressHours+'h after OHP':'')+
+      '. Technique only; maximum two sets at RPE 6 and '+pct+'% TM. Reduce or omit if recovery is poor.'}];
+   });
+  }
+  return slots;
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
@@ -2860,7 +2900,7 @@ if(!window.SXAscensionAdaptive){
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -2907,7 +2947,7 @@ if(!window.SXAscensionAdaptive){
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
+  return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read

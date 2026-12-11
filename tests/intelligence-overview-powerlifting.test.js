@@ -176,3 +176,33 @@ test('six comparable points per lift across two cycles, excluding deload and rep
  const result=E.analyse(E.normalizeSessions(logs),0,Date.parse('2025-02-20'));
  for(const lift of lifts){const x=result.strength[lift];assert.equal(x.trendRecords.length,6);assert.equal(x.cycleCoverage[0].weeks.length,5);assert.equal(x.cycleCoverage[1].weeks.length,1);assert.equal(x.allRecords.filter(r=>r.excludedReason).length,1);assert.equal(x.latest.set.weight,152);assert.equal(x.latest.set.rpe,7);}
 });
+
+test('dual trend uses completed designated top sets and excludes unrelated or incomplete sets',()=>{
+ const w={};vm.runInNewContext(fs.readFileSync('intelligence/engine.js','utf8'),{window:w});const E=w.SXEngine;
+ const c1='2025-01-01T00:00:00Z',c2='2025-02-12T00:00:00Z';
+ const set=(type,weight,reps,done=true)=>({type,weight,reps,done,rpe:8});
+ const main=(id,date,cycleId,week,sets)=>({id,date,exercises:[{name:'Bench Press',ascensionLink:{cycleId,week,lift:'Bench Press',plannedSets:[{weight:150,reps:2}]},sets}]});
+ const workouts=[
+  main('one','2025-01-01',c1,1,[set('Warm Up',190,2),set('Top Set',150,2),set('Back-off 1',155,3),set('Back Down 2',130,4),set('Back Down 3',200,2,false),set('Drop Set',180,3)]),
+  main('unfinished','2025-01-08',c1,2,[set('Top Set',160,2,false),set('Working Set',140,4),set('Back Down 1',145,3)]),
+  main('deload','2025-02-05',c1,6,[set('Top Set',80,5),set('Back Down 1',70,5)]),
+  main('two','2025-02-12',c2,1,[set('Top Set',155,2)]),
+  {id:'support',date:'2025-02-13',exercises:[{name:'Bench Press',sxPowerbuildingSupport:{cycleId:c2,week:1,plannedSets:2},sets:[set('Top Set',180,2),set('Back Down 1',160,3)]}]},
+  {id:'independent',date:'2025-02-14',exercises:[{name:'Bench Press',sets:[set('Working Set',190,2)]}]}
+ ];
+ const original=JSON.stringify(workouts),a=E.analyse(E.normalizeSessions(workouts),0,Date.parse('2025-03-01')).strength['Bench Press'];
+ assert.equal(JSON.stringify(workouts),original);
+ assert.equal(a.trendRecords.length,2);
+ assert.equal(a.trendRecords[0].max,160);
+ assert.equal(a.trendRecords[0].topSource,'designated');
+ assert.equal(a.trendRecords[0].workingSets.length,3);
+ assert.equal(a.combinedRecords.length,1);
+ assert.equal(a.combinedRecords[0].max,159.3);
+ assert.equal(a.latest.max,165.3);
+ assert.equal(a.best,165.3);
+ assert.equal(a.tracks.deload.length,1);assert.equal(a.tracks.support.length,1);
+ const standalone=E.analyse([{id:'legacy',date:'2025-01-01',exercises:[{name:'Bench Press',sets:[set('Working Set',100,5),set('Working Set',110,3),set('Back-off',120,3)]}]}],0,Date.parse('2025-03-01')).strength['Bench Press'];
+ assert.equal(standalone.latest.set.weight,110);assert.equal(standalone.latest.topSource,'legacy-working');
+ const fallback=E.analyse([],0,Date.parse('2025-03-01'),[{id:'old',cycleId:c1,week:1,lift:'Bench Press',date:'2025-01-01',setsComplete:true,sets:[{label:'Top set',weight:150,reps:2,done:true},{label:'Back-off 1',weight:155,reps:3,done:true}]}]).strength['Bench Press'];
+ assert.equal(fallback.latest.max,160);assert.equal(fallback.combinedRecords[0].max,165.3);
+});

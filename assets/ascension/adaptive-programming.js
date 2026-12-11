@@ -145,7 +145,7 @@
    const x=JSON.parse(storage.getItem(CYCLE_KEY)||'null'),c=x?.cycle;
    if(!c||typeof c.created!=='string'||!Number.isFinite(Date.parse(c.created)))return null;
    const lifts=(Array.isArray(c.exercises)?c.exercises:[]).filter(l=>LIFTS.includes(l));
-   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[]}:null;
+   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null}:null;
   }catch(_){return null}
  }
  function read(id,storage=global.localStorage){
@@ -1078,6 +1078,38 @@
   }
   return slots;
  }
+ // Shared discipline-specific dose policy. Actual, comparable exposure is required;
+ // no automatic primary, technical, fixed-RDL or recovery prescriptions are changed.
+ function methodologyDose(spec={},observations=[],options={}){
+  const count=Number(spec.sets),target=Number(spec.targetRpe),reps=Number(spec.min),goal=options.goal;
+  const hold=reason=>({sets:count,delta:0,reason,status:'hold'});
+  if(!['powerlifting','bodybuilding','powerbuilding'].includes(goal)||!Number.isInteger(count)||count<2||
+     !Number.isFinite(target)||target<6||target>9||!Number.isInteger(reps)||reps<1||
+     options.protected||options.recovery||options.locked)return hold('Protected or insufficient prescription.');
+  const recent=observations.slice(0,3);
+  const comparable=recent.filter(o=>Array.isArray(o.sets)&&o.sets.length===count&&o.sets.every(s=>
+    s&&s.done!==false&&s.weight!==''&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&
+    s.rpe!==''&&s.rpe!=null&&Number(s.rpe)>=6&&Number(s.rpe)<=10));
+  const hard=o=>o.sets.some(s=>Number(s.reps)<reps||Number(s.rpe)>=Math.min(9.5,target+1.5));
+  const controlled=o=>o.sets.every(s=>Number(s.reps)>=reps&&Number(s.rpe)<=target+.25);
+  const equalDose=(a,b)=>a.sets.every((s,i)=>Number(s.weight)===Number(b.sets[i].weight));
+  const pair=comparable.length>=2&&comparable[0]===recent[0]&&comparable[1]===recent[1];
+  const early=!options.intensification;
+  if(pair&&hard(recent[0])&&hard(recent[1])&&count>2&&(options.highFatigue||options.intensification||options.effective-1>=options.floor))
+   return {sets:count-1,delta:-1,status:'recovery',reason:'Two difficult complete exposures; trial one fewer assistance set within coverage limits.'};
+  const stable=comparable.length===3&&recent.every(controlled)&&recent.every(o=>equalDose(o,recent[0]))&&
+   recent.every(o=>o.sets.every((s,i)=>Number(s.reps)===Number(recent[0].sets[i].reps)))&&
+   Math.abs(recent[0].sets.reduce((n,s)=>n+Number(s.rpe),0)-recent[2].sets.reduce((n,s)=>n+Number(s.rpe),0))/count<.5;
+  const room=Number.isFinite(options.effective)&&Number.isFinite(options.floor)&&Number.isFinite(options.ceiling)&&
+    options.effective<options.floor&&options.effective+1<=options.ceiling&&count<4&&Number(options.cost)<2;
+  if(room&&!options.highFatigue&&options.allowIncrease!==false){
+   if(goal==='powerlifting'&&early&&pair&&recent.slice(0,2).every(controlled))
+    return {sets:count+1,delta:1,status:'coverage',reason:'Low assistance coverage with two controlled exposures; trial one low-fatigue set.'};
+   if(goal!=='powerlifting'&&early&&stable)
+    return {sets:count+1,delta:1,status:'hypertrophy-trial',reason:'Three stable comparable exposures and low stimulus estimate; trial one set, then reassess.'};
+  }
+  return hold('Maintain dose; progress load or repetitions first and collect comparable evidence.');
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
@@ -1117,11 +1149,17 @@
    const hard=full&&records.every(r=>r.sets.some(s=>Number(s.rpe)>=Math.max(9,Number(e.targetRpe)+1.5)));
    const insufficient=effective<band.min;
    const baseline=e.sets;
-   if(hard&&(fatigue[region]||effective>=band.min||w>=4))e.sets=2;
-   else if(w<=3&&e.cost<2&&e.sets===3&&insufficient&&low&&!fatigue[region])e.sets=4;
-   const why=e.sets>baseline?'Below weekly starting range with two controlled prior exposures; add one low-fatigue set.':
+   if(c.corePolicyVersion==='1.0'){
+    const history=exerciseHistory(e.name,c.id,w,storage,String(rule?.equipmentId||'')).slice(0,3);
+    const decision=methodologyDose(e,history,{goal:'powerlifting',cost:e.cost,effective,floor:band.min,ceiling:band.max,highFatigue:!!fatigue[region],intensification:w>=4});
+    e.sets=decision.sets;e.methodologyDecision=decision;
+   }else{
+    if(hard&&(fatigue[region]||effective>=band.min||w>=4))e.sets=2;
+    else if(w<=3&&e.cost<2&&e.sets===3&&insufficient&&low&&!fatigue[region])e.sets=4;
+   }
+   const why=e.methodologyDecision?.reason||(e.sets>baseline?'Below weekly starting range with two controlled prior exposures; add one low-fatigue set.':
     e.sets<baseline?'Repeated high effort plus fatigue or sufficient exposure; reduce accessory sets.':
-    'Keep the normal assistance allocation; no automatic extra set without evidence.';
+    'Keep the normal assistance allocation; no automatic extra set without evidence.');
    e.volumeEvidence={muscle:info.primary,weeklyEffective:effective,targetRange:[band.min,band.max],previousExposures:records.length,controlled:low,highEffort:hard};
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
@@ -1580,7 +1618,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

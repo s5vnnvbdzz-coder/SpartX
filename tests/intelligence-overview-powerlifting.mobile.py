@@ -94,7 +94,7 @@ try:
  # Verify the rendered chart with actual prescribed, support and independent sets.
  run("""
    const cycleId='2026-11-01T09:00:00.000Z';
-   const session=(id,days,weight,reps,link)=>({id,date:new Date(Date.now()-days*86400000).toISOString(),name:id,exercises:[{name:'Bench Press',...link,sets:[{type:'Working Set',weight,reps,rpe:8,done:true}]}]});
+   const session=(id,days,weight,reps,link)=>({id,date:new Date(Date.now()-days*86400000).toISOString(),name:id,exercises:[{name:'Bench Press',...link,sets:[{type:'Top Set',weight,reps,rpe:8,done:true},...(id.startsWith('Main')?[{type:'Back Down 1',weight:weight-10,reps:5,rpe:7,done:true}]:[])]}]});
    const main=(week,weight,reps)=>({ascensionLink:{cycleId,lift:'Bench Press',week,plannedSets:[{weight,reps}]}});
    const support={sxPowerbuildingSupport:{cycleId,week:2,day:'SAT',plannedSets:3}};
    localStorage.setItem('spartx_db',JSON.stringify({sessions:[
@@ -107,21 +107,30 @@ try:
    ]}));
  """)
  driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=performance')
- wait.until(lambda _:run("return document.querySelectorAll('#performanceChart circle[data-strength-track]').length===6"))
+ wait.until(lambda _:run("return document.querySelectorAll('#performanceChart circle[data-strength-track]').length===4"))
  assert run("""const c=document.getElementById('performanceChart');
-  return c.querySelectorAll('path[data-strength-track="primary"]').length===1 &&
-   c.querySelectorAll('path[data-strength-track="support"]').length===1 &&
-   !c.querySelector('path[data-strength-track="deload"]') &&
-   c.querySelector('circle[data-strength-track="independent"]') &&
-   c.textContent.includes('Programmed main lift') && c.textContent.includes('Assistance / support') &&
-   c.textContent.includes('Independent workouts') && c.textContent.includes('Deload');
+  return c.querySelector('path[data-strength-track="primary"]').getAttribute('stroke-dasharray')==='' &&
+   c.querySelector('path[data-strength-track="combined"]').getAttribute('stroke-dasharray')==='6 5' &&
+   !c.querySelector('[data-strength-track="support"]') &&
+   !c.querySelector('[data-strength-track="deload"]') &&
+   !c.querySelector('[data-strength-track="independent-context"]') &&
+   c.textContent.includes('Top sets') && c.textContent.includes('Top + back-off sets (mean)');
  """)
  assert run("""const c=document.getElementById('performanceChart');
   return [...c.querySelectorAll('circle[data-strength-track="primary"] title')].some(t=>t.textContent.includes('140 kg estimated 1RM')) &&
-   [...c.querySelectorAll('circle[data-strength-track="support"] title')].some(t=>t.textContent.includes('144 kg estimated 1RM'));
+   [...c.querySelectorAll('circle[data-strength-track="combined"] title')].some(t=>t.textContent.includes('Mean 134.2 kg'));
  """)
  assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
- print('PASS separate strength chart tracks and main-lift-only target estimate',flush=True)
+ run("document.getElementById('sxCombinedToggle').click()")
+ assert run("return !document.querySelector('#performanceChart [data-strength-track=combined]')")
+ run("document.getElementById('sxContextToggle').click()")
+ assert run("""const c=document.getElementById('performanceChart');
+  return c.querySelectorAll('circle[data-strength-track="support"]').length===2 &&
+   !c.querySelector('path[data-strength-track="support"]') &&
+   c.querySelector('circle[data-strength-track="deload"]') &&
+   c.querySelector('circle[data-strength-track="independent-context"]');""")
+ assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
+ print('PASS solid top-set trend, dashed working-set mean, context and toggle isolation',flush=True)
  # A genuinely empty device must not show fictitious strength or repetitive empty cards.
  run("localStorage.removeItem('spartx_db');localStorage.removeItem('ascensionx_strength_v1')")
  driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=overview')

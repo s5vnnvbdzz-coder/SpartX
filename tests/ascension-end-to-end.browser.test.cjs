@@ -171,6 +171,27 @@ async function run(type,device){
    await modal.waitFor({state:'visible'});
    assert.equal(await modal.locator('h2').textContent(),title);
    assert.equal(await modal.locator('.sx-po-phase').count(),segments);
+   // Verify every glyph remains visible on ONE line, even on a narrow phone.
+   const originalViewport=page2.viewportSize();
+   for(const width of [320,375,390,430]){
+    await page2.setViewportSize({width,height:originalViewport.height});
+    const geometry=await modal.locator('.sx-po-timeline').evaluate(t=>{
+     const bounds=t.getBoundingClientRect();
+     return [...t.querySelectorAll('.sx-po-phase')].map(el=>{
+      const box=el.getBoundingClientRect(),range=document.createRange();
+      range.selectNodeContents(el);
+      const rects=[...range.getClientRects()];
+      return {text:el.textContent,lines:rects.length,contained:rects.every(r=>r.left>=box.left-1&&r.right<=box.right+1),inTimeline:box.left>=bounds.left-1&&box.right<=bounds.right+1};
+     });
+    });
+    for(const g of geometry){
+     assert.equal(g.lines,1,title+' '+width+'px: '+g.text+' wrapped');
+     assert.ok(g.contained,title+' '+width+'px: '+g.text+' clipped');
+     assert.ok(g.inTimeline,title+' '+width+'px: '+g.text+' overflows timeline');
+    }
+   }
+   await page2.setViewportSize(originalViewport);
+
    assert.equal(await page2.evaluate(()=>document.documentElement.classList.contains('sx-modal-open')&&window.SXModalViewport.isOpen()),true);
    assert.equal(await page2.evaluate(()=>document.querySelector('.screen.active')?.id),'workout');
    assert.equal(await page2.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden');

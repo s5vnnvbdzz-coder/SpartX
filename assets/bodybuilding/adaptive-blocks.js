@@ -7,6 +7,15 @@ const PL=[
 [72.5,6,67.5,3,6,7],[75,6,70,4,6,7],[77.5,5,72.5,4,5,7.5],[80,5,75,4,5,8],[77.5,4,70,2,4,7],
 [82.5,4,75,3,4,7],[85,3,77.5,3,3,7.5],[87.5,3,80,3,3,8],[90,2,82.5,3,2,8],[92.5,1,85,2,2,8.5],
 [92.5,1,82.5,2,2,8],[95,1,85,2,1,8.5],[72.5,2,65,1,2,6],[87.5,1,0,0,0,8]];
+// Fixed twelve-week horizon. Recovery/taper and assessment never extend it.
+const PL12=[[75,6,70,3,6,7],[77.5,5,72.5,4,5,7],[80,5,75,4,5,7.5],[70,5,65,2,5,6.5],[85,4,77.5,3,4,7.5],[87.5,3,80,3,3,8],[92.5,2,82.5,3,3,8],[90,2,77.5,2,3,7.5],[95,1,85,2,2,8],[100,1,87.5,2,2,8.5],[85,1,70,1,2,6.5],[87.5,1,0,0,0,7]];
+const modern=p=>p?.periodisedVersion===1;
+const selected=p=>modern(p)?p.lifts:LIFTS;
+const allLifts=[...LIFTS,'Overhead Press'];
+const roundFor=(p,n)=>modern(p)?Math.max(20,Math.round(n/5)*5):round(n);
+const phaseFor=(p,w)=>modern(p)?(w<=4?'Volume':w<=8?'Intensification':w<=10?'Peak':w===11?'Taper':'Assessment'):phase(p.mode,w);
+const recoveryFor=(p,w)=>modern(p)?[4,11].includes(w):recovery(p.mode,w);
+const testFor=(p,w)=>p.mode==='powerlifting'&&w===p.weeks&&w===(modern(p)?12:14);
 const PB=[
 [70,6,65,3,8,7],[72.5,6,67.5,3,8,7],[75,6,70,3,6,7.5],[65,5,60,2,5,6],
 [77.5,5,70,3,6,7],[80,4,72.5,3,6,7.5],[82.5,3,75,3,5,8],[70,4,65,2,5,6],
@@ -29,6 +38,13 @@ const posterior=[a('Lying Leg Curl',3,10,15),a('Lat Pulldown',3,8,12),a('45° Ba
 const choices={'Bench Press':['Paused Bench Press','Close-Grip Bench Press'],'Back Squat':['Pause Squat','Tempo Squat'],'Deadlift':['Paused Deadlift','Tempo Deadlift']};
 function template(p,w){
  const pb=p.mode==='powerbuilding',test=!pb&&w===14;
+ if(modern(p)){
+  const lifts=selected(p),ids={'Bench Press':'bench','Back Squat':'squat','Deadlift':'deadlift','Overhead Press':'ohp'};
+  const days=lifts.map(l=>({id:ids[l],name:l+(testFor(p,w)?' Assessment':''),exercises:[primary(l)]}));
+  if(testFor(p,w))return days;
+  for(let i=days.length;i<p.days;i++)days.push({id:'support-'+(i+1),name:'Support '+(i-lifts.length+1),exercises:[]});
+  return days;
+ }
  if(test)return ['Bench Press','Back Squat','Deadlift'].map((lift,i)=>({id:['bench','squat','deadlift'][i],name:lift+' Retest',exercises:[primary(lift)]}));
  const days=[
  {id:'bench',name:'Bench & Upper',exercises:[primary('Bench Press'),...upper.slice(0,3),upper[4]]},
@@ -50,6 +66,13 @@ function template(p,w){
  return days.map(day=>({...day,exercises:day.exercises.filter(e=>e.role==='primary'||!p.excluded.includes(norm(e.name))).filter(e=>pb||w<11||e.role!=='secondary')}));
 }
 function create(o){
+ if(o?.periodisedVersion===1){
+  const lifts=allLifts.filter(l=>Array.isArray(o.lifts)&&o.lifts.includes(l));
+  if(!lifts.length||![3,4,5].includes(Number(o.days))||lifts.length>Number(o.days))throw Error('Choose at least one compound and enough training days (3–5).');
+  const tms={};for(const l of lifts){const n=num(o.tms?.[l]);if(!(n>=25&&n<=600))throw Error('Enter a valid training max for '+l);tms[l]=n;}
+  const weakPoints=Object.fromEntries(lifts.map(l=>[l,Array.isArray(o.weakPoints?.[l])?o.weakPoints[l].filter(x=>typeof x==='string'):typeof o.weakPoints?.[l]==='string'?[o.weakPoints[l]]:[]]));
+  return {id:uid(),mode:'powerlifting',periodisedVersion:1,days:Number(o.days),weeks:12,lifts,tms,technique:{},weakPoints,trainingDays:[],experience:o.experience||'experienced',lowReadiness:o.readiness==='limited',coreVersion:5,excluded:[],paused:[],sourceCycleId:o.sourceCycleId||null,sourceCompleted:o.sourceCompleted||0,createdAt:new Date().toISOString()};
+ }
  if(!['powerlifting','powerbuilding'].includes(o?.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a training system and 3–5 days.');
  const tms={};for(const lift of LIFTS){const n=num(o.tms?.[lift]);if(!(n>=25&&n<=600))throw Error('Enter a valid training max for '+lift+'.');tms[lift]=round(n);}
  const technique={},weakPoints={};for(const lift of LIFTS){
@@ -86,7 +109,7 @@ function evidence(p,lift,history,before){
  const found=new Map();
  for(const s of history||[])for(const ex of s.exercises||[]){
  const l=ex.programmeLink,w=Number(l?.week);
- if(!(w>=1&&w<before)||l?.role!=='primary'||l.lift!==lift||!matches(ex,p.id,w,l.dayId,lift)||recovery(p.mode,w)||p.mode==='powerlifting'&&w>=13)continue;
+ if(!(w>=1&&w<before)||l?.role!=='primary'||l.lift!==lift||!matches(ex,p.id,w,l.dayId,lift)||recoveryFor(p,w)||p.mode==='powerlifting'&&w>=(modern(p)?11:13))continue;
  const top=(ex.sets||[]).find(x=>/^top set$/i.test(x.type||''));
  if(!validRpe(top)||!(num(l.targetRpe)>=6&&num(l.targetRpe)<=9)||!(num(l.prescribedReps)>=1)||!(num(l.prescribedKg)>0))continue;
  // Require the actual primary exposure, not a substituted or duplicate workout.
@@ -104,21 +127,21 @@ function trainingMax(p,lift,history,before){
  const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
  const strong=eligible&&core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).strong;
  const moderate=eligible&&prior?.eligible&&prior.week===e.week-1;
- if(hard){tm=Math.max(round(p.tms[lift]*.85),tm-2.5);reason='Difficult exposure: reduced training reference and review recovery.';}
- else if((strong||moderate)&&!(p.mode==='powerlifting'&&e.week>=11)){tm=Math.min(tm+2.5,round(p.tms[lift]*1.10));reason='Earned conservative increase from '+(strong?'extra reps at lower effort.':'two consecutive low-effort exposures.');}
+ if(hard){tm=Math.max(roundFor(p,p.tms[lift]*.85),tm-(modern(p)?5:2.5));reason='Difficult exposure: reduced training reference and review recovery.';}
+ else if((strong||moderate)&&!(p.mode==='powerlifting'&&e.week>=(modern(p)?9:11))){tm=Math.min(tm+(modern(p)?5:2.5),roundFor(p,p.tms[lift]*1.10));reason='Earned conservative increase from '+(strong?'extra reps at lower effort.':'two consecutive low-effort exposures.');}
  else reason='Retain training reference; continue planned progression.';
  prior={eligible:eligible&&!hard,week:e.week};last=e;
  }
  return {tm,reason,last};
 }
 function warmups(top,p,w,lift){
- if(p?.coreVersion===4&&lift)return core.warmup(lift,top,{effortWeek:p.mode==='powerlifting'?(w<=4?Math.min(w,3):w<=8?4:5):Math.min(3,(w-1)%4+1),recovery:recovery(p.mode,w),step:2.5,oneRM:p.tms[lift]/.95}).filter(s=>s.weight>=20).map(s=>({...s,type:'Warm-up'}));
+ if([4,5].includes(p?.coreVersion)&&lift)return core.warmup(lift,top,{effortWeek:p.mode==='powerlifting'?(w<=4?Math.min(w,3):w<=8?4:5):Math.min(3,(w-1)%4+1),recovery:recoveryFor(p,w),step:modern(p)?5:2.5,oneRM:p.tms[lift]/.95}).filter(s=>s.weight>=20).map(s=>({...s,type:'Warm-up'}));
  const vals=[.45,.6,.75,.87].map(x=>Math.round(top*x/5)*5).filter(x=>x>=20&&x<top);
  return [...new Set(vals)].map((weight,i)=>({weight,reps:[5,3,2,1][i],type:'Warm-up'}));
 }
 function accessory(p,e,w,history){
  let kg=0,suggestion='',sets=e.sets,rir=e.rir;
- const pb=p.mode==='powerbuilding',rec=recovery(p.mode,w);
+ const pb=p.mode==='powerbuilding',rec=recoveryFor(p,w);
  if(rec){sets=Math.max(1,Math.ceil(sets*.5));rir=4;}
  else if(!pb&&w>=11){sets=1;rir=4;}
  else if(!pb&&w>=6){sets=Math.min(2,sets);rir=Math.max(2,rir);}
@@ -136,7 +159,7 @@ function accessory(p,e,w,history){
 function prescribeBase(p,w,dayId,history=[]){
  if(!p||!Number.isInteger(w)||w<1||w>p.weeks)return null;
  const day=template(p,w).find(d=>d.id===dayId);if(!day)return null;
- const rec=recovery(p.mode,w),row=(p.mode==='powerlifting'?PL:PB)[w-1];
+ const rec=recoveryFor(p,w),row=(modern(p)?PL12:p.mode==='powerlifting'?PL:PB)[w-1];
  const exercises=day.exercises.map(e=>{
  if(!e.role)return accessory(p,e,w,history);
  const t=trainingMax(p,e.lift,history,w),tm=t.tm;
@@ -146,29 +169,29 @@ function prescribeBase(p,w,dayId,history=[]){
  return {...e,targetRpe:rec?6:7,repsMin:rec?4:5,repsMax:rec?4:5,rest:180,reason:'Submaximal technique exposure; no primary TM feedback.',sets:[...warmups(kg,p,w,e.lift),...Array.from({length:rec?1:2},()=>({weight:kg,reps:rec?4:5,type:'Working Set'}))]};
  }
  const [pct,reps,bpct,count,breps,rpe]=row;
- const test=p.mode==='powerlifting'&&w===14;
+ const test=testFor(p,w);
  // Retest uses a conservative opening single; no automatic maximal attempt.
  const ref=test?Math.min(tm,t.last?.estimate||tm):tm;
- let kg=round(ref*pct/100);
+ let kg=roundFor(p,ref*pct/100);
  // An unusually hard prior set must not lead to a larger upcoming load.
- if(t.last&&t.last.week===w-1&&(num(t.last.top.rpe)>t.last.target+1||num(t.last.top.reps)<t.last.reps))kg=Math.min(kg,round(num(t.last.top.weight)*.975));
- const back=bpct?Math.min(round(tm*bpct/100),kg):0;
+ if(t.last&&t.last.week===w-1&&(num(t.last.top.rpe)>t.last.target+1||num(t.last.top.reps)<t.last.reps))kg=Math.min(kg,roundFor(p,num(t.last.top.weight)*.975));
+ const back=bpct?Math.min(roundFor(p,tm*bpct/100),kg):0;
  return {...e,tm,reason:t.reason+(focus?' Technique focus: '+focus.cue:''),targetRpe:rpe,repsMin:reps,repsMax:reps,rest:180,prescribedKg:kg,prescribedReps:reps,
  sets:[...warmups(kg,p,w,e.lift),{weight:kg,reps,type:'Top Set'},...Array.from({length:count},()=>({weight:back,reps:breps,type:'Backdown Set'}))]};
  });
  const blocked=exercises.some(e=>p.paused.includes(norm(e.lift||e.name))||p.paused.includes(norm(e.name))||e.role==='primary'&&p.excluded.includes(norm(e.name)));
- return {...day,week:w,phase:phase(p.mode,w),recovery:rec,blocked,exercises};
+ return {...day,week:w,phase:phaseFor(p,w),recovery:rec,blocked,exercises};
 }
 // The long-block methodology owns its main lifts. The original AscensionX
 // planner owns assistance selection, loading, technique and coverage.
 function inheritAssistance(p,w,sessions,history){
- const pb=p.mode==='powerbuilding',rec=recovery(p.mode,w);
- if(![3,4].includes(p.coreVersion)||!pb&&w===14||!pb&&w>=11&&!rec)return {sessions,inherited:null};
+ const pb=p.mode==='powerbuilding',rec=recoveryFor(p,w);
+ if(![3,4,5].includes(p.coreVersion)||testFor(p,w)||!pb&&w>=11&&!rec)return {sessions,inherited:null};
  const effortWeek=rec?6:pb?((w-1)%4)+1:w<=4?Math.min(3,w):w<=8?4:5;
- const tms=Object.fromEntries(LIFTS.map(l=>[l,trainingMax(p,l,history,w).tm]));
+ const tms=Object.fromEntries(selected(p).map(l=>[l,trainingMax(p,l,history,w).tm]));
  const primaryCounts=Object.fromEntries(sessions.flatMap(d=>d.exercises.filter(e=>e.role==='primary').map(e=>[e.lift,core.workingCount(e)])));
  let equipment={};try{equipment=root.SXAscensionAdaptive?.equipmentRules?.(root.localStorage)||{}}catch(_){}
- const inherited=core.inheritedSupport({goal:p.mode,days:p.days,week:w,effortWeek,tms,primaryCounts,programmeId:p.id,weakPoints:p.weakPoints,lowReadiness:p.lowReadiness},history,equipment);
+ const inherited=core.inheritedSupport({goal:p.mode,days:p.days,week:w,effortWeek,tms,...(modern(p)?{lifts:selected(p)}:{}),primaryCounts,programmeId:p.id,weakPoints:p.weakPoints,lowReadiness:p.lowReadiness},history,equipment);
  function convert(e,lift,day){
   const parent=e.sourceLift==='Support'?(/squat/i.test(e.name)?'Back Squat':/bench/i.test(e.name)?'Bench Press':null):lift;
   const technique=Boolean(e.weakPointTechnique||e.deloadSupport||e.name==='Bench Press'&&parent==='Bench Press'||e.name==='Pause Squat'&&parent==='Back Squat');
@@ -181,7 +204,7 @@ function inheritAssistance(p,w,sessions,history){
  const mapped=sessions.map(d=>{
   const primary=d.exercises.find(e=>e.role==='primary'),lift=primary?.lift;
   const slot=lift?inherited.slots.find(s=>s.lift===lift):inherited.slots.filter(s=>!s.lift)[support++];
-  if(!slot||rec&&!primary)return d;
+  if(!slot||rec&&!primary&&!modern(p))return d;
   let extra=slot.exercises.filter(e=>!p.excluded.includes(norm(e.name))).map(e=>convert(e,lift,d));
   // Preserve a user-selected secondary bench in the three-day methodology
   // if the inherited plan has no equivalent exposure; avoid duplicate
@@ -189,7 +212,7 @@ function inheritAssistance(p,w,sessions,history){
   if(lift==='Back Squat'&&p.days===3&&!rec&&!extra.some(e=>e.lift==='Bench Press'))extra=[...d.exercises.filter(e=>e.role==='secondary'&&e.lift==='Bench Press'),...extra];
   // The original three-lift planner uses squat/bench/deadlift then support.
   // Keep additional support conservative where the actual dates are unknown.
-  if(!primary){const schedule=p.trainingDays||[],dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6},i=sessions.indexOf(d);const closeLower=sessions.some((s,j)=>s.exercises.some(e=>e.role==='primary'&&['Back Squat','Deadlift'].includes(e.lift))&&[0,1,6].includes((dow[schedule[i]]-dow[schedule[j]]+7)%7));if(schedule.length!==sessions.length||closeLower||p.lowReadiness)extra=extra.filter(e=>e.lift!=='Back Squat');}
+  if(!primary&&!modern(p)){const schedule=p.trainingDays||[],dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6},i=sessions.indexOf(d);const closeLower=sessions.some((s,j)=>s.exercises.some(e=>e.role==='primary'&&['Back Squat','Deadlift'].includes(e.lift))&&[0,1,6].includes((dow[schedule[i]]-dow[schedule[j]]+7)%7));if(schedule.length!==sessions.length||closeLower||p.lowReadiness)extra=extra.filter(e=>e.lift!=='Back Squat');}
   if(!primary&&!extra.length)return d;
   const exercises=[...d.exercises.filter(e=>e.role==='primary'),...extra];
   const blocked=d.blocked||exercises.some(e=>p.paused.includes(norm(e.lift||e.name))||p.paused.includes(norm(e.name)));
@@ -200,8 +223,9 @@ function inheritAssistance(p,w,sessions,history){
 function prescribeWeek(p,w,history=[]){
  const baseline=template(p,w).map(d=>prescribeBase(p,w,d.id,history)).filter(Boolean);
  const {sessions,inherited}=inheritAssistance(p,w,baseline,history);
- const result=core.optimiseWeek(sessions,history,{goal:p.mode,programmeId:p.id,week:w,experience:p.experience,trainingDays:p.trainingDays,lowReadiness:p.lowReadiness,recovery:recovery(p.mode,w)||p.mode==='powerlifting'&&w>=11,assessment:p.mode==='powerlifting'&&w===14,enabled:[2,3,4].includes(p.coreVersion),allowIncrease:p.mode==='powerbuilding'||w<=4,maxSets:4});
- return {...result,inherited,blockReview:core.reviewBlock(history,{programmeId:p.id,beforeWeek:w,lowReadiness:p.lowReadiness}),architecture:core.architecture.audit(result.sessions,{requiredLifts:LIFTS,maxVariations:2,allowEmpty:recovery(p.mode,w)})};
+ const usable=modern(p)?sessions.filter(d=>d.exercises.length):sessions;
+ const result=core.optimiseWeek(usable,history,{goal:p.mode,programmeId:p.id,week:w,experience:p.experience,trainingDays:p.trainingDays,lowReadiness:p.lowReadiness,recovery:recoveryFor(p,w)||p.mode==='powerlifting'&&w>=11,assessment:testFor(p,w),enabled:[2,3,4].includes(p.coreVersion),allowIncrease:p.mode==='powerbuilding'||w<=4,maxSets:4});
+ return {...result,inherited,blockReview:core.reviewBlock(history,{programmeId:p.id,beforeWeek:w,lowReadiness:p.lowReadiness}),architecture:core.architecture.audit(result.sessions,{requiredLifts:selected(p),maxVariations:2,allowEmpty:recoveryFor(p,w)})};
 }
 function prescribe(p,w,dayId,history=[]){
  if(!p||!Number.isInteger(w)||w<1||w>p.weeks)return null;
@@ -214,5 +238,5 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PB,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PB,allLifts,selected,phaseFor,create,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete});
 })(typeof window!=='undefined'?window:globalThis);

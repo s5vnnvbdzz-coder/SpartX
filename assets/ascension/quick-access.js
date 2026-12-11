@@ -25,8 +25,8 @@ card.innerHTML=`
  <div class="sx-programme-progressline"><span>Cycle progression</span><strong id="sxAscensionPercent">0%</strong></div>
  <div class="sx-programme-progress" role="progressbar" aria-label="AscensionX cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sxAscensionProgress"><span id="sxAscensionProgressFill"></span></div>
  <div id="sxWeekOneExtension" hidden style="padding:10px 0">
- <p class="sx-programme-meta">Completed your first OHP day as an extra Week 1 session? Select the saved workout to correct the calendar, without progressing barbell OHP.</p>
- <label for="sxWeekOneSession">Saved workout</label><select id="sxWeekOneSession" style="width:100%;margin:6px 0"></select>
+ <p class="sx-programme-meta" id="sxWeekOneExplanation">Completed your first OHP day as an extra Week 1 session? Select the saved workout to correct the calendar, without progressing barbell OHP.</p>
+ <label for="sxWeekOneSession" id="sxWeekOneLabel">Saved workout</label><select id="sxWeekOneSession" style="width:100%;margin:6px 0"></select>
  <button type="button" id="sxWeekOneApply" class="sx-programme-continue">COUNT AS WEEK 1 · DAY 5</button>
  <p id="sxWeekOneStatus" role="status" class="sx-programme-meta"></p></div>
  <div class="sx-programme-footer"><button type="button" class="sx-programme-continue" id="sxAscensionContinue">Continue training</button></div>`;
@@ -72,7 +72,7 @@ function sxAscModalGet(){
  '<div class="sx-asc-scroll"><div class="eyebrow">ASCENSIONX × SPARTANX</div>'+
  '<h2 id="sxAscContinueTitle">Log this workout in SpartanX?</h2>'+
  '<p>Choose a training day. Its exact prescribed sets will load into SpartanX Workout.</p>'+
- '<label for="sxAscContinueLift">Exercise</label><select id="sxAscContinueLift"></select>'+
+ '<button type="button" class="secondary" id="sxAscCalendarRepair" hidden>Correct Week 2 calendar</button><label for="sxAscContinueLift">Exercise</label><select id="sxAscContinueLift"></select>'+
  '<div id="sxAscContinuePreview" aria-live="polite"></div><div id="sxAscSupportRecovery" hidden></div>'+
  '<p>All sets start unchecked. Completing the prescribed working sets advances your AscensionX programme.</p>'+
  '<p id="sxAscContinueError" role="alert" hidden></p></div>'+
@@ -83,6 +83,7 @@ function sxAscModalGet(){
  overlay.querySelector('#sxAscContinueCancel').addEventListener('click',sxAscModalClose);
  overlay.querySelector('#sxAscContinueLift').addEventListener('change',sxAscModalRender);
  overlay.querySelector('#sxAscContinueLoad').addEventListener('click',sxAscModalLoad);
+ overlay.querySelector('#sxAscCalendarRepair').addEventListener('click',()=>{sxAscModalClose();refresh();byId('sxWeekOneExtension').scrollIntoView({block:'center'});byId('sxWeekOneSession').focus({preventScroll:true});});
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();sxAscModalClose()}
   if(event.key==='Tab'){
@@ -168,6 +169,7 @@ function sxAscModalOpen(preferred){
  if(!cycle||!state)return false;
  const modal=sxAscModalGet(),select=modal.querySelector('#sxAscContinueLift');
  select.replaceChildren();
+ modal.querySelector('#sxAscCalendarRepair').hidden=!window.SXAscensionPrescription?.weekTwoAlignment?.(state,localStorage);
  const lifts=(Array.isArray(state.cycle.exercises)?state.cycle.exercises:LIFTS)
   .filter((lift,i,arr)=>LIFTS.includes(lift)&&arr.indexOf(lift)===i);
  for(const lift of lifts){
@@ -250,14 +252,19 @@ function refresh(){
   return;
  }
  const correction=byId('sxWeekOneExtension'),picker=byId('sxWeekOneSession'),api=window.SXAscensionPrescription;
- const candidates=api?.weekOneExtensionCandidates?.(api.read(),localStorage)||[];
- correction.hidden=!candidates.length;
- if(candidates.length){
+ const state=api?.read(),alignment=api?.weekTwoAlignment?.(state,localStorage);
+ const candidates=alignment?.candidates||api?.weekOneExtensionCandidates?.(state,localStorage)||[];
+ correction.hidden=!alignment&&!candidates.length;
+ correction.dataset.mode=alignment?'align':'extension';
+ if(!correction.hidden){
   const previous=picker.value;picker.replaceChildren();
-  const empty=document.createElement('option');empty.value='';empty.textContent='Choose the completed OHP workout';picker.appendChild(empty);
+  byId('sxWeekOneExplanation').textContent=alignment?'Your SBD lifts are on Week 2 but OHP is on Week 1. Confirm Week 1 is finished and start all five days on Week 2. Optionally attach your completed Smith press workout to Week 1 Day 5.':'Completed your first OHP day as an extra Week 1 session? Select the saved workout to correct the calendar, without progressing barbell OHP.';
+  byId('sxWeekOneLabel').textContent=alignment?'Saved workout (optional)':'Saved workout';
+  const empty=document.createElement('option');empty.value='';empty.textContent=alignment?'Align Week 2 without attribution':'Choose the completed OHP workout';picker.appendChild(empty);
   for(const session of candidates){const option=document.createElement('option');option.value=session.sessionId;option.textContent=session.name+' · '+new Date(session.date).toLocaleString();picker.appendChild(option);}
   picker.value=candidates.some(s=>s.sessionId===previous)?previous:'';
-  byId('sxWeekOneApply').disabled=!picker.value;
+  byId('sxWeekOneApply').textContent=alignment?'ALIGN ALL DAYS TO WEEK 2':'COUNT AS WEEK 1 · DAY 5';
+  byId('sxWeekOneApply').disabled=!alignment&&!picker.value;
  }
  const {upNext,percent,complete,needsReview}=cycle;
  card.hidden=false;card.dataset.cycleId=cycle.created;
@@ -289,11 +296,12 @@ function launch(mode,context='auto'){
 // Used by Active Session → Options. With a cycle: preview the next prescribed
 // lift/week; without one: open the real AscensionX cycle setup.
 window.spartanxQuickStartAscension=(context='auto')=>launch(readCycle()?'continue':'home',context);
-byId('sxWeekOneSession').addEventListener('change',()=>{byId('sxWeekOneApply').disabled=!byId('sxWeekOneSession').value;});
+byId('sxWeekOneSession').addEventListener('change',()=>{byId('sxWeekOneApply').disabled=byId('sxWeekOneExtension').dataset.mode!=='align'&&!byId('sxWeekOneSession').value;});
 byId('sxWeekOneApply').addEventListener('click',()=>{
- const id=byId('sxWeekOneSession').value;
- if(!id||!confirm('Count this saved workout as Week 1 Day 5? Week 2 begins with squats; saved workout weights and barbell OHP strength remain unchanged.'))return;
- const result=window.SXAscensionPrescription?.applyWeekOneExtension?.(id,localStorage);
+ const id=byId('sxWeekOneSession').value,align=byId('sxWeekOneExtension').dataset.mode==='align';
+ if(!align&&!id)return;
+ if(!confirm(align?'Confirm your original Week 1 training (including assistance) is finished. Start all five days on Week 2? '+(id?'The selected Smith press workout will be attributed to Week 1 Day 5. ':'No extra workout will be attributed. ')+'No barbell OHP strength credit will be added.':'Count this saved workout as Week 1 Day 5? Week 2 begins with squats; saved workout weights and barbell OHP strength remain unchanged.'))return;
+ const result=align?window.SXAscensionPrescription?.applyWeekTwoAlignment?.(id,localStorage):window.SXAscensionPrescription?.applyWeekOneExtension?.(id,localStorage);
  if(!result?.valid){byId('sxWeekOneStatus').textContent=result?.message||'Unable to apply correction.';return;}
  window.dispatchEvent(new CustomEvent('spartx:ascensionCycleUpdated'));
 });

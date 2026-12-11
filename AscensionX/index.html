@@ -2333,6 +2333,11 @@ function renderCycleReview(){
   '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #30343e">'+
   '<span>Week '+w.week+'</span><span>'+w.done+'/'+w.total+' complete'+
   (w.high?' · '+w.high+' high RPE':'')+'</span></div>').join('')||'';
+ const athleteResponse=window.SXCore?.responseProfile?.(ascReviewSessions(),{goal:'powerlifting'});
+ const phaseWeek=Math.min(6,Math.max(1,...review.lifts.map(l=>currentWeekFor(l.lift))));
+ const completedWeeks=phaseWeek>=3&&review.lifts.every(l=>[phaseWeek-2,phaseWeek-1].every(w=>activeCycleLogs().some(x=>x.lift===l.lift&&Number(x.week)===w&&x.setsComplete===true)));
+ const phaseReview=athleteResponse&&window.SXCore.phaseDecision(athleteResponse,{programmeId:state.cycle.created,week:phaseWeek,goal:'powerlifting',phase:PLAN[phaseWeek-1]?.name,completeWeeks:completedWeeks,fixedRecovery:phaseWeek===6});
+ const athletePanel=athleteResponse?'<details style="margin:12px 0"><summary>CORE athlete response · '+athleteResponse.programmeCount+' cycles · '+athleteResponse.observations+' exposures</summary><p class="tiny">'+athleteResponse.knownEffort+' exposures with recorded effort. '+safe(phaseReview?.reason||'')+'</p>'+athleteResponse.exerciseResponses.filter(x=>x.observations>=3).slice(-8).map(x=>'<p class="tiny">'+safe(x.name)+' · '+safe(x.status)+' · '+x.observations+' comparable exposures</p>').join('')+'</details>':'';
  const weeklyPanel=weekly?'<details style="margin:12px 0">'+
   '<summary style="cursor:pointer;font-weight:750">WEEKLY INTELLIGENCE · '+safe(analysis.summary)+'</summary>'+
   '<div style="margin-top:9px">'+weekRows+'</div>'+
@@ -2372,7 +2377,7 @@ function renderCycleReview(){
     '<p class="tiny">No accessory set changes recommended from the available logs.</p>';
   assistance+='<p class="tiny" style="margin:7px 0 0">Optional. Applies only to the next cycle after approval.</p>';
  }
- if(!available||!I){$('cycleReview').innerHTML='<strong>'+headline+'</strong>'+weeklyPanel+cards+assistance;return}
+ if(!available||!I){$('cycleReview').innerHTML='<strong>'+headline+'</strong>'+weeklyPanel+athletePanel+cards+assistance;return}
  const stage=(n,title,body)=>'<section data-asc-review-stage="'+n+'"'+(n?' hidden style="display:none"':'')+'><h3>'+title+'</h3>'+body+'</section>';
  const strength=(analysis?.strength||[]).map(x=>'<div class="listitem" style="margin:8px 0;display:block"><strong>'+safe(x.lift)+'</strong><p class="tiny" style="margin:5px 0">'+(x.observations>1?'Week '+x.first.week+' '+kg(x.first.estimate)+' → Week '+x.last.week+' '+kg(x.last.estimate)+' estimated 1RM':x.observations===1?'One logged loading-week estimate: '+kg(x.last.estimate):'Insufficient logged top-set data')+'</p></div>').join('');
  const previous=I.normaliseAssessment(state.cycle.optimisation?.stickingPoints,review.lifts.map(x=>x.lift));
@@ -2380,7 +2385,7 @@ function renderCycleReview(){
   const lift=item.lift,opts=[['none','No sticking point'],['unsure','Not sure / not assessed'],...(I.TECHNIQUE[lift]||[])];
   return '<fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0"><legend>'+safe(lift)+'</legend>'+opts.map(([id,label])=>'<label style="display:flex;align-items:center;gap:9px;padding:7px 0"><input type="checkbox" style="width:18px;height:18px;flex:none" data-asc-weak-lift="'+safe(lift)+'" value="'+safe(id)+'"'+(previous[lift]?.includes(id)?' checked':'')+'><span>'+safe(label)+'</span></label>').join('')+'</fieldset>';
  }).join('');
- const recovery='<p class="tiny">'+safe(analysis?.summary||'No loading-week data available')+'</p><p class="tiny">'+safe(analysis?.note||'')+'</p>'+weeklyPanel+'<label for="ascReviewRecovery">How is your recovery?</label><select id="ascReviewRecovery"><option value="normal">Normal</option><option value="good">Good</option><option value="limited">Limited — keep technique work in deload only</option></select>';
+ const recovery='<p class="tiny">'+safe(analysis?.summary||'No loading-week data available')+'</p><p class="tiny">'+safe(analysis?.note||'')+'</p>'+weeklyPanel+athletePanel+'<label for="ascReviewRecovery">How is your recovery?</label><select id="ascReviewRecovery"><option value="normal">Normal</option><option value="good">Good</option><option value="limited">Limited — keep technique work in deload only</option></select>';
  $('cycleReview').innerHTML='<strong>'+headline+'</strong>'+
   stage(0,'01 · Cycle performance',strength+cards)+
   stage(1,'02 · Sticking points','<p class="tiny">Select up to three observations per lift, or choose no sticking point / not sure. The first applicable technique priority in the list is used for a single replacement.</p>'+sticking)+
@@ -2537,7 +2542,7 @@ function init(){
   history.replaceState({screen:'home'},'',location.pathname+location.search+'#home');
  }
  processAscensionSpartanCompletionQueue();
- if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=166').catch(()=>{});
+ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js?v=167').catch(()=>{});
 }
 window.addEventListener('pagehide',()=>{if(state.draft)try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}});
 /* Apply the iframe's Obsidian appearance before the parent handshake paints.
@@ -2553,6 +2558,7 @@ init();
 <script src="../assets/ascension/selection-quality.js?v=428"></script>
 <script src="../assets/ascension/adaptive-set-guidance.js?v=497"></script>
 <script src="../assets/ascension/adaptive-programming.js?v=508"></script>
+<script src="../assets/core/programming-engine.js?v=509"></script>
 <script src="../assets/bodybuilding/ascension-companion.js?v=473"></script>
 <script>renderCycleLoads();</script>
 

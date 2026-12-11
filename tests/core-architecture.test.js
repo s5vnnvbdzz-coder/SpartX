@@ -167,3 +167,30 @@ assert.equal(Blocks.phaseFor(periodised,4),'Volume');assert.equal(Blocks.phaseFo
 const legacyBlock=Blocks.create({mode:'powerlifting',days:4,tms:{'Back Squat':175,'Bench Press':155,'Deadlift':190}});
 assert.equal(legacyBlock.weeks,14);
 console.log('AscensionX Periodised: fixed horizon, optional compounds, migration evidence isolation and legacy protection checked.');
+
+const regional=window.SXCore.muscleIntelligence;
+assert.ok(regional&&typeof regional.exposure==='function','CORE exposes shared regional roles');
+const example=[{exercises:[
+ {name:'Conventional Deadlift',sets:[...Array.from({length:4},()=>({type:'Working Set',done:true})),{type:'Warm-up',done:true},{type:'Working Set',done:false}]},
+ {name:'Bench Press',sets:4},{name:'Lat Pulldown',sets:4},{name:'Iso-Lateral Row',sets:4},{name:'Dumbbell Curl',sets:2}
+]}];
+const beforeRegional=JSON.stringify(example);
+const observed=regional.exposure(example).rows;
+const regionalRow=(name,rows=observed)=>rows.find(x=>x.name===name);
+assert.equal(regionalRow('Lower Back').sets,2);
+assert.equal(regionalRow('Traps').sets,2);
+assert.equal(regionalRow('Upper Back').sets,2);
+assert.equal(regionalRow('Lats').sets,1);
+assert.equal(regionalRow('Forearms').sets,2);
+assert.equal(regionalRow('Hamstrings').primary,4);
+assert.equal(regionalRow('Lower Back').primary,0);
+const planned=window.SXCore.regionalExposure(example,{planned:true}).rows;
+assert.equal(regionalRow('Biceps',planned).sets,6);
+assert.equal(regionalRow('Triceps',planned).sets,2);
+assert.equal(regionalRow('Lats',planned).primary,8);
+assert.equal(JSON.stringify(example),beforeRegional,'Exposure must not mutate sessions');
+assert.equal(regional.regionalRoles('Close-Grip Bench Press').find(x=>x.group==='Triceps').role,'primary');
+assert.ok(regional.regionalRoles('Machine Chest Fly').some(x=>x.group==='Chest'&&x.role==='primary'));
+assert.ok(regional.regionalRoles('Band Row').some(x=>x.group==='Biceps'));
+assert.equal(regional.exposure([{exercises:[{name:'Unrecognised movement',sets:3}]}],{planned:true}).unknown[0],'Unrecognised movement');
+console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and balanced pressing/pulling checked.');

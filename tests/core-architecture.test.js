@@ -108,3 +108,38 @@ const lockedSnapshot=JSON.stringify(aesthetic.baseline);
 physique.plan(aesthetic,[]);
 assert.equal(JSON.stringify(aesthetic.baseline),lockedSnapshot);
 console.log('CORE methodology dose, priority bands, real AestheticX adapter and baseline preservation checked.');
+
+const responseHistory=[];
+const bodyExposure=(pid,w,name,kg,rpe,equipment='machine-a',recovery=false)=>({id:pid+'-'+w+'-'+name+'-'+equipment,date:'2026-10-'+String(w+1).padStart(2,'0'),exercises:[{name,equipmentId:equipment,programmeLink:{system:'adaptive-block',programmeId:pid,mode:'aesthetic',week:w,dayId:'day-1',exerciseName:name,role:'assistance',plannedSets:3,repsMin:8,prescribedReps:8,targetRpe:8,recovery},sets:Array.from({length:3},()=>({weight:kg,reps:8,rpe,done:true,type:'Working Set'}))}]});
+responseHistory.push(bodyExposure('old',1,'Machine Chest Press',50,8),bodyExposure('old',2,'Machine Chest Press',52.5,8),bodyExposure('new',3,'Machine Chest Press',55,8),bodyExposure('new',4,'Machine Chest Press',100,8,'machine-b'));
+const responseBefore=JSON.stringify(responseHistory),model=C.responseProfile(responseHistory,{goal:'bodybuilding'});
+assert.equal(model.programmeCount,2);assert.equal(model.observations,4);
+assert.equal(model.exerciseResponses.find(x=>x.equipment==='machine-a').status,'improving');
+assert.equal(model.exerciseResponses.find(x=>x.equipment==='machine-b').status,'learning');
+assert.equal(JSON.stringify(responseHistory),responseBefore);
+assert.equal(C.responseProfile(responseHistory,{goal:'powerlifting'}).observations,0);
+const difficult=[1,2].flatMap(w=>['Machine Chest Press','Leg Press','Seated Leg Curl'].map(name=>bodyExposure('trial',w,name,50,9.5)));
+const phaseOptions={programmeId:'trial',goal:'bodybuilding',week:3,phase:'Foundation',completeWeeks:true};
+assert.equal(C.phaseDecision(C.responseProfile(difficult),phaseOptions).action,'recovery-week');
+assert.equal(C.phaseDecision(C.responseProfile(difficult),{...phaseOptions,completeWeeks:false}).action,'maintain');
+assert.equal(C.phaseDecision(C.responseProfile(difficult),{...phaseOptions,fixedRecovery:true}).action,'maintain');
+const local=difficult.map(s=>({...s,exercises:s.exercises.map(e=>({...e,sets:e.sets.map(z=>({...z,rpe:e.name==='Machine Chest Press'?9.5:8}))}))}));
+assert.equal(C.phaseDecision(C.responseProfile(local),phaseOptions).action,'local-recovery');
+const withRecovery=[...difficult,bodyExposure('trial',2,'Machine Chest Press',40,6,'machine-recovery',true)];
+// Recovery is separately linked, not an invitation to schedule another recovery week.
+assert.equal(C.phaseDecision(C.responseProfile(withRecovery),phaseOptions).action,'maintain');
+const strengthHistory=[1,2].flatMap(w=>['Bench Press','Back Squat'].map(name=>({date:'2026-10-'+String(w+10),exercises:[{name,ascensionLink:{cycleId:'2026-10-01T00:00:00Z',week:w,lift:name,plannedSets:[{weight:100,reps:5},{weight:90,reps:5}],targetRpe:8},sets:[{type:'Top Set',weight:100,reps:5,rpe:9.5,done:true},{type:'Backdown Set',weight:90,reps:5,rpe:9.5,done:true}]}]})));
+assert.equal(C.phaseDecision(C.responseProfile(strengthHistory),{programmeId:'2026-10-01T00:00:00Z',goal:'powerlifting',week:3,completeWeeks:true}).action,'review-strength-phase');
+const pHistory=[];
+for(let i=0;i<aesthetic.days*2;i++){
+ const d=aesthetic.baseline[i],day={...d,id:'day-'+d.day,slot:d.id,recovery:false};
+ pHistory.push({id:'trial-slot-'+i,date:'2026-10-'+String(i+1).padStart(2,'0'),exercises:physique.logger(aesthetic,day).map(e=>({...e,sets:e.sets.map(z=>({...z,weight:'50',rpe:9.5,done:true}))}))});
+}
+const savedBefore=JSON.stringify(pHistory),planBefore=JSON.stringify(aesthetic.baseline),recoveryPlan=physique.plan(aesthetic,pHistory),nextSlot=aesthetic.days*2;
+assert.ok(['local-recovery','recovery-week'].includes(recoveryPlan[nextSlot].phaseDecision.action),JSON.stringify(recoveryPlan[nextSlot].phaseDecision));
+assert.ok(recoveryPlan.slice(nextSlot,nextSlot+aesthetic.days).some(d=>d.exercises.some(e=>e.adaptiveRecovery&&e.targetRpe===6)));
+assert.equal(JSON.stringify(pHistory),savedBefore);assert.equal(JSON.stringify(aesthetic.baseline),planBefore);
+assert.equal(JSON.stringify(recoveryPlan.slice(0,nextSlot)),JSON.stringify(aesthetic.baseline.slice(0,nextSlot)));
+const oldPhysique={...aesthetic,config:{...aesthetic.config,adaptivePeriodisation:undefined}};
+assert.ok(physique.plan(oldPhysique,pHistory).every(d=>!d.phaseDecision));
+console.log('Cross-cycle athlete evidence, equipment isolation, phase review, recovery protections and actual AestheticX integration checked.');

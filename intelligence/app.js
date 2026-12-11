@@ -4,7 +4,7 @@
   'use strict';
   const E=window.SXEngine;
   const Bridge=window.SXBridge;
-  if(!E){document.body.textContent='Unable to load SpartanX Intelligence analytics engine.';return;}
+  if(!E){const banner=document.getElementById('dataBanner');const pill=document.getElementById('modePill');if(pill)pill.textContent='● LOAD ERROR';if(banner)banner.textContent='Analytics engine could not load. Reopen Intelligence while online; saved workouts are unchanged.';return;}
   const $=id=>document.getElementById(id);
   const escapeHtml=str=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const format=(n,max=0)=>Number.isFinite(n)?n.toLocaleString('en-GB',{maximumFractionDigits:max}):'—';
@@ -151,7 +151,7 @@
     if(repaint&&signature===state.liveSignature)return;
     state.liveSignature=signature;
     state.live=live;
-    state.liveSummary=window.SXLive.summarise(live,state.profile?.sessions||[],state.liveLift);
+    try{state.liveSummary=window.SXLive?.summarise?.(live,state.profile?.sessions||[],state.liveLift)||{status:'idle',exercises:[],selected:null,sets:0,volumeKg:0};}catch(error){console.warn('Intelligence live preview unavailable',error);state.liveSummary={status:'idle',exercises:[],selected:null,sets:0,volumeKg:0};}
     if(repaint)renderLivePanel();
   }
 
@@ -160,6 +160,15 @@
     if(link)link.hidden=!active;
   }
   function loadSpartanX(silent=false){
+    try{return loadSavedSpartanX(silent)}catch(error){
+      console.error('Intelligence startup failed',error);
+      const pill=$('modePill'),banner=$('dataBanner');
+      if(pill)pill.textContent='● LOAD ERROR';
+      if(banner){banner.textContent='Intelligence could not finish loading. Your saved workouts are unchanged. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());banner.append(retry);}
+      return false;
+    }
+  }
+  function loadSavedSpartanX(silent=false){
     const result=Bridge?.read();
     const status=result?.status||'unavailable';
     const connected=status==='connected';
@@ -359,9 +368,9 @@
     const s=stats[state.selectedLift];
     $('performanceTitle').textContent=state.selectedLift+' estimated 1RM';
     $('performanceChart').innerHTML=pathChart(s,true);
-    $('sxCombinedLatest').textContent=fmtKg(s.combinedRecords.at(-1)?.max);
-    $('sxCombinedToggle').checked=state.showCombined;
-    $('sxContextToggle').checked=state.showContext;
+    if($('sxCombinedLatest'))$('sxCombinedLatest').textContent=fmtKg((s.combinedRecords||[]).at(-1)?.max);
+    if($('sxCombinedToggle'))$('sxCombinedToggle').checked=state.showCombined;
+    if($('sxContextToggle'))$('sxContextToggle').checked=state.showContext;
     const history=$('sxStrengthRecordList');
     if(history){
       const included=new Set(s.trendRecords);
@@ -532,8 +541,8 @@
   $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance');const audit=$('sxStrengthRecordDetails');if(audit)audit.open=false;}});
   $('sxAthleteSignals')?.addEventListener('click',e=>{if(e.target.closest('[data-insight-detail]'))setTab('intelligence')});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
-  $('sxCombinedToggle').addEventListener('change',e=>{state.showCombined=e.target.checked;renderPerformance()});
-  $('sxContextToggle').addEventListener('change',e=>{state.showContext=e.target.checked;renderPerformance()});
+  $('sxCombinedToggle')?.addEventListener('change',e=>{state.showCombined=e.target.checked;renderPerformance()});
+  $('sxContextToggle')?.addEventListener('change',e=>{state.showContext=e.target.checked;renderPerformance()});
   const goalField=$('goalInput');
   // Text input + numeric keyboard allows full text selection on mobile Safari.
   // Native <input type=number min=1 step=2.5> rejected valid goals such as

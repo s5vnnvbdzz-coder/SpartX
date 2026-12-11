@@ -143,3 +143,27 @@ assert.equal(JSON.stringify(recoveryPlan.slice(0,nextSlot)),JSON.stringify(aesth
 const oldPhysique={...aesthetic,config:{...aesthetic.config,adaptivePeriodisation:undefined}};
 assert.ok(physique.plan(oldPhysique,pHistory).every(d=>!d.phaseDecision));
 console.log('Cross-cycle athlete evidence, equipment isolation, phase review, recovery protections and actual AestheticX integration checked.');
+
+vm.runInNewContext(fs.readFileSync('assets/bodybuilding/adaptive-blocks.js','utf8'),{window});
+const Blocks=window.SXAdaptiveBlocks;
+const classic={profile:{max:{'Bench Press':160,'Back Squat':185},tmPct:95,rounding:5},cycle:{created:'2026-11-01T00:00:00Z',exercises:['Bench Press','Back Squat'],trainingMaxes:{'Bench Press':155,'Back Squat':175},optimisation:{stickingPoints:{'Back Squat':['hips-first']},recovery:'normal'}},logs:[{cycleId:'2026-11-01T00:00:00Z',lift:'Bench Press',week:1,setsComplete:true}]};
+const savedClassic=JSON.stringify(classic),periodised=Blocks.duplicateClassic(classic,{days:4,enabled:true,focus:'strength'});
+assert.equal(periodised.weeks,12);assert.equal(periodised.days,4);assert.equal(periodised.tms['Bench Press'],155);assert.equal(periodised.tms['Back Squat'],175);
+assert.equal(periodised.sourceCompleted,1);assert.equal(periodised.weakPoints['Back Squat'][0],'hips-first');
+assert.equal(JSON.stringify(classic),savedClassic);assert.equal(Blocks.progress(periodised,[]).completed,0);
+for(const [lifts,days] of [[['Bench Press'],3],[['Back Squat','Bench Press'],4],[['Back Squat','Bench Press','Deadlift'],4],[['Back Squat','Bench Press','Deadlift','Overhead Press'],5]]){
+ const p=Blocks.create({periodisedVersion:1,lifts,days,tms:Object.fromEntries(lifts.map(l=>[l,155]))});
+ for(let w=1;w<=12;w++){
+  const result=Blocks.prescribeWeek(p,w,[]);
+  assert.equal(result.sessions.length,Blocks.template(p,w).length);
+  assert.ok(result.sessions.every(d=>d.exercises.length&&!d.blocked),JSON.stringify({lifts,days,w}));
+  const prim=result.sessions.flatMap(d=>d.exercises.filter(e=>e.role==='primary'));
+  assert.equal(prim.length,lifts.length);assert.ok(prim.every(e=>lifts.includes(e.lift)));
+  assert.ok(prim.every(e=>e.sets.filter(s=>s.type!=='Warm-up').every(s=>s.weight%5===0)));
+  if(w===12)assert.ok(prim.every(e=>e.sets.filter(s=>s.type!=='Warm-up').length===1&&e.targetRpe<=7));
+ }
+}
+assert.equal(Blocks.phaseFor(periodised,4),'Volume');assert.equal(Blocks.phaseFor(periodised,5),'Intensification');assert.equal(Blocks.phaseFor(periodised,11),'Taper');
+const legacyBlock=Blocks.create({mode:'powerlifting',days:4,tms:{'Back Squat':175,'Bench Press':155,'Deadlift':190}});
+assert.equal(legacyBlock.weeks,14);
+console.log('AscensionX Periodised: fixed horizon, optional compounds, migration evidence isolation and legacy protection checked.');

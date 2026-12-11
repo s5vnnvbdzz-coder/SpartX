@@ -179,10 +179,10 @@
     syncResumeLink(hasLive);
     $('modePill').textContent=hasLive?'● LIVE SESSION':connected?'● CONNECTED':'● '+(status==='empty'?'NO WORKOUTS':'NOT CONNECTED');
     const line=connected
-      ?'<strong>Connected · '+result.sessions.length+' saved workouts.</strong>'
+      ?'<strong>'+result.sessions.length+' saved workouts</strong>'
       :hasLive
-      ?'<strong>Active SpartanX workout connected.</strong> Live completed sets are available below. You have no saved workout history in this browser yet, so comparisons remain unavailable until Finish &amp; Save.'
-      :'<strong>SpartanX history not available here.</strong> '+escapeHtml(result?.reason||'Unable to read this device’s workouts.')+' Open Intelligence using the button on SpartanX Home on the same device, or import a backup. iPhone Safari and Home Screen apps can use separate storage.';
+      ?'<strong>Active workout · unsaved.</strong> Save to enable historical comparisons.'
+      :'<strong>No saved workout history on this device.</strong> Connect or import via settings.';
     $('dataBanner').innerHTML='<span class="banner-symbol">ⓘ</span><span>'+line+' <a class="sx-back-link" href="../?sxReturn=intelligence">Back to SpartanX</a></span>';
     const detail=$('connectionDetails');
     if(detail)detail.textContent=connected
@@ -290,14 +290,16 @@
     // Athlete strength is chronological across cycles. The separate cycle review
     // owns the current programme's week-specific metrics and missing weeks.
     const selected=new Set((active?report.lifts:[]).map(l=>E.canonical(l.lift)));
-    const rows=generalRows().filter(row=>!active||selected.has(row.name)||row.points.length>0);
+    const rows=generalRows().filter(row=>row.points.length>0||selected.has(row.name));
     const weekNumbers=active?[...new Set(report.lifts.map(l=>l.week))]:[];
     const status=active?(weekNumbers.length===1?'WEEK '+weekNumbers[0]+' OF 6':'MIXED LIFT WEEKS · '+weekNumbers.sort().join(' / ')):'';
     $('sxAthletePeriod').textContent=source+' · '+period+(active?' · ASCENSIONX '+status:'');
     const valid=rows.filter(r=>Number.isFinite(r.delta));
     // Untrained lifts must not suppress genuine progression in recorded lifts.
     const change=valid.length?valid.reduce((n,r)=>n+r.delta,0)/valid.length:null;
-    const strengthCaption=escapeHtml(period)+' · '+valid.length+'/'+rows.length+' comparable lifts';
+    const strengthCaption=valid.length?valid.length+' comparable lifts':'No comparable trend yet';
+    $('sxIntelEmpty').hidden=!!a.sessionsRange||!!active;
+    for(const id of ['sxOverviewStrengthHeading','sxOverviewStrengthNote','sxAthleteLifts'])$(id).hidden=!rows.length;
     if(active){
       const main=report.lifts.reduce((n,l)=>n+l.recordedWeeks,0),possible=report.lifts.length*5;
       const supports=cycle?.weeks.reduce((n,w)=>n+w.supportSessions,0)??0;
@@ -315,18 +317,20 @@
       const tone=row.delta==null||Math.abs(row.delta)<2?'':row.delta>0?'positive':'negative';
       return '<button type="button" class="sx-athlete-lift sx-overview-lift-card" data-overview-lift="'+escapeHtml(row.name)+'" aria-label="'+escapeHtml(row.name)+' estimated 1RM '+fmtKg(pts.at(-1)?.v)+'; '+formatPct(row.delta)+'; '+pts.length+' saved top sets"><span class="sx-strength-name">'+escapeHtml(row.name)+'<small>'+pts.length+' saved '+(pts.length===1?'top set':'top sets')+'</small></span><span class="sx-athlete-spark '+tone+'">'+spark+'</span><strong class="'+tone+'">'+formatPct(row.delta)+'</strong></button>';
     }).join('');
-    const muscleRows=a.muscleRows.filter(m=>m.sets>0).slice(0,6),max=Math.max(1,...muscleRows.map(m=>m.sets));
+    const muscleRows=a.muscleRows.filter(m=>m.sets>0).slice(0,4),max=Math.max(1,...muscleRows.map(m=>m.sets));
+    $('sxOverviewMuscleSummary').hidden=!muscleRows.length;
     $('sxAthleteMuscles').innerHTML=muscleRows.map(m=>
       '<div class="sx-athlete-muscle-row"><div><span>'+escapeHtml(m.name)+'</span><strong>'+format(m.sets)+'</strong></div><div class="sx-athlete-muscle-bar"><i style="width:'+Math.round(100*m.sets/max)+'%"></i></div></div>').join('')||'<p>No recent recorded sets.</p>';
     const findings=[];
     if(active){
       if(change!==null)findings.push([change>2?'positive':change< -2?'negative':'neutral',change>2?'Strength improving':change< -2?'Review strength trend':'Strength broadly stable']);
-      else findings.push(['neutral','Gathering strength evidence']);
+      else if(a.sessionsRange)findings.push(['neutral','Gathering strength evidence']);
       for(const l of report.lifts.filter(l=>['watch','caution'].includes(l.status)))findings.push(['negative','Review '+l.lift.toLowerCase()+' recovery']);
       if(weekNumbers.includes(6))findings.push(['neutral','Planned deload']);
       else if(weekNumbers.includes(5))findings.push(['neutral','Deload scheduled next']);
       if((cycle?.weeks.reduce((n,w)=>n+w.supportSessions,0)||0)===0)findings.push(['neutral','No linked support sessions recorded']);
-    }else findings.push(...E.insights(a).slice(0,3).map(x=>[x.kind==='positive'?'positive':x.kind==='caution'?'negative':'neutral',x.title]));
+    }else if(a.sessionsRange)findings.push(...E.insights(a).slice(0,3).map(x=>[x.kind==='positive'?'positive':x.kind==='caution'?'negative':'neutral',x.title]));
+    $('sxOverviewSignalsHeading').hidden=$('sxAthleteSignals').hidden=!findings.length;
     $('sxAthleteSignals').innerHTML=findings.slice(0,4).map(([kind,label])=>'<button type="button" class="sx-athlete-signal" data-insight-detail><span class="'+kind+'" aria-hidden="true">'+(kind==='positive'?'↗':kind==='negative'?'!':'○')+'</span>'+escapeHtml(label)+'<span aria-hidden="true">›</span></button>').join('')||'<p>Gathering evidence</p>';
   }
   function renderOverview(snapshot){
@@ -472,7 +476,16 @@
   }
   function renderIntelligence(){
     const stats=state.analysis.strength;
-    $('recommendationGrid').innerHTML=core.map(name=>{
+    const names=core.filter(name=>stats[name].records.length>0);
+    const history=state.analysis.sessionsRange>0;
+    $('sxInsightsEmpty').hidden=history;
+    $('sxRecommendationsDetails').hidden=!names.length;
+    $('sxLatestInsightDetails').hidden=!state.profile.sessions.length;
+    const observations=history?E.insights(state.analysis):[];
+    const unique=[...new Map(observations.map(x=>[x.title.toLowerCase().trim(),x])).values()];
+    const ranked=unique.slice().sort((a,b)=>Number(b.kind==='caution')-Number(a.kind==='caution'));
+    $('sxInsightsSummary').innerHTML=ranked.slice(0,3).map(x=>'<div class="sx-intel-insight-row"><strong>'+escapeHtml(x.title)+'</strong><span class="flag '+escapeHtml(x.kind)+'">'+(x.kind==='caution'?'REVIEW':x.kind==='positive'?'PROGRESS':'OBSERVATION')+'</span></div>').join('');
+    $('recommendationGrid').innerHTML=names.map(name=>{
       const records=stats[name].records,rec=E.recommendation(name,records);
       const latest=records.at(-1);
       const suggestion=rec.nextLabel||(
@@ -485,7 +498,7 @@
       const actionLabel=rec.programme?'Next programmed step':'Suggested load';
       return '<article class="recommend-card"><div class="recommend-top"><div><h3>'+escapeHtml(name)+'</h3><p>'+escapeHtml(sourceLabel)+'</p></div><span class="flag '+rec.kind+'">'+escapeHtml(rec.kind==='positive'?'PROGRESS':rec.kind==='caution'?'REVIEW':'STEADY')+'</span></div><div class="recommend-label">RECOMMENDATION</div><div class="recommend-title">'+escapeHtml(rec.title)+'</div><p>'+escapeHtml(rec.detail)+'</p><div class="recommend-foot"><span>'+actionLabel+': <strong>'+escapeHtml(suggestion)+'</strong></span><span>Confidence: <strong>'+escapeHtml(rec.confidence)+'</strong></span></div></article>';
     }).join('');
-    $('allInsights').innerHTML=E.insights(state.analysis).map(x=>'<article class="insight-card"><span class="insight-kicker '+x.kind+'">'+(x.kind==='positive'?'POSITIVE TREND':x.kind==='caution'?'WORTH REVIEWING':'TRAINING OBSERVATION')+'</span><h3>'+escapeHtml(x.title)+'</h3><p>'+escapeHtml(x.text)+'</p></article>').join('');
+    $('allInsights').innerHTML=unique.map(x=>'<article class="insight-card"><span class="insight-kicker '+x.kind+'">'+(x.kind==='positive'?'POSITIVE TREND':x.kind==='caution'?'WORTH REVIEWING':'TRAINING OBSERVATION')+'</span><h3>'+escapeHtml(x.title)+'</h3><p>'+escapeHtml(x.text)+'</p></article>').join('');
     // Keep separate programme-link decisions out of the demo and general
     // strength-estimate pathways. Only matching saved SpartanX links qualify.
     window.SXAdaptiveIntelligence?.render?.('sxAdaptiveIntelligence',{demo:state.source==='demo',mode:state.source});
@@ -512,7 +525,7 @@
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);
     renderLivePanel();
   });
-  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance');const audit=$('sxStrengthRecordDetails');if(audit){audit.open=true;audit.scrollIntoView({block:'nearest',behavior:'instant'});}}});
+  $('sxAthleteLifts')?.addEventListener('click',e=>{const btn=e.target.closest('[data-overview-lift]');if(btn&&core.includes(btn.dataset.overviewLift)){state.selectedLift=btn.dataset.overviewLift;state.overviewLift=btn.dataset.overviewLift;setTab('performance');const audit=$('sxStrengthRecordDetails');if(audit)audit.open=false;}});
   $('sxAthleteSignals')?.addEventListener('click',e=>{if(e.target.closest('[data-insight-detail]'))setTab('intelligence')});
   $('liftTabs').addEventListener('click',e=>{const target=e.target.closest('[data-lift]');if(target)selectLift(target.dataset.lift)});
   const goalField=$('goalInput');

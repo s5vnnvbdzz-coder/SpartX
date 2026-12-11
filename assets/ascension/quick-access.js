@@ -24,6 +24,11 @@ card.innerHTML=`
  <p class="sx-programme-meta"><span id="sxAscensionSummary">AscensionX · Powerlifting · Week 1 of 6</span> · <span class="sx-programme-next" id="sxAscensionNext">NEXT: Select lift</span></p>
  <div class="sx-programme-progressline"><span>Cycle progression</span><strong id="sxAscensionPercent">0%</strong></div>
  <div class="sx-programme-progress" role="progressbar" aria-label="AscensionX cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sxAscensionProgress"><span id="sxAscensionProgressFill"></span></div>
+ <div id="sxWeekOneExtension" hidden style="padding:10px 0">
+ <p class="sx-programme-meta">Completed your first OHP day as an extra Week 1 session? Select the saved workout to correct the calendar, without progressing barbell OHP.</p>
+ <label for="sxWeekOneSession">Saved workout</label><select id="sxWeekOneSession" style="width:100%;margin:6px 0"></select>
+ <button type="button" id="sxWeekOneApply" class="sx-programme-continue">COUNT AS WEEK 1 · DAY 5</button>
+ <p id="sxWeekOneStatus" role="status" class="sx-programme-meta"></p></div>
  <div class="sx-programme-footer"><button type="button" class="sx-programme-continue" id="sxAscensionContinue">Continue training</button></div>`;
 const slot=document.getElementById('sxAscensionProgrammeSlot');
 const startCard=workout.querySelector('.start-card');
@@ -244,6 +249,16 @@ function refresh(){
   const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=false;
   return;
  }
+ const correction=byId('sxWeekOneExtension'),picker=byId('sxWeekOneSession'),api=window.SXAscensionPrescription;
+ const candidates=api?.weekOneExtensionCandidates?.(api.read(),localStorage)||[];
+ correction.hidden=!candidates.length;
+ if(candidates.length){
+  const previous=picker.value;picker.replaceChildren();
+  const empty=document.createElement('option');empty.value='';empty.textContent='Choose the completed OHP workout';picker.appendChild(empty);
+  for(const session of candidates){const option=document.createElement('option');option.value=session.sessionId;option.textContent=session.name+' · '+new Date(session.date).toLocaleString();picker.appendChild(option);}
+  picker.value=candidates.some(s=>s.sessionId===previous)?previous:'';
+  byId('sxWeekOneApply').disabled=!picker.value;
+ }
  const {upNext,percent,complete,needsReview}=cycle;
  card.hidden=false;card.dataset.cycleId=cycle.created;
  const empty=byId('sxAscensionEmpty');if(empty)empty.hidden=true;
@@ -274,6 +289,14 @@ function launch(mode,context='auto'){
 // Used by Active Session → Options. With a cycle: preview the next prescribed
 // lift/week; without one: open the real AscensionX cycle setup.
 window.spartanxQuickStartAscension=(context='auto')=>launch(readCycle()?'continue':'home',context);
+byId('sxWeekOneSession').addEventListener('change',()=>{byId('sxWeekOneApply').disabled=!byId('sxWeekOneSession').value;});
+byId('sxWeekOneApply').addEventListener('click',()=>{
+ const id=byId('sxWeekOneSession').value;
+ if(!id||!confirm('Count this saved workout as Week 1 Day 5? Week 2 begins with squats; saved workout weights and barbell OHP strength remain unchanged.'))return;
+ const result=window.SXAscensionPrescription?.applyWeekOneExtension?.(id,localStorage);
+ if(!result?.valid){byId('sxWeekOneStatus').textContent=result?.message||'Unable to apply correction.';return;}
+ window.dispatchEvent(new CustomEvent('spartx:ascensionCycleUpdated'));
+});
 byId('sxAscensionContinue').addEventListener('click',()=>launch('continue'));
 byId('sxAscensionOptions').addEventListener('click',()=>{
  const menu=byId('sxAscensionOptionsMenu');

@@ -31,7 +31,7 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const copy=o=>JSON.parse(JSON.stringify(o));
 const groups=['Chest','Back','Quads','Hamstrings','Glutes','Front delts','Side delts','Rear delts','Biceps','Triceps','Calves','Core'];
 const targets={bodybuilding:{Chest:[8,16],Back:[8,16],Quads:[8,16],Hamstrings:[6,12],Glutes:[5,12],'Front delts':[3,10],'Side delts':[4,12],'Rear delts':[4,12],Biceps:[4,12],Triceps:[4,12],Calves:[4,10],Core:[4,10]},powerbuilding:{Chest:[7,14],Back:[8,15],Quads:[6,13],Hamstrings:[5,11],Glutes:[4,11],'Front delts':[3,8],'Side delts':[4,10],'Rear delts':[4,10],Biceps:[4,10],Triceps:[4,10],Calves:[3,9],Core:[3,9]},powerlifting:{Chest:[4,12],Back:[5,12],Quads:[4,11],Hamstrings:[4,10],Glutes:[3,10],'Front delts':[2,8],'Side delts':[2,8],'Rear delts':[2,8],Biceps:[2,8],Triceps:[3,9],Calves:[2,8],Core:[3,8]}};
-function band(g,goal,experience){const [lo,hi]=(targets[goal]||targets.powerbuilding)[g];const f=experience==='beginner'?.7:experience==='advanced'?1.1:experience==='experienced'?1.03:1;return {min:Math.max(2,Math.round(lo*f)),max:Math.max(3,Math.round(hi*f))};}
+function band(g,goal,experience,priority=null){const bounds=(targets[goal]||targets.powerbuilding)[g];if(!bounds)return null;const [lo,hi]=bounds;const f=experience==='beginner'?.7:experience==='advanced'?1.1:experience==='experienced'?1.03:1;const extra=goal==='bodybuilding'&&g===priority?2:0;return {min:Math.max(2,Math.round(lo*f))+extra,max:Math.max(3,Math.round(hi*f))+extra};}
 function evidenceFor(name){const p=I.get(name);if(!p)return null;const refs=['ACSM','MACHINE','VARIATION','HEURISTIC'];if(p.pattern==='knee-flexion')refs.push('CURL');if(['elbow-extension','overhead-elbow-extension'].includes(p.pattern))refs.push('TRICEPS');if(['squat','hip-extension'].includes(p.pattern))refs.push('GLUTES');if(p.pattern==='row')refs.push('ROW');return {name:p.name,anatomy:{grade:'C',status:'curated; exercise-level source review incomplete'},ratings:{grade:'E',status:'ordinal coaching heuristics'},claims:refs.map(id=>({id,...EVIDENCE[id]}))};}
 const isWarm=s=>/^(warm[\s-]*up|w)$/i.test(String(s?.type||''));
 const valid=s=>s&&!isWarm(s)&&s.done!==false&&finite(s.weight)&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&finite(s.rpe)&&Number(s.rpe)>=6&&Number(s.rpe)<=10;
@@ -78,8 +78,8 @@ function measure(sessions,options){
   }
   days.push({id:s.id,axial,systemic,local});
  }
- for(const g of groups){const v=coverage[g];v.effective=v.direct+v.indirect;const b=band(g,goal,experience);v.range=b;const low=Math.max(0,b.min-v.effective),high=Math.max(0,v.effective-b.max);
-  if(low){const penalty=low**2*(goal==='bodybuilding'?1.1:.8);score+=penalty;issues.push({code:'low-stimulus',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
+ for(const g of groups){const v=coverage[g];v.effective=v.direct+v.indirect;const b=band(g,goal,experience,options.priority);v.range=b;const low=Math.max(0,b.min-v.effective),high=Math.max(0,v.effective-b.max);
+  if(low){const penalty=low**2*(goal==='bodybuilding'?(options.priority===g?1.65:1.1):.8);score+=penalty;issues.push({code:'low-stimulus',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
   if(high){const penalty=high**2*.8;score+=penalty;issues.push({code:'high-workload',muscle:g,penalty,evidence:['DOSE','HEURISTIC']});}
  }
  const dow={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};

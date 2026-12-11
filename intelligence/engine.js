@@ -140,8 +140,8 @@
     if(!set || set.type==='Isometric Hold'||set.weight<=0 || set.reps<1 || set.reps>12)return null;
     return +(set.weight*(set.reps===1?1:1+set.reps/30)).toFixed(1);
   }
-  function strengthEvidence(ex){
-    const eligible=ex.sets.filter(s=>s.done!==false&&s.completed!==false&&strengthWorking(s)&&estimatedMax(s)!=null);
+  function strengthEvidence(ex,deload=false){
+    const eligible=ex.sets.filter(s=>s.done!==false&&s.completed!==false&&(strengthWorking(s)||(deload&&/^deload(?:\s+\d+)?$/i.test(strengthType(s))))&&estimatedMax(s)!=null);
     const explicit=ex.hasDesignatedTop===true||ex.sets.some(designatedTop);
     const candidates=eligible.filter(s=>explicit?designatedTop(s):!backOff(s));
     const set=candidates.length?candidates.reduce((best,s)=>s.weight>best.weight||(s.weight===best.weight&&s.reps>best.reps)?s:best):null;
@@ -200,7 +200,7 @@
     const volumeOf=list=>list.reduce((sum,s)=>sum+s.exercises.reduce((v,ex)=>v+ex.sets.filter(isWorking).reduce((n,x)=>n+x.weight*x.reps,0),0),0);
     const moves={};
     for(const s of valid)for(const ex of s.exercises){
-      const evidence=strengthEvidence(ex);
+      const evidence=strengthEvidence(ex,ex.historyLink?.week===6);
       if(!evidence)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,...evidence,id:s.id,
@@ -223,10 +223,10 @@
         !Number.isFinite(date)||date>now||log.setsComplete!==true||!Array.isArray(log.sets))continue;
       const key=linkedKey(name,cycleId,week);
       if(covered.has(key))continue;
-      const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&strengthWorking(s))
+      const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&(strengthWorking(s)||(week===6&&/^deload(?:\s+\d+)?$/i.test(strengthType(s)))))
         .map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe==null?null:Number(s.rpe),type:String(s.type||s.label||'Working Set'),done:true}))
         .filter(s=>Number.isFinite(s.weight)&&s.weight>0&&s.weight<=1500&&Number.isInteger(s.reps)&&estimatedMax(s)!=null);
-      const evidence=strengthEvidence({sets,hasDesignatedTop:log.sets.some(designatedTop)});
+      const evidence=strengthEvidence({sets,hasDesignatedTop:log.sets.some(designatedTop)},week===6);
       if(!evidence)continue;
       const previous=fallback.get(key);
       if(!previous||date>=dayStamp(previous.date))fallback.set(key,{name,date:new Date(date).toISOString(),...evidence,
@@ -252,7 +252,7 @@
       }
       // Never substitute assistance/independent sessions when a programmed
       // lift has evidence outside the selected range or only a deload in range.
-      const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload');
+      const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload')||valid.some(s=>s.exercises.some(ex=>ex.name===name&&ex.historyLink));
       const trendRecords=hasPrimary?tracks.primary:tracks.independent;
       // Keep deload evidence for the prescription-completion recommendation,
       // not for strength estimates, target progress or trend warnings.

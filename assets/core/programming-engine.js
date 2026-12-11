@@ -236,7 +236,7 @@ function restAdvice(ex={},options={}){
  const primary=options.primary===true||ex.compound===true&&!ex.secondary||link.role==='primary';
  const technical=!primary&&(ex.secondary||link.role==='secondary'||ex.weakPointTechnique||link.weakPointTechnique||link.coordinatedSecondary||/^(?:pause|paused|tempo|deficit|closegrip|spoto|pinbench)/.test(key));
  const heavy=!primary&&!technical&&(/romanian deadlift|hack squat|leg press|good morning|bulgarian split squat/i.test(name)||(p?.fatigue?.systemic>=3&&p?.fatigue?.axial>=3));
- const isolation=!primary&&!technical&&!heavy&&(/curl|raise|fly|crossover|pushdown|triceps extension|leg extension|pec deck|crunch|calf/i.test(name));
+ const isolation=!primary&&!technical&&!heavy&&(/curl|raise|fly|crossover|pushdown|triceps? extension|leg extension|pec deck|crunch|calf/i.test(name));
  const category=primary?'primary':technical?'technical':heavy?'heavy-assistance':isolation?'isolation':'assistance';
  const bounds={primary:[180,300],technical:[150,240],'heavy-assistance':[120,240],assistance:[90,180],isolation:[60,150]}[category];
  const proposed=num(options.baseSeconds??ex.restSeconds??ex.rest),base=Number.isFinite(proposed)&&proposed>0?Math.round(proposed):bounds[0];

@@ -2762,7 +2762,7 @@ if(!window.SXAscensionAdaptive){
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
   const canRotate=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&week===2&&!limited&&!fatigue.lower&&!mainDone&&!loggedHinges.length);
-  const optionalPull=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
+  const optionalPull=Boolean(c.compoundTransition?.version!==1&&deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
   const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),optionalPull);
   architecture.hingeBudget={...hingeBudget,primaryRotation:canRotate};
   if(loggedTechnical||loggedHinges.length>=2)architecture.reason+=' Weekly hinge budget already used by '+loggedHinges.join(' + ')+'. No additional secondary deadlift.';
@@ -2849,6 +2849,81 @@ if(!window.SXAscensionAdaptive){
   }
   return hold('Maintain dose; progress load or repetitions first and collect comparable evidence.');
  }
+ // A circular microcycle recovery gate. Planned day distances are not
+ // measured biological recovery. Use only comparable, completed prior
+ // same-cycle support work to adapt secondary loading.
+ function secondaryRecoveryDose(e,c,week,lift,day,storage){
+  const squat=lift==='Back Squat',reps=squat?3:5;
+  const low=squat?(week<=3?55:50):(week<=3?60:55),high=squat?60:65;
+  const tm=currentTrainingMax(lift,storage),kg=p=>tm>0?Math.floor(tm*p/100/2.5+1e-8)*2.5:null;
+  const cap=kg(high),floor=kg(low);
+  let records=[];
+  try{
+   const sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
+   records=sessions.flatMap(s=>(s.exercises||[]).flatMap(ex=>{
+    const link=ex.sxPowerbuildingSupport;
+    if(norm(ex.name)!==norm(e.name)||link?.cycleId!==c.id||link.day!==day||
+       !Number.isInteger(Number(link.week))||Number(link.week)<c.compoundTransition.startWeek||Number(link.week)>=week||
+       link.deloadSupport||String(ex.equipmentId||'')!==String(e.equipmentId||''))return [];
+    const work=(ex.sets||[]).filter(z=>!/^(?:w\d*|warm[ -]?up(?: set)?|cardio)$/i.test(String(z.type||'')));
+    const planned=Number(link.plannedSets);
+    const valid=work.filter(z=>z.done===true&&Number(z.weight)>0&&Number(z.reps)>0&&z.rpe!==''&&z.rpe!=null&&Number(z.rpe)>=6&&Number(z.rpe)<=10);
+    if(!Number.isInteger(planned)||planned<1||valid.length!==work.length||valid.length<planned||!Number.isFinite(Date.parse(s.date)))return [];
+    return [{week:Number(link.week),when:Date.parse(s.date),sets:valid}];
+   })).sort((a,b)=>b.week-a.week||b.when-a.when);
+  }catch(_){}
+  const last=records[0];let load=floor,sets=2,status='starting-range';
+  if(last&&cap>0){
+   const base=Math.min(...last.sets.map(z=>Number(z.weight))),effort=Math.max(...last.sets.map(z=>Number(z.rpe)));
+   const drift=Number(last.sets.at(-1).rpe)-Number(last.sets[0].rpe);
+   const comparable=last.sets.every(z=>Number(z.weight)===base&&Number(z.reps)===reps);
+   const missed=last.sets.some(z=>Number(z.reps)<reps);
+   if(effort>=8.5||missed||drift>=2){
+    load=Math.floor(base*.90/2.5)*2.5;sets=1;status='reduce-fatigue';
+   }else if(effort>6.5||drift>=1){
+    load=Math.floor(base*.95/2.5)*2.5;status='reduce-effort';
+   }else if(comparable&&last.sets.length>=2&&effort<=6&&drift<=.5){
+    const prior=records.find(r=>r.week<last.week);
+    const repeated=prior?.sets.length>=2&&prior.sets.every(z=>Number(z.weight)===base&&Number(z.reps)===reps&&Number(z.rpe)<=6);
+    load=base+(repeated?2.5:0);status=repeated?'controlled-progression':'maintain-controlled';
+   }else{
+    load=Math.min(base,floor);status='hold-insufficient-evidence';
+   }
+   load=Math.min(cap,load);
+  }
+  // Never force the lower end of a starting range when logged effort
+  // indicates that a lighter load is needed. Ranges are not minimums.
+  return {sets,load:load>0?load:null,reps,low,high,status,evidenceWeek:last?.week??null};
+ }
+ function protectTransitionRecovery(slots,c,prefs,week,storage){
+  if(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||week>=6||
+     prefs.days!==5||c.lifts.length!==4)return slots;
+  const days=transitionDays(c,prefs),calendar=['MON','TUE','WED','THU','FRI','SAT','SUN'];
+  const gap=(a,b)=>((calendar.indexOf(b)-calendar.indexOf(a)+7)%7)*24;
+  const fatigue=recentMainFatigue(c,storage);
+  let limited=false;try{limited=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle?.optimisation?.recovery==='limited'}catch(_){}
+  for(let i=c.lifts.length;i<slots.length;i++){
+   const slot=slots[i],day=days[i];
+   slot.exercises=slot.exercises.flatMap(e=>{
+    const name=norm(e.name),squat=/^(?:back|pause|paused|tempo|front|box|safetybar)squat$/.test(name),
+     bench=/^(?:benchpress|pausedbenchpress|closegripbenchpress|spotopress|pinbenchpress)$/.test(name);
+    const hinge=/^(?:deadlift|romaniandeadlift|stifflegdeadlift|pauseddeadlift|tempodeadlift|deficitdeadlift|blockdeadlift|rackpull|pausedromaniandeadlift|goodmorning)$/.test(name);
+    if(hinge)return [];
+    if(!squat&&!bench)return [e];
+    const lift=squat?'Back Squat':'Bench Press',region=squat?'lower':'upper',targetDay=days[c.lifts.indexOf(lift)];
+    const nextHours=gap(day,targetDay),previousPressHours=bench?gap(days[c.lifts.indexOf('Overhead Press')],day):null,
+     previousPullHours=squat?gap(days[c.lifts.indexOf('Deadlift')],day):null;
+    if(limited||fatigue[region]||nextHours<=24)return [];
+    const dose=secondaryRecoveryDose(e,c,week,lift,day,storage);
+    return [{...e,sets:Math.min(dose.sets,e.sets),min:dose.reps,max:dose.reps,targetReps:dose.reps,targetRpe:6,rir:4,
+     suggestedKg:dose.load,tmPercent:null,weakPointTechnique:true,weakPointAdaptive:false,coordinatedSecondary:true,
+     recoveryGuard:{version:2,nextHours,previousPressHours,previousPullHours,capPercent:dose.high,startingPercent:dose.low,status:dose.status,evidenceWeek:dose.evidenceWeek,planned:true},
+     reason:e.reason+' Cross-week recovery: '+nextHours+'h planned until next '+lift+
+      '. '+dose.status+'; maximum two sets at target RPE 6, '+dose.low+'–'+dose.high+'% TM starting range. Lower load or skip if needed.'}];
+   });
+  }
+  return slots;
+ }
  function weeklyVolumePlan(c,prefs,week,storage=global.localStorage,context=null){
   const w=Number(week),lifts=c?.lifts||[];
   const slots=lifts.map(lift=>({lift,exercises:rawLiftPlan(lift,w,prefs.focus,c.id,storage)}));
@@ -2860,7 +2935,7 @@ if(!window.SXAscensionAdaptive){
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -2907,7 +2982,7 @@ if(!window.SXAscensionAdaptive){
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(repairMuscularCoverage(slots,c,prefs,w,storage));
+  return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read

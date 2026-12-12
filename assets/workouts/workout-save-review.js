@@ -96,7 +96,7 @@ async function storeMedia(id){
  try{
   await new Promise((resolve,reject)=>{
    const tx=database.transaction('media','readwrite'),store=tx.objectStore('media');
-   media.forEach((file,i)=>store.put({id:String(id)+':'+i,sessionId:String(id),file,type:file.type,name:file.name,created:Date.now()}));
+   media.forEach((file,i)=>store.put({id:String(id)+':'+Date.now()+':'+i,sessionId:String(id),file,type:file.type,name:file.name,created:Date.now()}));
    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Local storage failed.'));
    tx.onabort=()=>reject(tx.error||new Error('Not enough device storage for media.'));
   });
@@ -129,7 +129,7 @@ async function confirm(){
   switchScreen('workout');updateSessionClock();updateMinimizedSession();saveDraft();return;
  }
  busy=true;save.disabled=true;save.textContent='SAVING…';showError('');
- const id=Date.now();window.sxReviewWorkoutName=workoutName;window.sxReviewSessionId=id;
+ const id=resumedCycleSessionId??Date.now();window.sxReviewWorkoutName=workoutName;window.sxReviewSessionId=id;
  try{
   // Do not claim the workout is saved until attachments have been accepted.
   await storeMedia(id);

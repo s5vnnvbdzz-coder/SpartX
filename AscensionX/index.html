@@ -1388,9 +1388,11 @@ function saveCycleSelection(){
  }
  const added=chosen.filter(x=>!selectedLifts().includes(x));
  const removed=selectedLifts().filter(x=>!chosen.includes(x));
- const transition=existing&&added.join('|')==='Overhead Press'&&!removed.length&&!state.cycle.compoundTransition&&window.SXAscensionAdaptive?.read(state.cycle.created).days===4&&selectedLifts().join('|')==='Back Squat|Bench Press|Deadlift';
+ const requestedDays=window.SXAscensionAdaptive?.selectedDays?.();
+ const special=existing&&requestedDays===5&&added.join('|')==='Overhead Press'&&!removed.length&&!state.cycle.compoundTransition&&window.SXAscensionAdaptive?.read(state.cycle.created).days===4&&selectedLifts().join('|')==='Back Squat|Bench Press|Deadlift'?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):null;
+ const transition=special?.valid===true;
  const generic=existing&&!transition;
- const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):generic?window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage):null;
+ const preview=transition?special:generic?window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage,requestedDays):null;
  if((transition||generic)&&!preview?.valid){
   for(const box of document.querySelectorAll('#cycleExerciseOptions input[type="checkbox"]'))box.checked=selectedLifts().includes(box.value);
   window.SXAscensionAdaptive?.refreshEditor?.();
@@ -1399,7 +1401,7 @@ function saveCycleSelection(){
  const prompt=(transition||generic)?preview.message+'\n\n'+preview.layout.slots.map(slot=>slot.day+' · '+slot.title).join('\n')+(transition?'\n\nSmith-machine substitutions count towards the training day, not barbell OHP strength.':''):existing
   ? 'Update your active cycle?'+(added.length?'\n\nNew exercises start at Week 1.':'')+(removed.length?'\n\nRemoved exercises leave the active cycle, but their workout history will be kept.':'')
   : 'Create a six-week cycle for '+chosen.join(', ')+'?';
- pendingCycleSelection={chosen,existing,prompt,transition,generic};
+ pendingCycleSelection={chosen,existing,prompt,transition,generic,requestedDays};
  $('cycleConfirmTitle').textContent=existing?'Save cycle changes?':'Start your six-week cycle?';
  $('cycleConfirmAction').textContent=existing?'Save':'Start';
  $('cycleConfirmSummary').textContent=prompt;
@@ -1409,10 +1411,10 @@ let pendingCycleSelection=null;
 function discardCycleConfirmation(){pendingCycleSelection=null;$('cycleConfirmBackdrop').classList.remove('open')}
 function confirmCycleStart(){
  if(!pendingCycleSelection)return;
- const {chosen,existing,transition,generic}=pendingCycleSelection;
+ const {chosen,existing,transition,generic,requestedDays}=pendingCycleSelection;
  discardCycleConfirmation();
  if(transition||generic){
-  const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage);
+  const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage,requestedDays);
   if(!preview?.valid){toast(preview?.message||'Transition no longer valid.');return;}
   const prior=state.cycle;state.cycle=preview.cycle;
   if(!persist(false)){state.cycle=prior;return;}

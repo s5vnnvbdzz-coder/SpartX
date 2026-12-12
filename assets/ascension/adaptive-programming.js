@@ -876,7 +876,7 @@
  // Initial release: only the tested OHP transition and exact Smith press.
  function primarySubstitute(exercise,name,storage=global.localStorage){
   const link=exercise?.ascensionLink||exercise?.sxPrimarySubstitution,c=activeCycle(storage),week=Number(link?.week);
-  if(c?.compoundTransition?.version!==1||link?.cycleId!==c.id||link?.lift!=='Overhead Press'||
+  if(!c?.lifts?.includes('Overhead Press')||link?.cycleId!==c.id||link?.lift!=='Overhead Press'||
      name!=='Smith Machine Shoulder Press'||week!==weekFor(c,'Overhead Press')||week>=6)return null;
   const plan=prescribeSubstitution(exercise,name,week,{plannedSets:3,targetRpe:7},c.id,storage);
   return plan?{...plan,sets:3,targetRpe:7,rir:3}:null;
@@ -1712,7 +1712,7 @@
  // A new cycle has no stable ID yet: keep the builder's choices in memory
  // and commit them ONLY after the athlete confirms creating that cycle.
  const DEFAULT_DRAFT=()=>({enabled:false,focus:'strength',days:4});
- let draft=DEFAULT_DRAFT();
+ let draft=DEFAULT_DRAFT(),pendingDays=null;
  function selectedDraftLifts(){
   if(!global.document)return [];
   return [...global.document.querySelectorAll('#cycleExerciseOptions input[type="checkbox"]:checked')]
@@ -1723,10 +1723,12 @@
   return active?read(active.id).enabled:draft.enabled;
  }
  function beginEditor(){
+  pendingDays=null;
   if(!activeCycle())draft=DEFAULT_DRAFT();
   refreshEditor();
  }
  function discardDraft(){
+  pendingDays=null;
   if(!activeCycle())draft=DEFAULT_DRAFT();
  }
  function commitDraft(){
@@ -1789,7 +1791,7 @@
    // Selecting an extra main lift never corrupts an existing saved programme.
    // Temporarily preview a valid layout; persist changes only on a user action.
    const addingOHP=current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&!current.compoundTransition&&pref.days===4&&selected.includes('Overhead Press')&&selected.length===4;
-   const previewDays=addingOHP?5:Math.max(requiredDays,pref.days);
+   const previewDays=Math.max(requiredDays,pendingDays??(addingOHP?5:pref.days));
    daysPicker.value=String(previewDays);
    document.getElementById('sxAscAdaptiveOptions').hidden=!pref.enabled;
    const status=document.getElementById('sxAscAdaptiveStatus');
@@ -1805,10 +1807,10 @@
      'Enabled for this cycle · changes to these controls save automatically.';
    preview.replaceChildren();
    const previewSettings={...pref,days:previewDays};
-   const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
+   const transition=addingOHP&&previewDays===5?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
    const same=current&&selected.join('|')===current.lifts.join('|')&&!incompatible;
-   const change=current&&!same&&!addingOHP&&selected.length&&selected.join('|')!==current.lifts.join('|')?previewCompoundChange(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),selected,global.localStorage):null;
-   const built=transition?(transition.valid?transition.layout:transition):change?(change.valid?change.layout:change):same?schedule(current):previewSchedule(selected,previewSettings,null);
+   const change=current&&!same&&selected.length&&selected.join('|')!==current.lifts.join('|')?previewCompoundChange(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),selected,global.localStorage,previewDays):null;
+   const built=transition?.valid?transition.layout:change?(change.valid?change.layout:change):same?schedule(current):previewSchedule(selected,previewSettings,null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;
@@ -1817,7 +1819,7 @@
     const box=document.createElement('div');
     box.className='sx-adaptive-preview-day';
     const heading=document.createElement('strong');
-    heading.textContent=slot.title;
+    heading.textContent=slot.title+(slot.completed?' · Already trained':'');
     box.appendChild(heading);
     const details=document.createElement('div');
     details.className='sx-adaptive-preview-exercises';
@@ -1857,7 +1859,8 @@
      id==='sxAscAdaptiveDays'?{days:Number(event.target.value)}:null;
    if(!update)return;
    if(id==='sxAscAdaptiveDays'&&Number(event.target.value)<selectedDraftLifts().length){render();return}
-   if(current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selectedDraftLifts().includes('Overhead Press')){render();return;}
+   if(current&&id==='sxAscAdaptiveDays'&&selectedDraftLifts().join('|')!==current.lifts.join('|')){pendingDays=update.days;render();return;}
+   if(current&&id==='sxAscAdaptiveDays')pendingDays=null;
    if(current){
     try{
      if(id==='sxAscAdaptiveDays'&&update.days!==read(current.id).days){
@@ -1913,7 +1916,7 @@
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,previewCompoundChange,previewDayCountChange,applyDayCountChange,weekDayCredits,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,previewCompoundChange,previewDayCountChange,applyDayCountChange,weekDayCredits,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor,selectedDays:()=>Number(global.document?.getElementById('sxAscAdaptiveDays')?.value)||null});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);

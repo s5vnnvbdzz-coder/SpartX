@@ -310,7 +310,7 @@
   }
   storage.setItem(EQUIPMENT_KEY,JSON.stringify(rules));return rules[key]||null;
  }
- function exerciseHistory(name,cycleId,week,storage, equipmentId='',allowTechnique=false){
+ function exerciseHistory(name,cycleId,week,storage, equipmentId='',allowTechnique=false,includeCurrentWeek=false){
   try{
    const sessions=JSON.parse(storage.getItem('spartx_db')||'{}')?.sessions;
    if(!Array.isArray(sessions))return [];
@@ -325,7 +325,7 @@
      const parent=(session.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
      if(link?.deloadSupport||Number(link?.week)===6||Number(parent?.week)===6||Number(session.cycleWeek)===4||[5,8].includes(Number(exercise.bodybuildingLink?.week??session.bodybuildingLink?.week))||/\b(?:deload|recovery week)\b/i.test(String(exercise.notes||'').replace(/Week 6 uses light technique work/gi,'')))continue;
      if(!allowTechnique&&(link?.weakPointTechnique||global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session)))continue;
-     if(cycleId&&link?.cycleId===cycleId&&Number(link.week)>=week)continue;
+     if(cycleId&&link?.cycleId===cycleId&&(Number(link.week)>week||(!includeCurrentWeek&&Number(link.week)===week)))continue;
      if(['Bench Press','Back Squat'].includes(name)&&(!link||exercise.ascensionLink))continue;
      const equipment=String(exercise.equipmentId||'');
      if(equipmentId&&equipment!==equipmentId)continue;
@@ -348,7 +348,7 @@
   const min=Number(ex.min),max=Number(ex.max),count=Number(ex.sets)||3;
   const target=clamp(Number(ex.targetRpe)||(10-Number(ex.rir||3)),6,9);
   const rule=equipmentRules(storage)[norm(ex.name)];
-  const history=exerciseHistory(ex.name,cycleId,week,storage,String(ex.equipmentId||rule?.equipmentId||''));
+  const history=exerciseHistory(ex.name,cycleId,week,storage,String(ex.equipmentId||rule?.equipmentId||''),false,true);
   const manual=(reason,evidence=null)=>({targetReps:min,suggestedKg:null,reason,confidence:'low',evidence});
   if(!history.length)return manual('No comparable completed weighted sets. Choose starting weight, or progress bodyweight repetitions, and log actual RPE.');
   const records=history.slice(0,5),last=records[0];
@@ -383,7 +383,7 @@
   }
   const prefix='Last comparable performance: '+comparable.length+' × '+base+' kg × '+low+' reps'+(known?' (highest RPE '+effort+')':' (RPE incomplete)')+'. ';
   const out=(kg,reps,reason)=>({suggestedKg:kg,targetReps:clamp(Math.floor(reps),min,max),reason:prefix+reason,confidence:known&&full&&same?'moderate':'low',evidence});
-  const down=reason=>Number.isFinite(previousLoad)&&previousLoad>0&&previousLoad>=base*.8?
+  const down=reason=>!ex.tmPercent&&!ex.weakPointTechnique&&!ex.deloadSupport?out(base,min,reason+' Hold the reference load; athlete reviews effort, technique and recovery before the next set.'):Number.isFinite(previousLoad)&&previousLoad>0&&previousLoad>=base*.8?
    out(previousLoad,min,reason+' Reduce to the next confirmed or observed lower load; reassess RPE.'):
    {...manual(prefix+reason+' Select a lower available weight; no suitable lower load is verified.',evidence)};
   // When the athlete moves up within a session, retain the successful new

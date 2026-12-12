@@ -68,6 +68,7 @@ const cfg={...power.makeConfig(),corePolicyVersion:'1.0',goal:'powerbuilding',da
 const sessions=[{id:6,day:1,week:3,exercises:[{name:'Dumbbell Curl',sets:3}]},{id:7,day:2,week:3,exercises:[{name:'Dumbbell Curl',sets:3}]},{id:8,day:3,week:3,exercises:[{name:'Dumbbell Curl',sets:3}]}];
 const variations=power.complementaryVariation(sessions,cfg,[],6,null,3);
 assert.equal(variations.length,1);
+assert.ok(!variations.some(x=>x.to==='Hammer Curl'),'A newly introduced variation cannot justify a second curl substitution in the same pass');
 assert.equal(sessions[0].exercises[0].name,'Dumbbell Curl');
 assert.equal(sessions[1].exercises[0].name,'Preacher Curl');
 assert.equal(power.phaseAdjustment(sessions,cfg,[],6,null,3).changes.length,0);
@@ -85,12 +86,13 @@ assert.equal(exerciseIntel.complementaryVariant('Lat Pulldown','Neutral-Grip Lat
 assert.equal(exerciseIntel.complementaryVariant('Bench Press','Hammer Curl'),null);
 assert.equal(power.role('Hammer Curl').m,'Biceps');
 assert.equal(power.role('Neutral-Grip Lat Pulldown').tier,1);
-const variantWeek=[0,1,2].map(i=>({id:6+i,day:i+1,week:3,exercises:[{name:'Lat Pulldown',sets:3},{name:'Dumbbell Curl',sets:3}]}));
+const variantWeek=[0,1,2].map(i=>({id:6+i,day:i+1,week:3,exercises:[{name:'Lat Pulldown',sets:3},{name:i===2?'Preacher Curl':'Dumbbell Curl',sets:3}]}));
 const beforeVolume=variantWeek.flatMap(s=>s.exercises).reduce((sum,e)=>sum+e.sets,0);
 const newVariants=power.complementaryVariation(variantWeek,cfg,[],6,null,3);
 assert.ok(newVariants.some(x=>x.to==='Neutral-Grip Lat Pulldown'));
 assert.ok(newVariants.some(x=>x.to==='Hammer Curl'));
 assert.ok(variantWeek.flatMap(s=>s.exercises).some(e=>e.name==='Dumbbell Curl'));
+assert.ok(variantWeek.flatMap(s=>s.exercises).some(e=>e.name==='Preacher Curl'));
 assert.equal(variantWeek.flatMap(s=>s.exercises).reduce((sum,e)=>sum+e.sets,0),beforeVolume);
 const lockedWeek=[0,1].map(i=>({id:6+i,day:i+1,week:3,exercises:[{name:'Lat Pulldown',sets:3}]}));
 assert.equal(power.complementaryVariation(lockedWeek,cfg,[],6,lockedWeek[1],3).length,0);

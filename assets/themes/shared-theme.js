@@ -6,24 +6,9 @@
  'use strict';
  const PREF='spartx_preferences_v1',SHARED='spartanx_shared_active_theme_v1';
  const palette={
-  dark:['#0c0d10','#14161b','#1b2029','#2a303b','#f3f4f6','#a0a9b8','#b1c8f7'],
-  light:['#f2f4f6','#ffffff','#e9edf0','#d5dbe0','#171b20','#68727c','#718f27'],
   'spartan-red':['#0a090a','#171315','#251b1e','#45272d','#f5f1f2','#b6a8ab','#ef3340'],
-  'spartan-gold':['#0a090a','#171613','#25231e','#494232','#f5f1e9','#b8b09e','#b89b5e'],
-  'spartan-bronze':['#0a0909','#171513','#26211d','#40352d','#f4eee8','#b6a99d','#a8794f'],
-  'spartan-pantheon':['#110d0c','#211917','#30241f','#695045','#f7eada','#c2ab98','#dbb66e'],
-  'spartan-blue':['#090e15','#141b25','#202c3b','#34465b','#eef3f8','#aab8c8','#628bb8'],
-  'spartan-amethyst':['#0b0911','#17121f','#292037','#4b385f','#f1eaf7','#b5a5c4','#b58ae9'],
-  'spartan-olympian':['#080808','#151414','#242222','#51483a','#f3eee5','#b8ad9b','#d8c49a'],
-  'olympian-athena':['#0d0912','#1a1422','#292033','#70577d','#f7edf6','#c2abc9','#e8b4dd'],
-  'amazonian-crimson':['#160c14','#291b26','#392436','#784957','#f8e9f2','#d4b1bf','#f07192'],
-  'athenas-aegis':['#110d1b','#251c36','#33274b','#64547d','#f3edff','#c1b0d6','#af93e6'],
   'sx-monster':['#090d09','#171e13','#24311c','#4b7134','#f6f5ee','#c0b9b3','#8fe51b'],
-  'premium-olympus':['#090c14','#111824','#1a2534','#a68043','#fff9ed','#c1bba9','#ffd376'],
-  'sx-black-yellow':['#050505','#111113','#202024','#40371e','#f4f1e7','#beb7a3','#f4cd37'],
   'sx-obsidian-white':['#050506','#101114','#1a1c21','#35383f','#f1f3f5','#a3a6ad','#d9dee4'],
-  'sx-cyberpunk':['#080d12','#111a20','#1b2930','#30434b','#e8f3f3','#98aeb4','#82c5cd'],
-  'cosmic-nebula':['#070919','#12162c','#202644','#6367a0','#f2f5ff','#afb9d8','#8bdcff'],
  };
  const accepted=Object.keys(palette);
  const tokenMap=['--bg','--panel','--panel2','--line','--txt','--muted','--lime'];
@@ -32,7 +17,7 @@
   let chosen='';
   try{chosen=JSON.parse(localStorage.getItem(PREF)||'{}').theme||''}catch(_){}
   if(!chosen)try{chosen=localStorage.getItem(SHARED)||''}catch(_){}
-  return accepted.includes(chosen)?chosen:'dark';
+  return accepted.includes(chosen)?chosen:'spartan-red';
  }
  function isTracker(){return !!document.getElementById('themeChoice')}
  function theme(){
@@ -43,7 +28,7 @@
  function apply(choice){
   const body=document.body;if(!body)return;
   const selected=accepted.includes(choice)?choice:theme();
-  const root=isTracker(),p=palette[selected]||palette.dark;
+  const root=isTracker(),p=palette[selected]||palette['spartan-red'];
   body.dataset.sxTheme=selected;
   document.documentElement.dataset.sxTheme=selected;
 

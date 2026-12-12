@@ -204,9 +204,9 @@
   if(!squat||!bench)return fail('CORE recovery review cannot preserve both secondary exposures. Review the next week before adding OHP.');
   return {valid:true,week,cycle:next,layout,prescriptions,message:'Five-day transition at Week '+week+' · existing main prescriptions unchanged · OHP introductory loading · secondary squat and bench retained.'};
  }
- // General active-cycle compound change. A verified boundary is the first
- // safe release; midweek transitions and re-entry with prior lift history
- // require a separate transition planner. No completed records are rewritten.
+ // Rebalance an active cycle with independent primary week pointers.
+ // Completed removed lifts and completed support-day credits require a
+ // separate transition ledger; until then do not duplicate those days.
  function previewCompoundChange(state,chosen,storage=global.localStorage){
   const c=state?.cycle,old=activeCycle(storage),fail=message=>({valid:false,message});
   if(!c?.created||old?.id!==c.created||!Array.isArray(chosen)||!chosen.length||chosen.some(l=>!LIFTS.includes(l))||new Set(chosen).size!==chosen.length)return fail('Select valid compounds.');
@@ -218,9 +218,15 @@
    if(JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return fail('Finish the active workout before changing compounds.');
    sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
   }catch(_){return fail('Unable to verify workout history.');}
-  const weeks=old.lifts.map(l=>weekFor(old,l)),week=weeks[0],logs=state.logs||[],linked=z=>z.cycleId===c.created||(!z.cycleId&&Date.parse(z.date)>=Date.parse(c.created));
-  if(week>=6||!weeks.every(w=>w===week)||pendingSupportDay(old,storage))return fail('Finish this training week, including assistance, before changing compounds.');
-  if(logs.some(z=>linked(z)&&Number(z.week)>=week)||sessions.some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPrimarySubstitution,e.sxPowerbuildingSupport,e.sxStrengthSizeCompanion].some(z=>z?.cycleId===c.created&&Number(z.week)>=week))))return fail('The current week already contains completed training. Change compounds at the next verified boundary.');
+  const weeks=old.lifts.map(l=>weekFor(old,l)),week=pendingSupportDay(old,storage)?.week||Math.min(...weeks),logs=state.logs||[],linked=z=>z.cycleId===c.created||(!z.cycleId&&Date.parse(z.date)>=Date.parse(c.created));
+  // Retained main lifts can independently have advanced to the next week.
+  // Replan unstarted days without rewinding any of those lift counters.
+  const removedNow=old.lifts.filter(l=>!lifts.includes(l));
+  if(logs.some(z=>linked(z)&&Number(z.week)>=week&&removedNow.includes(z.lift))||
+     sessions.some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPrimarySubstitution,e.sxStrengthSizeCompanion].some(z=>z?.cycleId===c.created&&Number(z.week)>=week&&removedNow.includes(z.lift)))))
+   return fail('A removed lift already has training this week. A completed-day credit is needed before it can be removed safely.');
+  if(sessions.some(s=>(s.exercises||[]).some(e=>e.sxPowerbuildingSupport?.cycleId===c.created&&Number(e.sxPowerbuildingSupport.week)>=week)))
+   return fail('Assistance has already been logged this week. Preserve its day credit before changing the schedule.');
   const substitutes=P.substitutedDays?.(state,storage)||[];
   if(week>1&&!old.lifts.every(l=>week-1<P.liftStartWeek(c,l)||logs.some(z=>linked(z)&&z.lift===l&&Number(z.week)===week-1&&z.setsComplete===true)||substitutes.some(z=>z.lift===l&&z.week===week-1)))return fail('Previous primary training must be complete.');
   const added=lifts.filter(l=>!old.lifts.includes(l)),removed=old.lifts.filter(l=>!lifts.includes(l));
@@ -233,15 +239,15 @@
   const proposed={...state,cycle:next};
   const scratch={getItem:k=>k===CYCLE_KEY?JSON.stringify(proposed):storage.getItem(k)};
   const layout=schedule(null,scratch);
-  if(!layout.valid||layout.slots.length!==days||layout.slots.some(s=>s.week!==week))return fail('Unable to verify revised training schedule.');
+  if(!layout.valid||layout.slots.length!==days)return fail('Unable to verify revised training schedule.');
   for(const l of lifts){
    const after=P.build(proposed,l,scratch);
    if(!after||old.lifts.includes(l)&&JSON.stringify(P.build(state,l,storage))!==JSON.stringify(after))return fail('Retained primary prescription would change.');
   }
   return {valid:true,week,cycle:next,layout,message:'Rebalance from Week '+week+' · '+days+' training days · '+(added.length?'Add '+added.join(', ')+' · ':'')+(removed.length?'Remove '+removed.join(', ')+' · ':'')+'retained primary progression and completed history unchanged.'};
  }
- // A day-count change takes effect only at a verified week boundary.
- // Preview the actual adaptive planner against isolated storage first.
+ // Day-count changes may occur midweek before a standalone support day has
+ // been logged. Preview the planner against isolated storage first.
  function previewDayCountChange(days,storage=global.localStorage){
   const c=activeCycle(storage),prefs=c&&read(c.id,storage),fail=message=>({valid:false,message});
   days=Number(days);
@@ -250,14 +256,12 @@
   try{state=JSON.parse(storage.getItem(CYCLE_KEY)||'null');all=JSON.parse(storage.getItem(KEY)||'{}');
    if(state?.draft||JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return fail('Finish the active workout before changing training days.');
   }catch(_){return fail('Unable to verify the saved programme.');}
-  const weeks=c.lifts.map(l=>weekFor(c,l)),week=weeks[0];
-  if(week>=6||!weeks.every(w=>w===week)||pendingSupportDay(c,storage))return fail('Finish this training week, including its support sessions, before changing training days.');
+  const weeks=c.lifts.map(l=>weekFor(c,l)),week=pendingSupportDay(c,storage)?.week||Math.min(...weeks);
   const linked=z=>z.cycleId===c.id||(!z.cycleId&&Date.parse(z.date)>=Date.parse(c.id));
-  if((c.logs||[]).some(z=>linked(z)&&Number(z.week)>=week))return fail('This training week has already started.');
   const P=global.SXAscensionPrescription;
   if(week>1&&!c.lifts.every(l=>week-1<(P?.liftStartWeek?.(state.cycle,l)||1)||(c.logs||[]).some(z=>linked(z)&&z.lift===l&&Number(z.week)===week-1&&z.setsComplete===true)||P?.substitutedDays?.(state,storage)?.some(z=>z.lift===l&&z.week===week-1)))return fail('Previous primary training must be complete.');
   try{const sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
-   if(sessions.some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPrimarySubstitution,e.sxPowerbuildingSupport,e.sxStrengthSizeCompanion].some(z=>z?.cycleId===c.id&&Number(z.week)>=week))))return fail('This training week already contains a saved session.');
+   if(sessions.some(s=>(s.exercises||[]).some(e=>e.sxPowerbuildingSupport?.cycleId===c.id&&Number(e.sxPowerbuildingSupport.week)>=week)))return fail('Assistance has already been logged this week. Preserve its day credit before changing the schedule.');
   }catch(_){return fail('Unable to verify saved training.');}
   const change={version:1,effectiveWeek:week,previousDays:prefs.days};
   const next={...all,[c.id]:{...prefs,days,scheduleChange:change}};

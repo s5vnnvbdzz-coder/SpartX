@@ -141,6 +141,13 @@ function scoreCandidate(plan,cfg,start){
   if(policy){
    const report=sharedCORE.fatigueAudit(upcoming.map(s=>({title:s.title,exercises:s.exercises.map(e=>({...e,name:sharedName(e.name)}))})),{dayOffsets:upcoming.map(s=>(s.week-1)*7+offset[s.day-1])});
    score+=policy.overlap*report.penalty;
+   // Review support-muscle exposure within each complete future week.
+   // This is a small tie-break cost, not an instruction to add volume.
+   if(cfg.goal!=='bodybuilding')for(let w=begin;w<=11;w++){
+    const complete=upcoming.filter(x=>x.week===w);if(complete.length!==cfg.days)continue;
+    const support=sharedCORE.compoundSupportAudit(complete.map(x=>({id:x.id,exercises:x.exercises.map(e=>({...e,name:sharedName(e.name)}))})));
+    score+=Math.min(4,support.penalty)*.25*policy.specificity;
+   }
    for(const s of upcoming)for(const e of s.exercises)if(e.compound&&!e.calibration){const reps=parseInt(e.reps,10);if(cfg.goal==='bodybuilding'&&reps<6)score+=(6-reps)*policy.coverage;}
   }
  }
@@ -148,7 +155,15 @@ function scoreCandidate(plan,cfg,start){
  return score;
 }
 function chooseProgramme(config,logs=[],start=0,old=[],locked=null){
- const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
+ const candidates=splitOptions(config.days).map(split=>{const c=clone(config);c.split=split;const plan=generate(c,logs,start,old,locked);const issues=validatePlan(plan,c,start);
+ // Reject any candidate that rewrites the exact protected past or locked
+ // session, regardless of its heuristic score.
+ for(const fixed of old.filter(x=>x.id<start)){
+  const retained=plan.find(x=>x.id===fixed.id);
+  if(!retained||JSON.stringify(retained)!==JSON.stringify(fixed))issues.push('Protected session changed: '+fixed.id);
+ }
+ if(locked){const retained=plan.find(x=>x.id===locked.id);if(!retained||JSON.stringify(retained)!==JSON.stringify(locked))issues.push('Locked session changed: '+locked.id);}
+ const disciplineScore=c.coreOptimisation==='0.5.0'?plan.filter(d=>d.day===1&&d.id>=start).reduce((v,d)=>v+(d.sharedCore?.optimisation?.after||0),0):0;return {split,plan,issues,score:scoreCandidate(plan,c,start)+disciplineScore};});
  const learned=config.adaptivePeriodisation==='1.1'&&config.goal==='bodybuilding'?config.athleteArchitectureEvidence:null;
  const previousId=start>0?config.split:learned?.split||null;
  const decision=sharedCORE.architecture.rank(candidates.map(c=>({...c,id:c.split,penalty:c.score})),{previousId,absoluteMargin:1,relativeMargin:.05});

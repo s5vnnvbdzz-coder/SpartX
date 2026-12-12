@@ -341,6 +341,41 @@ async function run(type,device){
   await skewPage.locator('#sxAscensionContinue').click();
   assert.equal(await skewPage.locator('#sxAscContinueLift').inputValue(),'Back Squat');
   assert.ok((await skewPage.locator('#sxAscContinueLift option').allTextContents()).every(t=>t.includes('Week 2')));
+  await skewPage.locator('#sxAscContinueCancel').click();
+  const removal=await skewPage.evaluate(()=>{
+   const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,state=P.read();
+   const chosen=['Back Squat','Bench Press','Deadlift'],result=A.previewCompoundChange(state,chosen,localStorage);
+   return {valid:result.valid,message:result.message,layout:result.layout,cycle:result.cycle,
+    unchanged:P.read().cycle.exercises.length===4,
+    blocked:A.previewCompoundChange({...state,draft:{active:true}},chosen,localStorage).valid};
+  });
+  assert.ok(removal.valid,removal.message);
+  assert.equal(removal.unchanged,true);assert.equal(removal.blocked,false);
+  assert.deepEqual(removal.layout.slots.map(s=>s.day),['MON','TUE','WED','FRI','SAT']);
+  assert.equal(removal.layout.slots.length,5);
+  assert.equal(removal.layout.slots.filter(s=>s.kind==='ascension').length,3);
+  assert.ok(removal.layout.slots.every(s=>s.week===2));
+  const secondary=removal.layout.slots[3].exercises;
+  assert.equal(secondary.find(e=>/squat/i.test(e.name)).recoveryGuard.nextHours,72);
+  assert.equal(secondary.find(e=>/bench press/i.test(e.name)).recoveryGuard.nextHours,96);
+  const upper=removal.layout.slots[4].exercises.map(e=>e.name);
+  assert.ok(upper.includes('Hammer Curl')&&upper.includes('Neutral-Grip Lat Pulldown'));
+  assert.ok(removal.layout.slots.flatMap(s=>s.exercises).some(e=>/calf raise/i.test(e.name)));
+  await skewPage.locator('#sxAscensionOptions').click();
+  await skewPage.locator('#sxAscensionManage').click();
+  await skewPage.waitForFunction(()=>document.getElementById('cycleEditorBackdrop')?.classList.contains('open'));
+  await skewPage.locator('#cycleExerciseOptions input[value="Overhead Press"]').uncheck();
+  await skewPage.locator('#saveCycleSelectionBtn').click();
+  await skewPage.waitForFunction(()=>document.getElementById('cycleConfirmBackdrop')?.classList.contains('open'));
+  assert.match(await skewPage.locator('#cycleConfirmSummary').innerText(),/5 training days/);
+  await skewPage.locator('#cycleConfirmAction').click();
+  await skewPage.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout'&&!!window.SXAscensionPrescription&&!!window.SXAscensionAdaptive);
+  const removed=await skewPage.evaluate(()=>({state:window.SXAscensionPrescription.read(),history:localStorage.getItem('spartx_db'),layout:window.SXAscensionAdaptive.schedule()}));
+  assert.equal(removed.state.cycle.created,skewState.cycle.created);
+  assert.deepEqual(removed.state.cycle.exercises,['Back Squat','Bench Press','Deadlift']);
+  assert.deepEqual(removed.state.logs,skewState.logs);
+  assert.equal(removed.history,skew.history);
+  assert.equal(removed.layout.slots.length,5);
   await skewContext.close();
 
   // The valid transition must work through the actual mobile editor,

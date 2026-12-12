@@ -168,7 +168,7 @@
  }
  // A transition is stored in the cycle itself, atomically with the lift list
  // and week pointers. The preview never writes to athlete storage.
- const fiveDaySBD=(c,prefs)=>prefs.days===5&&c?.lifts?.join('|')==='Back Squat|Bench Press|Deadlift';
+ const fiveDaySBD=(c,prefs)=>prefs.days===5&&c?.compoundReconfiguration?.version===1&&c?.lifts?.join('|')==='Back Squat|Bench Press|Deadlift';
  const transitionDays=(c,prefs)=>fiveDaySBD(c,prefs)?['MON','TUE','WED','FRI','SAT']:c?.compoundTransition?.version===1&&prefs.days===5?['MON','TUE','WED','THU','SAT']:(DAYS[prefs.days]||[]);
  function previewAddOHP(state,storage=global.localStorage){
   const c=state?.cycle,old=activeCycle(storage);
@@ -1741,7 +1741,7 @@
    [...daysPicker.options].forEach(option=>{option.disabled=Number(option.value)<selected.length});
    // Selecting an extra main lift never corrupts an existing saved programme.
    // Temporarily preview a valid layout; persist changes only on a user action.
-   const addingOHP=current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&selected.includes('Overhead Press')&&selected.length===4;
+   const addingOHP=current?.lifts.join('|')==='Back Squat|Bench Press|Deadlift'&&!current.compoundTransition&&pref.days===4&&selected.includes('Overhead Press')&&selected.length===4;
    const previewDays=addingOHP?5:Math.max(requiredDays,pref.days);
    daysPicker.value=String(previewDays);
    document.getElementById('sxAscAdaptiveOptions').hidden=!pref.enabled;

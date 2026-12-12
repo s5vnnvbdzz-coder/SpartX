@@ -2466,7 +2466,7 @@ if(!window.SXAscensionAdaptive){
   }
   // A late support day deliberately uses only easy, low-axial-fatigue
   // exercises. Do not programme a hack squat/leg press or second heavy hinge.
-  const guarded=shortNext||index>c.lifts.length||fatigue.upper||fatigue.lower||c.compoundTransition?.version===1;
+  const guarded=shortNext||index>c.lifts.length||fatigue.upper||fatigue.lower||fourLiftFiveDay(c,prefs)||c.compoundTransition?.version===1;
   return {role,guarded,shortNext,fatigue};
  }
  function rawSupportExercises(c,prefs,index,week,storage=global.localStorage){
@@ -3212,7 +3212,7 @@ if(!window.SXAscensionAdaptive){
   const planned=weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
   let reviewed=false;
   try{const cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;reviewed=cycle?.created===c.id&&!!cycle.optimisation}catch(_){}
-  if((reviewed||c.compoundTransition?.version===1||fiveDaySBD(c,prefs))&&week<6){
+  if((reviewed||c.compoundTransition?.version===1||fourLiftFiveDay(c,prefs)||fiveDaySBD(c,prefs))&&week<6){
    if(fiveDaySBD(c,prefs)&&index===4)return 'Upper Body Assistance - Week '+week;
    const names=[];
    if(planned.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)))names.push('Squat');

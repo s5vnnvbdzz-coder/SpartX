@@ -1389,12 +1389,13 @@ function saveCycleSelection(){
  const added=chosen.filter(x=>!selectedLifts().includes(x));
  const removed=selectedLifts().filter(x=>!chosen.includes(x));
  const transition=existing&&added.join('|')==='Overhead Press'&&!removed.length&&selectedLifts().join('|')==='Back Squat|Bench Press|Deadlift';
- const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):null;
- if(transition&&!preview?.valid){toast(preview?.message||'Five-day transition unavailable.');return;}
- const prompt=transition?preview.message+'\n\n'+preview.layout.slots.map(slot=>slot.day+' · '+slot.title).join('\n')+'\n\nSmith-machine substitutions count towards the training day, not barbell OHP strength.':existing
+ const generic=existing&&!transition;
+ const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):generic?window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage):null;
+ if((transition||generic)&&!preview?.valid){toast(preview?.message||'Five-day transition unavailable.');return;}
+ const prompt=(transition||generic)?preview.message+'\n\n'+preview.layout.slots.map(slot=>slot.day+' · '+slot.title).join('\n')+(transition?'\n\nSmith-machine substitutions count towards the training day, not barbell OHP strength.':''):existing
   ? 'Update your active cycle?'+(added.length?'\n\nNew exercises start at Week 1.':'')+(removed.length?'\n\nRemoved exercises leave the active cycle, but their workout history will be kept.':'')
   : 'Create a six-week cycle for '+chosen.join(', ')+'?';
- pendingCycleSelection={chosen,existing,prompt,transition};
+ pendingCycleSelection={chosen,existing,prompt,transition,generic};
  $('cycleConfirmTitle').textContent=existing?'Save cycle changes?':'Start your six-week cycle?';
  $('cycleConfirmAction').textContent=existing?'Save':'Start';
  $('cycleConfirmSummary').textContent=prompt;
@@ -1404,14 +1405,16 @@ let pendingCycleSelection=null;
 function discardCycleConfirmation(){pendingCycleSelection=null;$('cycleConfirmBackdrop').classList.remove('open')}
 function confirmCycleStart(){
  if(!pendingCycleSelection)return;
- const {chosen,existing,transition}=pendingCycleSelection;
+ const {chosen,existing,transition,generic}=pendingCycleSelection;
  discardCycleConfirmation();
- if(transition){
-  const preview=window.SXAscensionAdaptive?.previewAddOHP(state,localStorage);
+ if(transition||generic){
+  const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage);
   if(!preview?.valid){toast(preview?.message||'Transition no longer valid.');return;}
   const prior=state.cycle;state.cycle=preview.cycle;
   if(!persist(false)){state.cycle=prior;return;}
-  renderAll();closeCycleEditor();toast('Five-day programme updated · original progression retained');return;
+  const next=chosen.includes($('liftSelect').value)?$('liftSelect').value:chosen[0];
+  $('liftSelect').value=next;$('workWeek').value=currentWeekFor(next);
+  renderAll();closeCycleEditor();toast('Programme updated · original progression retained');return;
  }
  applyCycleSelection(chosen,existing);
  // Dispatch before closing: the editor can also emit ManageExit, and the

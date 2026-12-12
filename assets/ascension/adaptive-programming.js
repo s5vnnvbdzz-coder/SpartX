@@ -1347,25 +1347,64 @@
   }
   return slots;
  }
- // Dedicated calf coverage is not inferred from squat or deadlift.
- // Add only the missing low-fatigue dose. Vary repeated knee flexion
- // across days without replacing the fixed deadlift-day prescription.
- function fiveDayCoverage(slots,c,prefs,week,storage){
-  if(week<1||week>=6||prefs.days!==5||!c.lifts.includes('Back Squat')||
-     (!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1))return slots;
-  const squat=slots.find(s=>s.lift==='Back Squat'),dead=slots.find(s=>s.lift==='Deadlift');
-  if(!squat)return slots;
-  const all=slots.flatMap(s=>s.exercises),calf=e=>/^(?:standing|seated)calfraise$/.test(norm(e.name));
-  if(!all.some(calf)){
-   const base=dose(itemFor('Standing Calf Raise'),week,prefs.focus,'Back Squat',c.id,storage);
-   if(base){const ex={...base,sets:2,min:10,max:15,targetReps:10,targetRpe:7,rir:3,reason:base.reason+' Dedicated calf coverage; no additional axial loading.'};
-    Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises.push(ex);}
-  }
-  if(dead?.exercises.some(e=>e.name==='Seated Leg Curl')){
-   const at=squat.exercises.findIndex(e=>e.name==='Seated Leg Curl'&&!e.weakPointTechnique);
-   if(at>=0){
-    const old=squat.exercises[at],base=dose(itemFor('Lying Leg Curl'),week,prefs.focus,'Back Squat',c.id,storage);
-    if(base){const ex={...base,sets:old.sets,targetRpe:old.targetRpe,rir:old.rir,reason:base.reason+' Complementary knee-flexion variation; retains seated curls on deadlift day.'};Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises[at]=ex;}
+ // Complementary variants share a movement family but retain independent
+ // history and equipment-specific loading. Reuse the existing set budget
+ // first; add a small missing dose only where direct volume is low.
+ function exerciseDiversity(slots,c,prefs,week,storage){
+  if(week<1||week>=6||(!fourLiftFiveDay(c,prefs)&&!fiveDaySBD(c,prefs)))return slots;
+  const fatigue=recentMainFatigue(c,storage);
+  let limited=false;try{limited=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle?.optimisation?.recovery==='limited'}catch(_){}
+  const families=[
+   {key:'elbow-flexion',match:/^(?:dumbbellcurl|cablecurl|barbellcurl|ezbarcurl|hammercurl|crossbodyhammercurl)$/,alternate:'Hammer Curl',base:'Dumbbell Curl',region:'upper',preferred:['Overhead Press','Bench Press'],floor:4},
+   {key:'knee-flexion',match:/^(?:seatedlegcurl|lyinglegcurl)$/,alternate:'Lying Leg Curl',base:'Seated Leg Curl',region:'lower',preferred:['Back Squat'],floor:4,fixed:'Deadlift'},
+   {key:'vertical-pull',match:/^(?:latpulldown|neutralgriplatpulldown|closegriplatpulldown)$/,alternate:'Neutral-Grip Lat Pulldown',base:'Lat Pulldown',region:'upper',preferred:['Bench Press','Overhead Press'],floor:4,fixed:'Deadlift'},
+   {key:'calf',match:/^(?:standingcalfraise|seatedcalfraise)$/,alternate:'Seated Calf Raise',base:'Standing Calf Raise',region:'lower',preferred:['Back Squat'],floor:2}
+  ];
+  const make=(name,slot,old,sets,reason)=>{
+   const base=dose(itemFor(name),week,prefs.focus,slot.lift||'Support',c.id,storage);
+   if(!base)return null;
+   const targetRpe=old?Number(old.targetRpe)||7:7,rir=old?Number(old.rir)||3:3;
+   const ex={...base,sets,rir,targetRpe,reason:base.reason+' '+reason,
+    diversityDecision:{version:1,reason,replaces:old?.name||null}};
+   Object.assign(ex,recommend(ex,c.id,week,storage));
+   return ex;
+  };
+  for(const rule of families){
+   const entries=slots.flatMap(slot=>slot.exercises.map((e,index)=>({slot,e,index}))).filter(x=>rule.match.test(norm(x.e.name))&&!x.e.weakPointTechnique&&!x.e.deloadSupport);
+   if(!entries.length){
+    if(rule.key==='calf'&&!limited&&!fatigue.lower){
+     const slot=slots.find(s=>s.lift==='Back Squat');
+     if(slot){const ex=make(rule.base,slot,null,2,'Dedicated calf coverage, not inferred from compound work.');if(ex)slot.exercises.push(ex);}
+    }
+    continue;
+   }
+   // If the plan already uses complementary variants on different days,
+   // preserve them. Do not rotate an exercise just because the week changed.
+   if(new Set(entries.map(x=>norm(x.e.name))).size>1)continue;
+   const original=entries[0].e.name;
+   const alternate=norm(original)===norm(rule.alternate)?rule.base:rule.alternate;
+   const distinctDays=new Set(entries.map(x=>x.slot)).size;
+   const replaceable=entries.filter(x=>x.slot.lift!==rule.fixed&&!x.e.fixedDeadliftRdl&&!x.e.tmPercent);
+   if(distinctDays>1&&replaceable.length){
+    const x=replaceable.find(x=>rule.preferred.includes(x.slot.lift))||replaceable.at(-1);
+    const ex=make(alternate,x.slot,x.e,x.e.sets,'Concurrent complementary '+rule.key+' variation; unchanged set budget and independent loading.');
+    if(ex)x.slot.exercises[x.index]=ex;
+    continue;
+   }
+   const total=entries.reduce((n,x)=>n+Number(x.e.sets||0),0);
+   const slot=rule.preferred.map(l=>slots.find(s=>s.lift===l)).find(s=>s&&!entries.some(x=>x.slot===s));
+   // At most two extra sets per family, and never on a fatigue-limited
+   // week. Retain fixed deadlift-day curls and pulldowns.
+   if(slot&&total<rule.floor&&!limited&&!fatigue[rule.region]&&week<=3){
+    const ex=make(alternate,slot,null,Math.min(2,rule.floor-total),'Complementary '+rule.key+' exposure where direct weekly dose is below the planning floor.');
+    if(ex){slot.exercises.push(ex);continue;}
+   }
+   // One exposure: a predictable two-week block, not a random swap.
+   // Protect fixed movement prescriptions and heavy/fatigue-limited weeks.
+   if(distinctDays===1&&replaceable.length&&week>=3&&week<=4&&!limited&&!fatigue[rule.region]){
+    const x=replaceable[0];
+    const ex=make(alternate,x.slot,x.e,x.e.sets,'Structured two-week '+rule.key+' variation; previous loads for this exercise only.');
+    if(ex)x.slot.exercises[x.index]=ex;
    }
   }
   return slots;
@@ -1381,7 +1420,7 @@
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(exerciseDiversity(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -1428,7 +1467,7 @@
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
+  return sequenceTechnical(protectTransitionRecovery(exerciseDiversity(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read

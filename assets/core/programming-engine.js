@@ -229,6 +229,16 @@ function optimiseWeek(sessions,history=[],options={}){
 // Rest advice uses conservative coaching heuristics, not a physiological
 // recovery measurement. Never shorten an established interval or modify
 // an athlete override. Warm-ups retain their separate base interval.
+function restTrend(completed,prior=[],target){
+ const n=v=>v==null||v===''?NaN:Number(v),valid=s=>s?.done===true&&s.completed!==false&&/^(?:working(?: set)?|top(?: set)?(?: \d+)?|back[\s-]*(?:off|down)(?: set)?(?: \d+)?|b)$/i.test(String(s.type||'Working Set'))&&n(s.weight)>0&&Number.isInteger(n(s.reps))&&n(s.reps)>0&&n(s.rpe)>=6&&n(s.rpe)<=10;
+ const previous=Array.isArray(prior)?prior[prior.length-1]:null;
+ if(!valid(completed)||!valid(previous)||n(completed.weight)!==n(previous.weight)||n(completed.reps)!==n(previous.reps))return {delta:null,extra:0};
+ const delta=n(completed.rpe)-n(previous.rpe);
+ // A modest rise is normal; a full point at matched dose can justify
+ // a trial of longer advisory rest, not a diagnosis of fatigue.
+ const extra=delta>=2?60:delta>=1.5?30:delta>=1&&(!Number.isFinite(target)||n(completed.rpe)>=target-.5)?15:0;
+ return {delta,extra};
+}
 function restAdvice(ex={},options={}){
  const name=String(ex.name||''),key=norm(name);
  const link=ex.ascensionLink||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.programmeLink||ex.bodybuildingLink||ex.sxAdaptiveTarget||{};
@@ -253,6 +263,15 @@ function restAdvice(ex={},options={}){
   if(actual>=9.5){seconds+=primary||heavy?60:30;reasons.push('Very high recorded effort');}
   else if(actual>=9||Number.isFinite(target)&&actual>=target+1){seconds+=primary||heavy?30:15;reasons.push('High effort or above target');}
   if((primary||heavy)&&reps>=8&&actual>=8){seconds+=15;reasons.push('Demanding higher-repetition set');}
+ }
+ const trend=restTrend(completed,options.priorSets,target);
+ // Absolute effort and rapid drift can describe the same fatigue; apply
+ // the larger recommendation rather than stacking the two in full.
+ if(known&&trend.extra){
+  const absolute=actual>=9.5?(primary||heavy?60:30):actual>=9||Number.isFinite(target)&&actual>=target+1?(primary||heavy?30:15):0;
+  seconds+=Math.max(0,trend.extra-absolute);reasons.push('RPE rose '+trend.delta+' at matching load and repetitions');
+  const feedback=root.SXAthleteObservations?.adviceOutcome?.(options.history,ex,{...options,baseSeconds:base});
+  if(!recovery&&feedback?.extra===15){seconds+=15;reasons.push('Prior longer rest recommendations associated with lower RPE drift; actual rest unknown');}
  }
  const prior=(options.priorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=8.5&&num(s.rpe)<=10);
  if(known&&!recovery&&actual>=8&&prior.length>=2){seconds+=15;reasons.push('Accumulated difficult sets');}
@@ -396,6 +415,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- methodology,responseProfile,phaseDecision,fatigueAudit,restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ methodology,responseProfile,phaseDecision,fatigueAudit,restAdvice,restTrend,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

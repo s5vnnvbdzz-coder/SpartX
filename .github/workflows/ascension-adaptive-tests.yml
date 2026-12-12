@@ -34,6 +34,9 @@ jobs:
       - name: Run adaptive programme regression tests
         run: |
           node assets/ascension/adaptive-programming.test.js
+          node assets/ascension/adaptive-warmups.test.js
+          node assets/ascension/midweek-reconfiguration.test.js
+          node assets/ascension/recovered-support-session.test.js
           node assets/ascension/selection-quality.test.js
           node assets/ascension/adaptive-set-guidance.test.js
           node assets/ascension/week-completion.test.js

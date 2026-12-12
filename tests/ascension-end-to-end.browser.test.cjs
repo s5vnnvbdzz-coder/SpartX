@@ -127,8 +127,10 @@ async function run(type,device){
   assert.deepEqual(imported.comp.map(x=>x.name),fresh.supports);
   assert(imported.comp.every(e=>e.sets===3),'Future assistance uses prescribed three working sets');
   assert.equal(imported.persistedCycle,fresh.raw,'No cycle state mutation while simply loading');
+  const originalDraft=await page.evaluate(()=>JSON.stringify(work));
   await page.evaluate(()=>window.spartanxOpenAscensionWorkoutPopup('Back Squat'));
-  await page.locator('#sxAscContinueLoad').click();
+  await page.waitForFunction(()=>document.querySelector('.screen.active')?.id==='activeWorkout'&&document.getElementById('sxAscContinueBackdrop')?.hidden===true);
+  assert.equal(await page.evaluate(()=>JSON.stringify(work)),originalDraft,'Repeated Continue resumes the exact active draft without reopening the import modal');
   const repeated=await page.evaluate(()=>({main:work.filter(e=>e.ascensionLink?.lift==='Back Squat').length,
    support:work.filter(e=>e.sxStrengthSizeCompanion?.lift==='Back Squat').length}));
   assert.equal(repeated.main,1,'Repeated Continue never duplicates main lift');

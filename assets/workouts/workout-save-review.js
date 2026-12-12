@@ -96,7 +96,7 @@ async function storeMedia(id){
  try{
   await new Promise((resolve,reject)=>{
    const tx=database.transaction('media','readwrite'),store=tx.objectStore('media');
-   media.forEach((file,i)=>store.put({id:String(id)+':'+i,sessionId:String(id),file,type:file.type,name:file.name,created:Date.now()}));
+   media.forEach((file,i)=>store.put({id:String(id)+':'+Date.now()+':'+i,sessionId:String(id),file,type:file.type,name:file.name,created:Date.now()}));
    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Local storage failed.'));
    tx.onabort=()=>reject(tx.error||new Error('Not enough device storage for media.'));
   });
@@ -115,8 +115,21 @@ async function confirm(){
  if(busy||!reviewOpen)return;
  const workoutName=name.value.trim()||defaultWorkoutName();
  if(!sessionTotals().sets){showError('Complete at least one valid set before saving.');return;}
+ // An unfinished AscensionX day is a resumable draft, not automatically
+ // a finished workout. Require an explicit choice before closing it.
+ const linked=work.some(ex=>ex.ascensionLink||ex.sxPrimarySubstitution||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport);
+ const incomplete=linked&&work.some(ex=>(ex.sets||[]).some(set=>!set.done&&/^(?:Working Set|Backdown Set|B|Top Set)$/i.test(set.type||'Working Set')));
+ if(incomplete&&!window.confirm('Some prescribed working sets are unfinished. Finish and save this workout to history anyway? OK = finish; Cancel = keep the current session and resume later.')){
+  // Keep attachments in the open review if there are any; they have not
+  // been persisted yet and cannot safely survive a browser reload.
+  if(media.length){showError('Workout still active. Return to the session or remove attachments before pausing.');return;}
+  draftName=workoutName;reviewOpen=false;window.sxReviewDurationSeconds=null;
+  $('activeWorkoutName').textContent=workoutName;$('workoutName').value=workoutName;
+  if(sessionPausedAt===null)sessionPausedAt=Date.now();
+  switchScreen('workout');updateSessionClock();updateMinimizedSession();saveDraft();return;
+ }
  busy=true;save.disabled=true;save.textContent='SAVING…';showError('');
- const id=Date.now();window.sxReviewWorkoutName=workoutName;window.sxReviewSessionId=id;
+ const id=resumedCycleSessionId??Date.now();window.sxReviewWorkoutName=workoutName;window.sxReviewSessionId=id;
  try{
   // Do not claim the workout is saved until attachments have been accepted.
   await storeMedia(id);

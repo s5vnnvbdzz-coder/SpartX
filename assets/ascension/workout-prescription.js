@@ -18,11 +18,14 @@
  // existing lifts. Preserve the common Week 6 deload and cap introductory work.
  function planFor(cycle,lift){
   const legacy=cycle?.compoundTransition,join=Number.isInteger(cycle?.compoundJoins?.[lift])?{version:1,lift,startWeek:cycle.compoundJoins[lift]}:legacy;
-  if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
+  const original=join?.version===1&&lift===join.lift&&Number.isInteger(join.startWeek)&&join.startWeek>=2&&join.startWeek<=5?join.startWeek:null;
+  const reentries=(cycle?.compoundRejoins?.[lift]||[]).filter(w=>Number.isInteger(w)&&w>=2&&w<=5);
+  if(!original&&!reentries.length)return PLAN;
   return PLAN.map(p=>{
-   if(p.week<join.startWeek||p.deload)return p;
-   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
-   const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
+   const entry=Math.max(0,...[original,...reentries].filter(w=>w&&w<=p.week));
+   if(!entry||p.deload)return p;
+   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=entry&&d.week<p.week).length;
+   const index=Math.max(0,Math.min(2,p.week-entry-substituted)),base=PLAN[index];
    return {...base,week:p.week,name:(lift==='Overhead Press'?'OHP':lift)+' introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
   });
  }
@@ -56,13 +59,13 @@
  // main-lift log, never transfers substitute loads, and never alters a TM.
  function substitutedDays(state,storage=global.localStorage){
   const c=state?.cycle,start=Date.parse(c?.created||'');
-  if(!Number.isFinite(start)||c.compoundTransition?.version!==1)return [];
-  const allowed=new Set(c.exercises||[]),found=new Map();
+  if(!Number.isFinite(start))return [];
+  const allowed=new Set([...(c.exercises||[]),...(c.compoundReconfiguration?.retired||[])]),found=new Map();
   for(const session of sessions(storage)){
-   if(session.id==null||String(session.id)===c.compoundTransition.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   if(session.id==null||String(session.id)===c.compoundTransition?.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
    for(const ex of session.exercises||[]){
     const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
-    if(l?.version!==1||l.cycleId!==c.created||l.lift!==c.compoundTransition.lift||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
+    if(l?.version!==1||l.cycleId!==c.created||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
      !Number.isInteger(week)||week<liftStartWeek(c,l.lift)||week>5||!Number.isInteger(count)||count!==3||!Number.isInteger(reps)||reps<1||reps>20)continue;
     const work=(ex.sets||[]).filter(z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number.isInteger(Number(z.reps))&&Number(z.reps)>=reps);
     if(work.length<count)continue;
@@ -253,16 +256,23 @@
  // Warm-ups track the actual (including recovery-adjusted) working weight.
  // Four low-rep ramps for volume/deload; an extra submaximal single bridges
  // large jumps in the heavy weeks. All rounding is in the athlete's units.
- const WARMUP_VERSION=425;
- function bridgeSingle(lift,week,top,last,step){
+ const WARMUP_VERSION=426;
+ // Keep the athlete's light-load resolution; from 60 kg use a 5 kg grid.
+ // Working sets and TM rounding are not changed.
+ function warmupWeight(desired,top,step,legacy=false){
+  const increment=!legacy&&desired>=60?5:step;
+  const ceiling=Math.floor((top-step+1e-8)/increment)*increment;
+  return Math.min(round(desired,increment),legacy?top-step:ceiling);
+ }
+ function bridgeSingle(lift,week,top,last,step,legacy=false){
   if(!LIFTS.includes(lift)||week<4||week>5||!(top>0)||!(step>0)||!(last>0))return null;
   const gap=top-last;
   if(gap<Math.max(3*step,top*.13))return null;
   const ratio=(lift==='Bench Press'||lift==='Overhead Press') ? .93 : .915;
-  const next=Math.min(round(top*ratio,step),top-step);
+  const next=warmupWeight(top*ratio,top,step,legacy);
   return next>last&&next<top?{weight:next,reps:1}:null;
  }
- function warmupPlan(lift,week,top,step=2.5,oneRM=null){
+ function warmupPlan(lift,week,top,step=2.5,oneRM=null,legacy=false){
   if(!LIFTS.includes(lift)||!Number.isInteger(week)||week<1||week>6||!Number.isFinite(top)||top<=0||!Number.isFinite(step)||step<=0)return [];
   // A first loaded set at ~37.5% of the athlete's actual 1RM is a coaching
   // starting point, NOT a minimum that may override a light working set.
@@ -277,10 +287,10 @@
   const result=[];
   ratios.forEach((ratio,i)=>{
    const desired=known&&week!==6?Math.max(top*ratio,start+(top-start)*fractions[i]):top*ratio;
-   const weight=Math.min(round(desired,step),top-step);
+   const weight=warmupWeight(desired,top,step,legacy);
    if(weight>0&&weight<top&&weight>(result.at(-1)?.weight||0))result.push({weight,reps:[5,3,2,1][i]});
   });
-  const bridge=bridgeSingle(lift,week,top,result.at(-1)?.weight,step);
+  const bridge=bridgeSingle(lift,week,top,result.at(-1)?.weight,step,legacy);
   if(bridge)result.push(bridge);
   return result;
  }
@@ -306,8 +316,8 @@
   // intact. The original bridge migration can still append a missing single.
   const untouched=prefix.every(s=>s.done===false&&(s.rpe==null||s.rpe===''));
   const week=Number(link.week),top=Number(first.weight);
-  if(untouched&&Number(link.warmupVersion)===424&&Number(oneRM)>0){
-   const old=warmupPlan(link.lift,week,top,step);
+  if(untouched&&[424,425].includes(Number(link.warmupVersion))&&Number(oneRM)>0){
+   const old=warmupPlan(link.lift,week,top,step,Number(link.warmupVersion)===425?oneRM:null,true);
    const matches=old.length===prefix.length&&old.every((s,i)=>s.weight===Number(prefix[i].weight)&&s.reps===Number(prefix[i].reps));
    if(matches){
     const next=warmupPlan(link.lift,week,top,step,oneRM);
@@ -315,9 +325,11 @@
      sets.splice(0,index,...next.map(s=>({weight:String(s.weight),reps:String(s.reps),rpe:'',type:'Warm-up',done:false})));
      link.warmupVersion=WARMUP_VERSION;return true;
     }
-    return false;
+    link.warmupVersion=WARMUP_VERSION;return false;
    }
+   return false; // Unrecognised manual ramp is not rewritten.
   }
+  if(Number(link.warmupVersion)===425)return false;
   const next=bridgeSingle(link.lift,week,top,Number(last.weight),step);
   if(!next)return false;
   sets.splice(index,0,{weight:String(next.weight),reps:'1',rpe:'',type:'Warm-up',done:false});

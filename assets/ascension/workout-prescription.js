@@ -18,11 +18,14 @@
  // existing lifts. Preserve the common Week 6 deload and cap introductory work.
  function planFor(cycle,lift){
   const legacy=cycle?.compoundTransition,join=Number.isInteger(cycle?.compoundJoins?.[lift])?{version:1,lift,startWeek:cycle.compoundJoins[lift]}:legacy;
-  if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
+  const original=join?.version===1&&lift===join.lift&&Number.isInteger(join.startWeek)&&join.startWeek>=2&&join.startWeek<=5?join.startWeek:null;
+  const reentries=(cycle?.compoundRejoins?.[lift]||[]).filter(w=>Number.isInteger(w)&&w>=2&&w<=5);
+  if(!original&&!reentries.length)return PLAN;
   return PLAN.map(p=>{
-   if(p.week<join.startWeek||p.deload)return p;
-   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
-   const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
+   const entry=Math.max(0,...[original,...reentries].filter(w=>w&&w<=p.week));
+   if(!entry||p.deload)return p;
+   const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=entry&&d.week<p.week).length;
+   const index=Math.max(0,Math.min(2,p.week-entry-substituted)),base=PLAN[index];
    return {...base,week:p.week,name:(lift==='Overhead Press'?'OHP':lift)+' introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
   });
  }

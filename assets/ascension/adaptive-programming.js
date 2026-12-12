@@ -72,6 +72,11 @@
   'Leg Press':{name:'Leg Press',sets:4,min:10,max:15,rir:3,rest:120,muscles:'quadriceps',cost:2},
   'Hack Squat':{name:'Hack Squat',sets:3,min:8,max:10,rir:2,rest:150,muscles:'quadriceps and glutes',cost:2,
    cue:'Controlled deep knee bend with a stable torso; use the machine range that feels comfortable.'},
+  'Hammer Curl':{name:'Hammer Curl',sets:3,min:10,max:15,rir:3,rest:75,muscles:'brachialis, biceps and forearms',cost:1},
+  'Lying Leg Curl':{name:'Lying Leg Curl',sets:3,min:10,max:15,rir:3,rest:90,muscles:'hamstrings',cost:1},
+  'Neutral-Grip Lat Pulldown':{name:'Neutral-Grip Lat Pulldown',sets:3,min:8,max:12,rir:3,rest:105,muscles:'lats and elbow flexors',cost:1},
+  'Chest-Supported Row':{name:'Chest-Supported Row',sets:3,min:8,max:12,rir:3,rest:105,muscles:'upper back',cost:1},
+  'Smith Machine Shoulder Press':{name:'Smith Machine Shoulder Press',sets:3,min:8,max:12,rir:3,rest:120,muscles:'delts and triceps',cost:2},
   'Cable Curl':{name:'Cable Curl',sets:4,min:10,max:15,rir:3,rest:75,muscles:'biceps',cost:1},
   'Cable Crossover':{name:'Cable Crossover',sets:2,min:12,max:15,rir:4,rest:75,muscles:'chest',cost:1,cue:'Use light controlled resistance in a comfortable pain-free range. Skip or substitute if shoulder symptoms occur.'},
   'Bulgarian Split Squat':{name:'Bulgarian Split Squat',sets:3,min:8,max:10,rir:3,rest:120,
@@ -795,10 +800,15 @@
    // keep the original recovery guard. Monday follows Saturday by 48h.
    names=[...(!profile.fatigue.lower?['Pause Squat']:[]),...(!profile.fatigue.upper?['Bench Press']:[]),'Seated Cable Row','Dumbbell Curl'];
   }
+  if(fiveDaySBD(c,prefs)){
+   names=index===c.lifts.length?
+    [...(!profile.fatigue.lower?['Pause Squat']:[]),...(!profile.fatigue.upper?['Bench Press']:[]),'Dumbbell Curl']:
+    [...(!profile.fatigue.upper?['Smith Machine Shoulder Press']:[]),'Neutral-Grip Lat Pulldown','Chest-Supported Row','Lateral Raise','Hammer Curl'];
+  }
   // In five-day programmes Saturday and Sunday are consecutive. Do not
   // prescribe the same accessories on both days. Fill with low-fatigue
   // alternatives, maintaining the last-day two-set recovery cap.
-  if(prefs.days===5&&index>c.lifts.length){
+  if(prefs.days===5&&index>c.lifts.length&&!fiveDaySBD(c,prefs)){
    const previous=new Set(rawSupportExercises(c,prefs,index-1,week,storage).map(ex=>norm(ex.name)));
    const distinct=names.filter(name=>!previous.has(norm(name)));
    const backup=['Rear Delt Reverse Fly','Seated Calf Raise','Pallof Press',
@@ -1144,7 +1154,7 @@
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
   const canRotate=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&week===2&&!limited&&!fatigue.lower&&!mainDone&&!loggedHinges.length);
-  const optionalPull=Boolean(c.compoundTransition?.version!==1&&deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
+  const optionalPull=Boolean(!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1&&deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
   const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),optionalPull);
   architecture.hingeBudget={...hingeBudget,primaryRotation:canRotate};
   if(loggedTechnical||loggedHinges.length>=2)architecture.reason+=' Weekly hinge budget already used by '+loggedHinges.join(' + ')+'. No additional secondary deadlift.';
@@ -1245,7 +1255,7 @@
    records=sessions.flatMap(s=>(s.exercises||[]).flatMap(ex=>{
     const link=ex.sxPowerbuildingSupport;
     if(norm(ex.name)!==norm(e.name)||link?.cycleId!==c.id||link.day!==day||
-       !Number.isInteger(Number(link.week))||Number(link.week)<c.compoundTransition.startWeek||Number(link.week)>=week||
+       !Number.isInteger(Number(link.week))||Number(link.week)<(c.compoundReconfiguration?.effectiveWeek??c.compoundTransition?.startWeek??1)||Number(link.week)>=week||
        link.deloadSupport||String(ex.equipmentId||'')!==String(e.equipmentId||''))return [];
     const work=(ex.sets||[]).filter(z=>!/^(?:w\d*|warm[ -]?up(?: set)?|cardio)$/i.test(String(z.type||'')));
     const planned=Number(link.plannedSets);
@@ -1278,8 +1288,7 @@
   return {sets,load:load>0?load:null,reps,low,high,status,evidenceWeek:last?.week??null};
  }
  function protectTransitionRecovery(slots,c,prefs,week,storage){
-  if(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||week>=6||
-     prefs.days!==5||c.lifts.length!==4)return slots;
+  if(week>=6||prefs.days!==5||(!fiveDaySBD(c,prefs)&&(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||c.lifts.length!==4)))return slots;
   const days=transitionDays(c,prefs),calendar=['MON','TUE','WED','THU','FRI','SAT','SUN'];
   const gap=(a,b)=>((calendar.indexOf(b)-calendar.indexOf(a)+7)%7)*24;
   const fatigue=recentMainFatigue(c,storage);
@@ -1293,7 +1302,7 @@
     if(hinge)return [];
     if(!squat&&!bench)return [e];
     const lift=squat?'Back Squat':'Bench Press',region=squat?'lower':'upper',targetDay=days[c.lifts.indexOf(lift)];
-    const nextHours=gap(day,targetDay),previousPressHours=bench?gap(days[c.lifts.indexOf('Overhead Press')],day):null,
+    const nextHours=gap(day,targetDay),previousPressHours=bench&&c.lifts.includes('Overhead Press')?gap(days[c.lifts.indexOf('Overhead Press')],day):null,
      previousPullHours=squat?gap(days[c.lifts.indexOf('Deadlift')],day):null;
     if(limited||fatigue[region]||nextHours<=24)return [];
     const dose=secondaryRecoveryDose(e,c,week,lift,day,storage);
@@ -1303,6 +1312,29 @@
      reason:e.reason+' Cross-week recovery: '+nextHours+'h planned until next '+lift+
       '. '+dose.status+'; maximum two sets at target RPE 6, '+dose.low+'–'+dose.high+'% TM starting range. Lower load or skip if needed.'}];
    });
+  }
+  return slots;
+ }
+ // Dedicated calf coverage is not inferred from squat or deadlift.
+ // Add only the missing low-fatigue dose. Vary repeated knee flexion
+ // across days without replacing the fixed deadlift-day prescription.
+ function fiveDayCoverage(slots,c,prefs,week,storage){
+  if(week<1||week>=6||prefs.days!==5||!c.lifts.includes('Back Squat')||
+     (!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1))return slots;
+  const squat=slots.find(s=>s.lift==='Back Squat'),dead=slots.find(s=>s.lift==='Deadlift');
+  if(!squat)return slots;
+  const all=slots.flatMap(s=>s.exercises),calf=e=>/^(?:standing|seated)calfraise$/.test(norm(e.name));
+  if(!all.some(calf)){
+   const base=dose(itemFor('Standing Calf Raise'),week,prefs.focus,'Back Squat',c.id,storage);
+   if(base){const ex={...base,sets:2,min:10,max:15,targetReps:10,targetRpe:7,rir:3,reason:base.reason+' Dedicated calf coverage; no additional axial loading.'};
+    Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises.push(ex);}
+  }
+  if(dead?.exercises.some(e=>e.name==='Seated Leg Curl')){
+   const at=squat.exercises.findIndex(e=>e.name==='Seated Leg Curl'&&!e.weakPointTechnique);
+   if(at>=0){
+    const old=squat.exercises[at],base=dose(itemFor('Lying Leg Curl'),week,prefs.focus,'Back Squat',c.id,storage);
+    if(base){const ex={...base,sets:old.sets,targetRpe:old.targetRpe,rir:old.rir,reason:base.reason+' Complementary knee-flexion variation; retains seated curls on deadlift day.'};Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises[at]=ex;}
+   }
   }
   return slots;
  }
@@ -1317,7 +1349,7 @@
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -1364,7 +1396,7 @@
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
+  return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read
@@ -1452,7 +1484,8 @@
   const planned=weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
   let reviewed=false;
   try{const cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;reviewed=cycle?.created===c.id&&!!cycle.optimisation}catch(_){}
-  if((reviewed||c.compoundTransition?.version===1)&&week<6){
+  if((reviewed||c.compoundTransition?.version===1||fiveDaySBD(c,prefs))&&week<6){
+   if(fiveDaySBD(c,prefs)&&index===4)return 'Upper Body Assistance - Week '+week;
    const names=[];
    if(planned.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)))names.push('Squat');
    if(planned.some(e=>/^(?:Paused Deadlift|Tempo Deadlift)$/.test(e.name)))names.push('Deadlift');
@@ -1727,7 +1760,8 @@
    const previewSettings={...pref,days:previewDays};
    const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
    const same=current&&selected.join('|')===current.lifts.join('|')&&!incompatible;
-   const built=transition?(transition.valid?transition.layout:transition):same?schedule(current):previewSchedule(selected,previewSettings,null);
+   const change=current&&!same&&!addingOHP&&selected.length&&selected.join('|')!==current.lifts.join('|')?previewCompoundChange(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),selected,global.localStorage):null;
+   const built=transition?(transition.valid?transition.layout:transition):change?(change.valid?change.layout:change):same?schedule(current):previewSchedule(selected,previewSettings,null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;

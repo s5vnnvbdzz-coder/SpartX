@@ -144,8 +144,9 @@ test('rebalancing existing programmes is opt-in and retains upper-day edits',()=
 });
 test('adaptive squat avoids redundant heavy lower compounds',()=>{
  const items=A.plan('Back Squat',2,{lifts:A.cycle(win.localStorage).lifts});
- assert.deepEqual(Array.from(items,ex=>ex.name),['Hack Squat','Leg Extension','45° Back Extension','Hanging Knee Raise']);
- assert.equal(items.reduce((total,ex)=>total+ex.sets,0),12);
+ assert.deepEqual(Array.from(items,ex=>ex.name),['Hack Squat','Leg Extension','45° Back Extension','Hanging Knee Raise','Lying Leg Curl','Standing Calf Raise']);
+ assert.equal(items.slice(0,4).reduce((total,ex)=>total+ex.sets,0),12);
+ assert.ok(items.slice(4).every(ex=>ex.sets>=1&&ex.sets<=2));
 });
 test('bench assistance avoids excessive pressing with OHP selected',()=>{
  const mainLifts=A.cycle(win.localStorage).lifts;

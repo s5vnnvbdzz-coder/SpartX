@@ -1391,7 +1391,11 @@ function saveCycleSelection(){
  const transition=existing&&added.join('|')==='Overhead Press'&&!removed.length&&!state.cycle.compoundTransition&&window.SXAscensionAdaptive?.read(state.cycle.created).days===4&&selectedLifts().join('|')==='Back Squat|Bench Press|Deadlift';
  const generic=existing&&!transition;
  const preview=transition?window.SXAscensionAdaptive?.previewAddOHP(state,localStorage):generic?window.SXAscensionAdaptive?.previewCompoundChange(state,chosen,localStorage):null;
- if((transition||generic)&&!preview?.valid){toast(preview?.message||'Five-day transition unavailable.');return;}
+ if((transition||generic)&&!preview?.valid){
+  for(const box of document.querySelectorAll('#cycleExerciseOptions input[type="checkbox"]'))box.checked=selectedLifts().includes(box.value);
+  window.SXAscensionAdaptive?.refreshEditor?.();
+  toast(preview?.message||'Programme change unavailable.');return;
+ }
  const prompt=(transition||generic)?preview.message+'\n\n'+preview.layout.slots.map(slot=>slot.day+' · '+slot.title).join('\n')+(transition?'\n\nSmith-machine substitutions count towards the training day, not barbell OHP strength.':''):existing
   ? 'Update your active cycle?'+(added.length?'\n\nNew exercises start at Week 1.':'')+(removed.length?'\n\nRemoved exercises leave the active cycle, but their workout history will be kept.':'')
   : 'Create a six-week cycle for '+chosen.join(', ')+'?';

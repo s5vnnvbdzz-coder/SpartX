@@ -183,10 +183,11 @@
   try{
    const history=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
    const draft=JSON.parse(storage.getItem('spartx_draft_v1')||'null');
-   const oldLink=e=>e?.sxPowerbuildingSupport?.cycleId===c.id&&Number(e.sxPowerbuildingSupport.week)===Number(week)&&e.sxPowerbuildingSupport.day==='SAT';
-   if(history.some(s=>(s.exercises||[]).some(oldLink))||(draft?.sessionActive&&(draft.work||draft.exercises||[]).some(oldLink)))return {days:legacy,strategy:'preserve-started-support'};
    const done=JSON.parse(storage.getItem(SUPPORT_CONFIRM_KEY)||'{}');
-   if(done[c.id+'|'+week+'|SAT'])return {days:legacy,strategy:'preserve-confirmed-support'};
+   for(const [oldDay,oldDays] of [['SAT',legacy],['SUN',['MON','TUE','THU','SAT','SUN']]]){
+    const oldLink=e=>e?.sxPowerbuildingSupport?.cycleId===c.id&&Number(e.sxPowerbuildingSupport.week)===Number(week)&&e.sxPowerbuildingSupport.day===oldDay;
+    if(history.some(s=>(s.exercises||[]).some(oldLink))||(draft?.sessionActive&&(draft.work||draft.exercises||[]).some(oldLink))||done[c.id+'|'+week+'|'+oldDay])return {days:oldDays,strategy:'preserve-started-support'};
+   }
   }catch(_){}
   const candidates=[legacy,['MON','TUE','WED','SAT','FRI'],['MON','TUE','WED','SUN','FRI']];
   const scored=candidates.map(days=>{
@@ -1285,7 +1286,7 @@
    const sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
    records=sessions.flatMap(s=>(s.exercises||[]).flatMap(ex=>{
     const link=ex.sxPowerbuildingSupport;
-    if(norm(ex.name)!==norm(e.name)||link?.cycleId!==c.id||!(link.day===day||(fourLiftFiveDay(c,{days:5})&&['FRI','SAT'].includes(link.day)&&['FRI','SAT'].includes(day)))||
+    if(norm(ex.name)!==norm(e.name)||link?.cycleId!==c.id||!(link.day===day||(fourLiftFiveDay(c,{days:5})&&['FRI','SAT','SUN'].includes(link.day)&&['FRI','SAT','SUN'].includes(day)))||
        !Number.isInteger(Number(link.week))||Number(link.week)<(c.compoundReconfiguration?.effectiveWeek??c.compoundTransition?.startWeek??1)||Number(link.week)>=week||
        link.deloadSupport||String(ex.equipmentId||'')!==String(e.equipmentId||''))return [];
     const work=(ex.sets||[]).filter(z=>!/^(?:w\d*|warm[ -]?up(?: set)?|cardio)$/i.test(String(z.type||'')));
@@ -1366,7 +1367,8 @@
    const targetRpe=old?Number(old.targetRpe)||7:7,rir=old?Number(old.rir)||3:3;
    const ex={...base,sets,rir,targetRpe,reason:base.reason+' '+reason,
     diversityDecision:{version:1,reason,replaces:old?.name||null}};
-   Object.assign(ex,recommend(ex,c.id,week,storage));
+   const recommendation=recommend(ex,c.id,week,storage);
+   Object.assign(ex,recommendation,{reason:ex.reason+' '+recommendation.reason});
    return ex;
   };
   for(const rule of families){
@@ -1395,7 +1397,7 @@
    const slot=rule.preferred.map(l=>slots.find(s=>s.lift===l)).find(s=>s&&!entries.some(x=>x.slot===s));
    // At most two extra sets per family, and never on a fatigue-limited
    // week. Retain fixed deadlift-day curls and pulldowns.
-   if(slot&&total<rule.floor&&!limited&&!fatigue[rule.region]&&week<=3){
+   if(slot&&total<rule.floor&&!limited&&!fatigue[rule.region]&&week<=5){
     const ex=make(alternate,slot,null,Math.min(2,rule.floor-total),'Complementary '+rule.key+' exposure where direct weekly dose is below the planning floor.');
     if(ex){slot.exercises.push(ex);continue;}
    }

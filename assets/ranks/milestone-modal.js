@@ -27,16 +27,17 @@
   return model;
  }
  function card(c){
-  const next=c.nextGoal===null?'ALL MILESTONES EARNED':'NEXT · '+compact(c.nextGoal)+' '+c.unit;
-  const num=c.id==='volume'?compact(c.value):number(c.value);
+  const fmt=v=>c.group==='strength'?Number(v.toFixed(2)).toString():c.id==='hours'?Number(v.toFixed(1)).toLocaleString('en-GB'):compact(v);
+  const next=c.nextGoal===null?'ALL MILESTONES EARNED':'NEXT · '+fmt(c.nextGoal)+' '+c.unit;
+  const num=c.group?fmt(c.value):c.id==='volume'?compact(c.value):number(c.value);
   const current=c.nextGoal===null?num+' '+c.unit:
    num+' / '+compact(c.nextGoal)+' '+c.unit;
   const steps=c.tierDetails.map(t=>
    '<div class="sx-milestone-tier'+(t.unlocked?' is-earned':'')+'" data-tier="'+esc(t.name)+'"><span class="sx-milestone-tier-gem" aria-hidden="true">✦</span>'+
-   '<span>'+esc(t.name)+'</span><small>'+compact(t.goal)+'</small></div>').join('');
+   '<span>'+esc(t.name)+'</span><small>'+fmt(t.goal)+'</small></div>').join('');
   return '<section class="sx-milestone-card" data-milestone-id="'+esc(c.id)+'">'+
-   '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+engine.emblem(c.icon)+'</div>'+
-   '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+(c.currentBadge?esc(c.currentTier+' · '+c.currentBadge):'First achievement pending')+'</small></div>'+
+   '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+(c.group?root.SXAchievements.emblem(c.icon):engine.emblem(c.icon))+'</div>'+
+   '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+(c.currentBadge?esc(c.currentTier+' · '+c.currentBadge):c.available===false?'Recorded single with bodyweight required':'First achievement pending')+'</small></div>'+
    '<span class="sx-milestone-step">'+c.unlocked+' / '+c.tiers.length+'</span></div>'+
    '<div class="sx-milestone-next">'+esc(next)+'</div>'+
    '<div class="sx-milestone-count">'+esc(current)+'</div>'+
@@ -68,8 +69,10 @@
    '<div class="sx-milestone-heading"><h2 id="sxMilestoneTitle">Milestone Progression</h2>'+
    '<p>Earn achievement badges through consistent training. Prestige never resets these milestones.</p></div>'+
    '<div class="sx-milestone-overview" id="sxMilestoneOverview"></div>'+
-   '<div class="sx-milestone-collection" id="sxMilestoneCollection"></div>'+
-   '<p class="sx-milestone-note">Figures come from saved workouts and verified completed AscensionX cycles. Unlocked achievement tiers are retained on this device.</p>'+
+   '<h3 class="sx-achievement-heading">LIFETIME MILESTONES</h3><div class="sx-milestone-collection" id="sxMilestoneCollection"></div>'+
+   '<h3 class="sx-achievement-heading">STRENGTH ACHIEVEMENTS</h3><p class="sx-milestone-note">Actual logged singles, paired with bodyweight saved when the workout was recorded. Best individual ratios, not competition standards; female targets are provisional. No maximum attempt is required to train.</p><div class="sx-milestone-collection" id="sxStrengthAchievements"></div>'+
+   '<h3 class="sx-achievement-heading">SPECIAL ACHIEVEMENTS</h3><div class="sx-special-collection" id="sxSpecialAchievements"></div>'+
+   '<p class="sx-milestone-note">Training time includes saved strength workouts. Consistency counts distinct qualifying weeks: three separate strength-training days for unlinked training, or verified prescribed AscensionX weeks with available schedule records. Unlocked achievements are retained on this device.</p>'+
    '<button type="button" class="sx-milestone-done" data-close-milestones>CLOSE</button></section>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click',event=>{
@@ -81,9 +84,13 @@
   const ui=mount();if(!ui)return false;
   opener=trigger||document.activeElement;
   const model=getSnapshot();
-  $('sxMilestoneOverview').innerHTML='<strong>'+model.earned+' <span>/ '+model.total+'</span></strong>'+
-   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>4 paths · 4 tiers each</small></div>';
-  $('sxMilestoneCollection').innerHTML=model.categories.map(card).join('');
+  const extra=typeof expandedAchievementSnapshot==='function'?expandedAchievementSnapshot(model):null;
+  $('sxMilestoneOverview').innerHTML='<strong>'+(model.earned+(extra?.earned||0))+' <span>/ '+(model.total+(extra?.total||0))+'</span></strong>'+
+   '<div><span>ACHIEVEMENT TIERS EARNED</span><small>Bronze / Silver / Gold / Platinum</small></div>';
+  $('sxMilestoneCollection').innerHTML=model.categories.concat(extra?.categories.filter(c=>c.group==='lifetime')||[]).map(card).join('');
+  $('sxStrengthAchievements').innerHTML=(extra?.categories.filter(c=>c.group==='strength')||[]).map(card).join('');
+  $('sxSpecialAchievements').innerHTML=(extra?.specials||[]).map(s=>'<article class="sx-milestone-card sx-special-card'+(s.unlocked?' is-earned':'')+'" data-special-id="'+esc(s.hidden?'hidden':s.id)+'"><div class="sx-special-art">'+root.SXAchievements.emblem(s.hidden?'lock':s.icon)+'</div><div><h3>'+esc(s.hidden?'Hidden achievement':s.name)+'</h3><p>'+esc(s.hidden?'Discover this achievement through training.':s.description)+'</p><small>'+esc(s.unlocked?'Unlocked':s.pending?'Requires verifiable programme records':'Locked')+'</small></div></article>').join('');
+
   ui.hidden=false;
   document.body.classList.add('sx-milestones-open');
   window.SXModalViewport?.refresh?.();

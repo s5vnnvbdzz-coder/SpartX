@@ -5,11 +5,11 @@
  'use strict';
  const CATEGORIES=Object.freeze([
   Object.freeze({id:'workouts',name:'Workout Consistency',icon:'shield',unit:'workouts',
-   tiers:Object.freeze([50,100,250,500]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Iron Spartan','Centurion','Veteran','Immortal']}),
+   tiers:Object.freeze([50,100,250,500]),tierNames:['Bronze','Silver','Gold','Platinum'],badgeNames:['Iron Spartan','Centurion','Veteran','Immortal']}),
   Object.freeze({id:'volume',name:'Lifetime Volume',icon:'anvil',unit:'kg lifted',
-   tiers:Object.freeze([500000,1000000,5000000,10000000]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Iron Foundation','Iron Initiate','Iron Titan','Colossus']}),
+   tiers:Object.freeze([500000,1000000,5000000,10000000]),tierNames:['Bronze','Silver','Gold','Platinum'],badgeNames:['Iron Foundation','Iron Initiate','Iron Titan','Colossus']}),
   Object.freeze({id:'reps',name:'Lifetime Repetitions',icon:'swords',unit:'reps',
-   tiers:Object.freeze([5000,10000,25000,50000]),tierNames:['Iron','Bronze','Silver','Gold'],badgeNames:['Determined','Relentless','Unbreakable','Enduring Legend']}),
+   tiers:Object.freeze([5000,10000,25000,50000]),tierNames:['Bronze','Silver','Gold','Platinum'],badgeNames:['Determined','Relentless','Unbreakable','Enduring Legend']}),
   Object.freeze({id:'cycles',name:'AscensionX Mastery',icon:'flame',unit:'completed cycles',
    tiers:Object.freeze([1,3,6,12]),tierNames:['Bronze','Silver','Gold','Platinum'],badgeNames:['Ascended','Master of Ascension','Ascension Legend','Ascension Eternal']})
  ]);

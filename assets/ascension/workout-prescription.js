@@ -146,7 +146,7 @@
   const next={...state,cycle:{...c,exercises:[...LIFTS],weeks:{...c.weeks,'Overhead Press':2},currentWeek:2,compoundTransition:transition}};
   const scratch={getItem:k=>k===key?JSON.stringify(next):storage.getItem(k)};
   const layout=global.SXAscensionAdaptive?.schedule(null,scratch);
-  if(!layout?.valid||layout.slots.length!==5||layout.slots.some(s=>s.week!==2)||layout.slots[0]?.lift!=='Back Squat'||layout.slots[3]?.lift!=='Overhead Press'||layout.slots[4]?.kind!=='support')return {valid:false,message:'Unable to verify the five-day Week 2 schedule.'};
+  if(!layout?.valid||layout.slots.length!==5||layout.slots.some(s=>s.week!==2)||layout.slots[0]?.lift!=='Back Squat'||!layout.slots.some(s=>s.lift==='Overhead Press')||layout.slots.filter(s=>s.kind==='support').length!==1)return {valid:false,message:'Unable to verify the five-day Week 2 schedule.'};
   return {valid:true,state:next,extension:transition.weekOneExtension||null};
  }
  function applyWeekTwoAlignment(sessionId,storage=global.localStorage){

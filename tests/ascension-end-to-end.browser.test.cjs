@@ -297,6 +297,8 @@ async function run(type,device){
   assert.equal(aligned.extension.sessionId,'smith-day-five');assert.deepEqual(aligned.logs,skewState.logs);
   assert.equal(aligned.history,skew.history);
   assert.equal(aligned.layout.slots.length,5);assert.ok(aligned.layout.slots.every(s=>s.week===2));
+  assert.deepEqual(aligned.layout.slots.map(s=>s.day),['MON','TUE','WED','FRI','SUN']);
+  assert.equal(aligned.layout.slots[3].kind,'support');assert.equal(aligned.layout.slots[4].lift,'Overhead Press');
   const recovery=await skewPage.evaluate(()=>{
    const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,s=P.read(),c=A.activeCycle(),prefs=A.read(c.id);
    const variants=[];
@@ -309,12 +311,12 @@ async function run(type,device){
    const base=variants[0].exercises.find(e=>/squat/i.test(e.name));
    const history=JSON.parse(localStorage.getItem('spartx_db'));
    const sample=(week,rpes)=>({id:'recovery-'+week,date:new Date(Date.now()-(5-week)*86400000).toISOString(),exercises:[{
-    name:base.name,sxPowerbuildingSupport:{cycleId:c.id,week,day:'SAT',plannedSets:2},
+    name:base.name,sxPowerbuildingSupport:{cycleId:c.id,week,day:'FRI',plannedSets:2},
     sets:rpes.map(rpe=>({weight:base.suggestedKg,reps:3,rpe,done:true,type:'Working Set'}))}]});
    values.set('spartx_db',JSON.stringify({...history,sessions:[sample(2,[6,6]),...history.sessions]}));
    const controlled=A.weeklyVolumePlan(c,prefs,3,scratch)[4].exercises.find(e=>e.name===base.name);
    values.set('spartx_db',JSON.stringify({...history,sessions:[sample(3,[6,6]),sample(2,[6,6]),...history.sessions]}));
-   const progressed=A.weeklyVolumePlan(c,prefs,4,scratch)[4].exercises.find(e=>e.recoveryGuard?.previousPullHours===72);
+   const progressed=A.weeklyVolumePlan(c,prefs,4,scratch)[4].exercises.find(e=>e.recoveryGuard?.previousPullHours===48);
    values.set('spartx_db',JSON.stringify({...history,sessions:[sample(2,[7,9]),...history.sessions]}));
    const fatigued=A.weeklyVolumePlan(c,prefs,3,scratch)[4].exercises.find(e=>e.name===base.name);
    return {variants,limited,base,controlled,progressed,fatigued};
@@ -322,12 +324,12 @@ async function run(type,device){
   for(const {week,exercises} of recovery.variants){
    const squat=exercises.find(e=>/squat/i.test(e.name)),bench=exercises.find(e=>/bench press/i.test(e.name));
    assert.ok(squat&&bench,'Missing secondary exposure Week '+week);
-   for(const [e,hours,reps,cap] of [[squat,48,3,60],[bench,72,5,65]]){
+   for(const [e,hours,reps,cap] of [[squat,72,3,60],[bench,96,5,65]]){
     assert.equal(e.recoveryGuard.nextHours,hours);assert.equal(e.recoveryGuard.capPercent,cap);
     assert.ok(e.sets<=2);assert.equal(e.targetRpe,6);assert.equal(e.min,reps);assert.equal(e.max,reps);
    }
-   assert.equal(squat.recoveryGuard.previousPullHours,72);
-   assert.equal(bench.recoveryGuard.previousPressHours,48);
+   assert.equal(squat.recoveryGuard.previousPullHours,48);
+   assert.equal(bench.recoveryGuard.nextPressHours,48);
    assert.ok(!exercises.some(e=>/deadlift|good morning/i.test(e.name)));
   }
   assert.ok(!recovery.limited.some(e=>/squat|bench press|deadlift/i.test(e.name)));
@@ -337,6 +339,25 @@ async function run(type,device){
   assert.ok(recovery.fatigued.suggestedKg<recovery.base.suggestedKg);
   assert.equal(recovery.fatigued.sets,1);
 
+  const architectureAudit=await skewPage.evaluate(()=>{
+   const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,s=P.read(),c=A.activeCycle(),p=A.read(c.id);
+   const history=JSON.parse(localStorage.getItem('spartx_db'));
+   const state={...s,cycle:{...s.cycle,weeks:{...s.cycle.weeks,'Back Squat':3,'Bench Press':3,'Deadlift':3}},logs:[...s.logs,...['Back Squat','Bench Press','Deadlift'].map(lift=>({cycleId:c.id,lift,week:2,setsComplete:true,date:new Date().toISOString()}))]};
+   const map=new Map([['ascensionx_strength_v1',JSON.stringify(state)]]);
+   const scratch={getItem:k=>map.has(k)?map.get(k):localStorage.getItem(k)};
+   const before=A.pendingSupportDay(null,scratch);
+   const legacy={id:'legacy-support',date:new Date().toISOString(),exercises:[{name:'Pause Squat',sxPowerbuildingSupport:{cycleId:c.id,day:'SAT',week:2,plannedSets:1,plannedExerciseCount:1},sets:[{done:true,type:'Working Set',weight:60,reps:3,rpe:6}]}]};
+   map.set('spartx_db',JSON.stringify({...history,sessions:[legacy,...history.sessions]}));
+   const preserved=A.trainingArchitecture(c,p,2,scratch);
+   const names=A.weeklyVolumePlan(c,p,2,localStorage).flatMap(x=>x.exercises.map(e=>e.name));
+   return {before,preserved,names,selected:A.trainingArchitecture(c,p,2,localStorage)};
+  });
+  assert.equal(architectureAudit.before.day,'FRI');
+  assert.equal(architectureAudit.before.week,2);
+  assert.equal(architectureAudit.preserved.strategy,'preserve-started-support');
+  assert.equal(architectureAudit.selected.days[3],'SUN');
+  for(const name of ['Dumbbell Curl','Hammer Curl','Seated Leg Curl','Lying Leg Curl','Lat Pulldown','Neutral-Grip Lat Pulldown'])
+   assert.ok(architectureAudit.names.includes(name),'Missing complementary exercise '+name);
   assert.equal(aligned.ohp.sets.length,3);
   await skewPage.locator('#sxAscensionContinue').click();
   assert.equal(await skewPage.locator('#sxAscContinueLift').inputValue(),'Back Squat');

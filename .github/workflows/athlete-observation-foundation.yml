@@ -1,0 +1,14 @@
+name: Athlete observation and rest feedback
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  observations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/athlete-observations.test.cjs
+      - run: node tests/core-rest-feedback.test.cjs

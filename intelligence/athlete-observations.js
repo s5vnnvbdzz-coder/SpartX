@@ -92,7 +92,40 @@ function createAthleteObservations(){
   }
   return {version:VERSION,counters,restFindings,recoveryFindings,readOnly:true,causal:false,heuristic:true};
  }
- return Object.freeze({VERSION,measuredRest,analyse});
+function adviceOutcome(sessions=[],exercise={},options={}){
+ const num=x=>x==null||x===''?NaN:Number(x),norm=x=>String(x??'').trim().toLowerCase().replace(/\s+/g,' ');
+ const working=s=>s?.done===true&&s.completed!==false&&/^(?:working(?: set)?|top(?: set)?(?: \d+)?|back[\s-]*(?:off|down)(?: set)?(?: \d+)?|b)$/i.test(String(s.type||'Working Set'))&&num(s.weight)>0&&Number.isInteger(num(s.reps))&&num(s.reps)>0&&num(s.rpe)>=6&&num(s.rpe)<=10;
+ const current=options.completedSet,prior=options.priorSets,order=options.exerciseIndex,base=options.baseSeconds;
+ const mode=e=>e?.ascensionLink?'ascension':e?.programmeLink?.system==='adaptive-block'?String(e.programmeLink.mode||e.programmeLink.goal||'adaptive-block'):e?.bodybuildingLink?'bodybuilding':e?.sxPowerbuildingSupport?'powerbuilding-support':e?.sxStrengthSizeCompanion?'companion':'unknown';
+ const empty={status:'insufficient-evidence',baselineCount:0,longerCount:0,delta:null,extra:0,advisory:true,actualRestKnown:false};
+ if(!working(current)||!Array.isArray(prior)||!Number.isInteger(order)||!Number.isFinite(base)||mode(exercise)==='unknown'||exercise.sxPrimarySubstitution||exercise.sxRestManual)return empty;
+ const ordinal=prior.filter(working).length+1;
+ const rows=[],ids=new Set(),duplicates=new Set(),input=Array.isArray(sessions)?sessions:[];
+ for(const s of input){if(s?.id!=null){const id=String(s.id);if(ids.has(id))duplicates.add(id);ids.add(id);}}
+ for(const s of input.slice(0,90)){
+  if(s?.id==null||duplicates.has(String(s.id)))continue;
+  const date=Date.parse(s.date||'');
+  if(!Number.isFinite(date)||!Number.isFinite(options.beforeMs)||date>=options.beforeMs)continue;
+  const e=s.exercises?.[order];
+  if(!e||norm(e.name)!==norm(exercise.name)||norm(e.equipmentId)!==norm(exercise.equipmentId)||mode(e)!==mode(exercise)||e.sxPrimarySubstitution||e.sxRestManual||e.supersetId||e.sxSuperset)continue;
+  const sets=e.sets||[];let ordinalSeen=0;
+  for(let i=0;i<sets.length-1;i++){
+   const a=sets[i],b=sets[i+1];if(!working(a))continue;
+   ordinalSeen++;if(ordinalSeen!==ordinal||!working(b))continue;
+   const d=a.sxRestRecommendation;
+   if(!d||d.version!==1||d.kind!=='advisory'||d.exerciseIndex!==order||d.nextWorkingOrdinal!==ordinal+1||d.base!==base||!Number.isFinite(d.recordedAt)||d.recordedAt>date||date-d.recordedAt>24*3600000)continue;
+   if(!Number.isFinite(d.seconds)||d.seconds<base||d.seconds>base+120||num(d.weight)!==num(a.weight)||num(d.reps)!==num(a.reps)||num(d.rpe)!==num(a.rpe))continue;
+   if(num(a.weight)!==num(current.weight)||num(a.reps)!==num(current.reps)||num(a.rpe)!==num(current.rpe)||num(b.weight)!==num(a.weight)||num(b.reps)!==num(a.reps))continue;
+   rows.push({seconds:d.seconds,delta:num(b.rpe)-num(a.rpe)});break;
+  }
+ }
+ const baseline=rows.filter(x=>x.seconds===base),longer=rows.filter(x=>x.seconds>=base+30);
+ if(baseline.length<3||longer.length<3)return {...empty,baselineCount:baseline.length,longerCount:longer.length};
+ const median=a=>{const v=a.map(x=>x.delta).sort((a,b)=>a-b);return (v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2;};
+ const delta=median(baseline)-median(longer);
+ return {...empty,status:'advisory-association',baselineCount:baseline.length,longerCount:longer.length,delta,extra:delta>=.5?15:0};
+}
+ return Object.freeze({VERSION,measuredRest,analyse,adviceOutcome});
 }
 const api=createAthleteObservations();
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXAthleteObservations=api;

@@ -4560,6 +4560,30 @@ function import531IntoWorkout(d){
  if(!d.sets.every(validSet)||!warmups.every(validSet))return false;
  if(source==='AscensionX'&&(!d.cycleId||!Number.isFinite(Date.parse(d.cycleId))))return false;
  const importedWorkoutName=source==='AscensionX'?ascensionWorkoutTitle(d):d.exercise+' · 5/3/1';
+ if(source==='AscensionX'&&!sessionActive){
+  // A saved incomplete primary day can be continued only from its exact
+  // original snapshot, never reconstructed from a different week's plan.
+  const linked=ex=>[ex.ascensionLink,ex.sxPrimarySubstitution,ex.sxStrengthSizeCompanion].some(l=>l?.cycleId===d.cycleId&&l.lift===d.exercise&&Number(l.week)===Number(d.week));
+  const matches=db.sessions.filter(record=>Array.isArray(record.sxIncompleteCycle?.work)&&record.exercises.some(ex=>ex.ascensionLink&&linked(ex)));
+  if(matches.length===1){
+   const record=matches[0],snapshot=record.sxIncompleteCycle.work;
+   const main=snapshot.find(ex=>ex.ascensionLink&&linked(ex));
+   const protectedPlan=main&&JSON.stringify(main.ascensionLink.plannedSets)===JSON.stringify(d.sets.map(s=>({weight:Number(s.weight),reps:Number(s.reps)})));
+   const sameData=record.exercises.every(ex=>{const restored=snapshot.find(p=>p.name===ex.name);return restored&&ex.sets.every((s,i)=>{const z=restored.sets.filter(q=>q.done)[i];return z&&Number(z.weight)===Number(s.weight)&&Number(z.reps)===Number(s.reps)&&String(z.rpe??'')===String(s.rpe??'');});});
+   if(protectedPlan&&sameData&&snapshot.every(ex=>linked(ex)||(!ex.ascensionLink&&!ex.sxPrimarySubstitution&&!ex.sxStrengthSizeCompanion&&!ex.sxPowerbuildingSupport&&!ex.bodybuildingLink&&!ex.programmeLink))){
+    if(!confirm('Resume the saved incomplete '+d.exercise+' workout? The same history entry will be updated.'))return false;
+    work=JSON.parse(JSON.stringify(snapshot));resumedCycleSessionId=record.id;
+    libraryMode='workout';activeCycle=null;window.sxManualWorkoutDate=null;window.sxMissedWorkoutMode=false;
+    clearInterval(sessionTicker);sessionTicker=null;sessionStarted=Date.now()-Math.max(0,Number(record.duration)||0)*1000;sessionPausedAt=null;sessionActive=true;
+    $('activeWorkoutName').textContent=record.name||importedWorkoutName;$('workoutName').value=$('activeWorkoutName').textContent;
+    switchScreen('activeWorkout',{instant:true});renderWork();beginSessionClock();updateMinimizedSession();saveDraft();return true;
+   }
+  }
+ }
+ if(source==='AscensionX'&&sessionActive&&work.some(ex=>[ex.ascensionLink,ex.sxPrimarySubstitution,ex.sxStrengthSizeCompanion,ex.sxPowerbuildingSupport].some(Boolean))&&!work.some(ex=>ex.ascensionLink?.cycleId===d.cycleId&&ex.ascensionLink?.lift===d.exercise&&Number(ex.ascensionLink.week)===Number(d.week))){
+  toast('An AscensionX workout is already active. Resume or finish it before loading another.');
+  return false;
+ }
  if(!sessionActive){
   $('workoutName').value=importedWorkoutName;
   startSession();
@@ -5138,7 +5162,7 @@ function queueAscensionWorkoutCompletion(savedSession){
  try{
   const prior=JSON.parse(localStorage.getItem(ASCENSION_COMPLETION_QUEUE_KEY)||'[]');
   const queue=Array.isArray(prior)?prior:[];
-  for(const packet of packets)if(!queue.some(x=>x.id===packet.id))queue.push(packet);
+  for(const packet of packets){const at=queue.findIndex(x=>x.id===packet.id);if(at<0)queue.push(packet);else if(packet.setsComplete&&!queue[at].setsComplete)queue[at]=packet;}
   localStorage.setItem(ASCENSION_COMPLETION_QUEUE_KEY,JSON.stringify(queue));
   window.dispatchEvent(new CustomEvent('spartx:ascensionLinkedSessionSaved',{detail:{ids:packets.map(p=>p.id)}}));
  }catch(e){console.warn('AscensionX sync queue unavailable; SpartanX workout remains saved.',e)}

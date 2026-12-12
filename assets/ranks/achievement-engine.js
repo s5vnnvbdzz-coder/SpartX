@@ -68,7 +68,7 @@ function weeklyCount(sessions,ascension,prefs,isCardio){
    row.linked=true;const g=get(l.cycleId,Number(l.week));g.sessions.add(s);g.dates.add(d);
   }
  }
- for(const log of ascension?.logs||[]){
+ for(const log of Array.isArray(ascension?.logs)?ascension.logs:[]){
   if(!valid(log?.cycleId,log?.week)||log.setsComplete!==true)continue;
   if(log.sourceSessionId!=null&&!sourceById.has(String(log.sourceSessionId)))continue;
   const d=day(log.date);if(!d)continue;
@@ -89,7 +89,7 @@ function weeklyCount(sessions,ascension,prefs,isCardio){
   const w=monday([...g.dates].sort().at(-1));qualified.add(w);
   if(!completed.has(g.id))completed.set(g.id,new Set());completed.get(g.id).add(g.week);
  }
- return {weeks:qualified.size,discipline:[...completed.values()].some(x=>[1,2,3,4,5,6].every(w=>x.has(w)))};
+ return {weekDates:[...qualified].sort(),weeks:qualified.size,discipline:[...completed.values()].some(x=>[1,2,3,4,5,6].every(w=>x.has(w)))};
 }
 function trifecta(rows){
  const groups=new Map();
@@ -118,6 +118,9 @@ function card(id,name,icon,goals,unit,value,stored,group,available=true){
 }
 function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCardio=()=>false}={}){
  const all=uniqueSessions(sessions),saved=all.filter(s=>completedTraining(s,isCardio)),rows=records(saved),week=weeklyCount(saved,ascension,prefs,isCardio);
+ const retainedWeeks=new Set((Array.isArray(stored.weekDates)?stored.weekDates:[]).filter(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))));
+ for(const d of week.weekDates)retainedWeeks.add(d);
+ week.weeks=retainedWeeks.size;
  const seconds=saved.reduce((n,s)=>n+positive(s.duration),0),bw=positive(profile.bodyweight),standard=profile.standard==='female'?'female':profile.standard==='male'?'male':null;
  const scores={},absolute={};
  for(const k of Object.keys(LIFTS)){
@@ -138,6 +141,7 @@ function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCar
   return {id,name,icon,description,unlocked,hidden:id==='trifecta'&&!unlocked,pending:id==='complete'||id==='discipline'&&!week.discipline};
  });
  const highWater=Object.fromEntries([...categories.map(c=>[c.id,c.unlocked]),...specials.map(s=>['special:'+s.id,s.unlocked?1:0])]);
+ highWater.weekDates=[...retainedWeeks].sort();
  return {categories,specials,highWater,earned:categories.reduce((n,c)=>n+c.unlocked,0)+specials.filter(s=>s.unlocked).length,total:39,standard,referenceBodyweight:bw};
 }
 function read(storage,params){

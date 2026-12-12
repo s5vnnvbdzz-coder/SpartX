@@ -72,7 +72,7 @@
    '<h3 class="sx-achievement-heading">LIFETIME MILESTONES</h3><div class="sx-milestone-collection" id="sxMilestoneCollection"></div>'+
    '<h3 class="sx-achievement-heading">STRENGTH ACHIEVEMENTS</h3><p class="sx-milestone-note">Actual logged singles, paired with bodyweight saved when the workout was recorded. Best individual ratios, not competition standards; female targets are provisional. No maximum attempt is required to train.</p><div class="sx-milestone-collection" id="sxStrengthAchievements"></div>'+
    '<h3 class="sx-achievement-heading">SPECIAL ACHIEVEMENTS</h3><div class="sx-special-collection" id="sxSpecialAchievements"></div>'+
-   '<p class="sx-milestone-note">Training time includes saved strength workouts. Consistency counts distinct qualifying weeks: three separate strength-training days for unlinked training, or verified prescribed AscensionX weeks with available schedule records. Unlocked achievements are retained on this device.</p>'+
+   '<p class="sx-milestone-note">Training time includes saved strength workouts. Consistency counts distinct qualifying weeks: three separate strength-training days for unlinked training, or verified prescribed AscensionX weeks with available schedule records. Verified week dates and unlocked achievements are retained on this device.</p>'+
    '<button type="button" class="sx-milestone-done" data-close-milestones>CLOSE</button></section>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click',event=>{

@@ -39,10 +39,11 @@ async function main(){
   return data;
  }
  try{
-  const removed=['crimson-forge','sx-halloween','sx-christmas','premium-monster','jade-sentinel'];
-  const available=['cosmic-nebula','spartan-blue','light','spartan-red','sx-monster','premium-olympus'];
+  const removed=['crimson-forge','sx-halloween','sx-christmas','premium-monster','jade-sentinel','cosmic-nebula','spartan-blue','light','premium-olympus','dark'];
+  const available=['sx-obsidian-white','spartan-red','sx-monster'];
   await setTheme('spartan-red');
   assert.equal(await page.locator('option[value="spartan-red"]').count(),1);
+  assert.deepEqual(await page.locator('#themeChoice option').evaluateAll(opts=>opts.map(x=>x.value)),available,'Exactly the three approved themes');
   for(const value of removed)
    assert.equal(await page.locator('option[value="'+value+'"]').count(),0,
     'Retired appearance must not be selectable: '+value);
@@ -53,7 +54,7 @@ async function main(){
    for(const url of ['/tools/settings.html','/AscensionX/index.html?from=spartanx','/intelligence/index.html'])
     await inspect(url,value);
   }
-  // Cached preferences from older builds are migrated back to Dark safely.
+  // Cached preferences from older builds are migrated back to Spartan Red safely.
   for(const old of removed){
    await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
    await page.evaluate(value=>{
@@ -64,9 +65,9 @@ async function main(){
     localStorage.setItem('spartanx_shared_active_theme_v1',value);
    },old);
    await page.reload({waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>document.body.dataset.activeTheme==='dark' &&
-    document.body.dataset.sxTheme==='dark' &&
-    JSON.parse(localStorage.getItem('spartx_preferences_v1')||'{}').theme==='dark',
+   await page.waitForFunction(()=>document.body.dataset.activeTheme==='spartan-red' &&
+    document.body.dataset.sxTheme==='spartan-red' &&
+    JSON.parse(localStorage.getItem('spartx_preferences_v1')||'{}').theme==='spartan-red',
     null,{timeout:12000});
   }
   await setTheme('spartan-red');

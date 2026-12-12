@@ -1740,7 +1740,7 @@ body:has(#sxConfirm531StartOverlay:not([hidden])) #trackerNav{
  -webkit-tap-highlight-color:transparent;cursor:pointer;
 }
 </style>
-<link rel="stylesheet" href="./assets/profile/profile-layout-hevy.css?v=449">
+<link rel="stylesheet" href="./assets/profile/profile-layout-hevy.css?v=523">
 <link rel="stylesheet" href="./assets/profile/profile-photo-crop.css?v=247">
 <link rel="stylesheet" href="./assets/workouts/workout-date.css?v=249">
 <link rel="stylesheet" href="./assets/workouts/workout-save-review.css?v=252">
@@ -2252,14 +2252,7 @@ html body #activeWorkout #exerciseList .sx-completed-exercise-toggle:focus-visib
 @media(max-width:390px){html body #activeWorkout #exerciseList>.exercise-card.sx-exercise-complete>.exercise-title-row{gap:4px!important}html body #activeWorkout #exerciseList .sx-completed-exercise-toggle{padding:3px 4px!important;min-width:43px}}
 </style>
 <script src="./intelligence/muscle-library.js?v=520"></script>
-<style>
-/* Country flag sits on its own line immediately below rank text. */
-html body #home #workoutFeed .sx-home-feed-compact .sx-rank-line:has(>.sx-rank-country-flag),
-html body #workoutFeed .sx-gamer-card .sx-rank-line:has(>.sx-rank-country-flag){display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;}
-html body #workoutFeed .sx-gamer-card .sx-rank-country-flag{position:static!important;transform:none!important;margin:0!important;min-width:0!important;min-height:0!important;justify-content:flex-start!important;}
-html body #home #workoutFeed .sx-home-feed-compact .sx-rank-country-flag .sx-country-flag-image,
-html body #workoutFeed .sx-gamer-card .sx-rank-country-flag .sx-country-flag-image{width:22px!important;height:15px!important;flex:0 0 auto!important;object-fit:contain!important;border:0!important;border-radius:2px!important;background:transparent!important;}
-</style>
+
 <style id="sx-appearance-spacing">
 .sx-appearance-settings{padding:20px!important;box-sizing:border-box}
 .sx-appearance-settings>h2,.sx-appearance-settings>h3{margin:0 0 14px!important}
@@ -2769,7 +2762,7 @@ function countryFlag(code){const c=countryCodeForName(code);return c?String.from
 document.addEventListener('error',event=>{
  const img=event.target;if(!img||!img.matches?.('img.sx-country-flag-image'))return;
  const code=img.dataset.countryCode||'';
- img.closest('.sx-rank-flag')?.remove();
+ img.replaceWith(document.createTextNode(countryFlag(code)||code));
 },true);
 function populateCountrySelector(){
  const select=$('profileCountryInput');if(!select)return;
@@ -2813,8 +2806,8 @@ function buildGamingProfileCard(profile,name,photo,sessionLog='',selectedBadge=n
  const countryCode=p.countryPublic===true?countryCodeForName(p.countryCode||p.country||p.countryOfOrigin||''):'';
  const country=SPARTANX_COUNTRIES.find(item=>item.code===countryCode);
  const countryName=country?.name||countryCode;
- const flagImage=countryCode==='GB'?'./ranks/flags/gb.svg':'https://flagcdn.com/'+countryCode.toLowerCase()+'.svg';
- const flag=countryCode?'<span class="sx-rank-flag sx-rank-country-flag" role="img" aria-label="'+esc(countryName)+' flag" title="'+esc(countryName)+'"><img class="sx-country-flag-image" src="'+flagImage+'" width="22" height="15" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-country-code="'+countryCode+'"></span>':'';
+ const flagImage=countryCode==='GB'?'./ranks/flags/gb.svg':'https://flagcdn.com/w40/'+countryCode.toLowerCase()+'.png';
+ const flag=countryCode?'<span class="sx-rank-flag sx-portrait-country-flag" role="img" aria-label="'+esc(countryName)+' flag" title="'+esc(countryName)+'"><img class="sx-country-flag-image" src="'+flagImage+'" width="34" height="23" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-country-code="'+countryCode+'"></span>':'';
  const bestText=sxCompoundSpotlightText();
  const avatar=photo?'<img src="'+esc(photo)+'" alt="Profile picture">':'<span>♙</span>';
  const prestige=state.prestige;
@@ -2823,7 +2816,7 @@ function buildGamingProfileCard(profile,name,photo,sessionLog='',selectedBadge=n
  const crest=prestige?SPARTANX_PRESTIGE_LAUREL_SVG:'';
  const rankFile=rank.file.replace(/\.svg$/i,'');
  const frameFile=p.standard==='female'?'female-frame-'+rankFile.replace(/^female-/,'')+'.svg':'male-profile-'+rankFile+'.svg';
- return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div></div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b>'+flag+'</div><div class="sx-gamer-line sx-best-pr-line"><small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
+ return '<div class="sx-gamer-card'+(sessionLog?' sx-with-session-log sx-home-feed-compact':'')+(prestige?' sx-prestige-earned':'')+'" data-sx-prestige-band="'+prestigeBand+'"><div class="sx-gamer-emblem sx-portrait-frame-slot"><img class="sx-rank-portrait-frame" src="./ranks/'+frameFile+'" alt="" aria-hidden="true"><div class="sx-gamer-avatar">'+avatar+'</div>'+flag+'</div><div class="sx-gamer-info"><div class="sx-gamer-top"><strong>'+esc(name)+'</strong>'+flexBadgeArt(selectedBadge,'sx-compact-feed-badge')+'<button type="button" class="sx-gamer-prestige sx-prestige-trigger" data-open-prestige-showcase aria-label="View prestige showcase · Prestige '+prestige+(prestigeTier?' · '+prestigeTier.name+' laurel':'')+'">'+spartanxPrestigeTileInner(prestige)+'</button></div><div class="sx-gamer-line sx-rank-line"><small>RANK</small><b>'+esc(spartanxRankLabel(rank.name,state.index))+'</b></div><div class="sx-gamer-line sx-best-pr-line"><small>ALL-TIME COMPOUND PR</small><span data-sx-compound-pr>'+esc(bestText)+'</span></div>'+(window.SpartanXSocial?window.SpartanXSocial.cardStatsMarkup():'')+'</div>'+sessionLog+'</div>';
 }
 
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='toggleProfileCards'){localStorage.setItem(PROFILE_CARD_PREF,String(e.target.checked));renderWorkoutFeed()}});
@@ -5466,7 +5459,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=520',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=523',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=522"></script><script src="./tools/531-native.js?v=488"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=520"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5881,7 +5874,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=522;
+ const BUILD=523;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -5947,7 +5940,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Check once on relaunch; never refresh automatically or interrupt a workout.
 })();
 </script>
-<script src="./assets/profile/profile-preview-parity.js?v=498"></script>
+<script src="./assets/profile/profile-preview-parity.js?v=523"></script>
 <script src="./assets/ranks/milestone-modal.js?v=505"></script>
 <script src="./assets/profile/profile-photo-crop.js?v=247"></script>
 <script src="./assets/workouts/workout-date.js?v=249"></script>

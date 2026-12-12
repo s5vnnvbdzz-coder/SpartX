@@ -833,7 +833,7 @@
     const directArms=item.name==='Dumbbell Curl'||item.name==='Triceps Pushdown (Bar)';
     const supportBench=item.name==='Bench Press';
     const supportSquat=item.name==='Pause Squat';
-    const easyRir=week>=4||profile.shortNext||stressed?4:3;
+    const easyRir=week>=4||profile.shortNext||stressed||(fiveDaySBD(c,prefs)&&index===4&&item.name==='Smith Machine Shoulder Press')?4:3;
     // Bench assistance is controlled technique/volume work, never a second
     // heavy top-set day. Three working sets in a four-day plan; RPE 7 in
     // normal weeks, easing to RPE 6 when recovery is limited.

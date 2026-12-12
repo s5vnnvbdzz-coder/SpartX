@@ -45,7 +45,7 @@ if(!avatar.parentElement.classList.contains('sx-profile-avatar-wrap')){
 }
 if(!$('sxProfileRankLine')){
  const line=document.createElement('div');line.className='sx-profile-rank-line';line.id='sxProfileRankLine';
- line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span><span id="sxProfileCountryFlag"></span><span id="sxProfileEquippedBadge" aria-label="Equipped badge"></span>';
+ line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-copy"><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span><span id="sxProfileCountryFlag" hidden></span></span><span id="sxProfileEquippedBadge" aria-label="Equipped badge"></span>';
  title.insertAdjacentElement('afterend',line);
 }
 if(!$('sxProfileXP')){
@@ -165,8 +165,20 @@ function rankAndIdentity(){
  }
  const chosen=typeof getSelectedFlexBadge==='function'?getSelectedFlexBadge(rank):null;
  const equipped=$('sxProfileEquippedBadge');if(equipped)equipped.innerHTML=chosen&&typeof flexBadgeArt==='function'?flexBadgeArt(chosen,'sx-profile-equipped-art'):'';
- const flag=p.countryPublic===true&&typeof countryFlag==='function'?countryFlag(p.countryCode||p.country||p.countryOfOrigin||''):'';
- $('sxProfileCountryFlag').textContent=flag;
+ const flag=$('sxProfileCountryFlag');
+ const code=p.countryPublic===true&&typeof countryCodeForName==='function'?countryCodeForName(p.countryCode||p.country||p.countryOfOrigin||''):'';
+ if(!/^[A-Z]{2}$/.test(code||'')){
+  flag.replaceChildren();flag.hidden=true;flag.removeAttribute('aria-label');flag.removeAttribute('role');delete flag.dataset.countryCode;
+ }else if(flag.dataset.countryCode!==code||!flag.firstElementChild){
+  const country=SPARTANX_COUNTRIES.find(item=>item.code===code)?.name||code;
+  const image=document.createElement('img');
+  image.className='sx-profile-country-flag-image';image.width=22;image.height=15;image.alt='';
+  image.decoding='async';image.referrerPolicy='no-referrer';
+  flag.dataset.countryCode=code;flag.setAttribute('role','img');flag.setAttribute('aria-label',country+' flag');flag.hidden=false;
+  image.addEventListener('error',()=>{if(flag.firstElementChild===image)flag.hidden=true;},{once:true});
+  flag.replaceChildren(image);
+  image.src=code==='GB'?'./ranks/flags/gb.svg':'https://flagcdn.com/'+code.toLowerCase()+'.svg';
+ }
  const prestige=rank.prestige;
  const band=window.SpartanXXP.prestigeBand(prestige);
  const nextLaurel=window.SpartanXXP.LAUREL_TIERS.find(t=>t.start>prestige);

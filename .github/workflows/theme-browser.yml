@@ -7,6 +7,7 @@ on:
       - 'assets/profile/profile-layout-hevy.css'
       - 'assets/profile/profile-consolidation.css'
       - 'tests/profile-dashboard-compact.browser.test.cjs'
+      - 'tests/profile-country-flag.browser.test.cjs'
       - 'assets/profile/profile-preview-parity.js'
       - 'assets/ranks/milestone-engine.js'
       - 'assets/ranks/milestone-modal.js'
@@ -43,6 +44,7 @@ jobs:
       - name: Check actual page palette and live theme updates
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/spartanx-theme-server.log 2>&1 &
+          node tests/profile-country-flag.browser.test.cjs
           node assets/themes/theme-browser.test.cjs
           node assets/social/athlete-home-browser.test.cjs
           node tests/home-feed-gaming-compact.browser.test.cjs

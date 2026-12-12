@@ -44,6 +44,7 @@ jobs:
             sleep 1
           done
           python3 tests/core-live-progression.mobile.py
+          python3 tests/active-session-scroll.mobile.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload versioned site artifact

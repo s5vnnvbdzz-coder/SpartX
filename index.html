@@ -2922,6 +2922,7 @@ function captureLiveWorkoutForEdit(){
   workoutName:$('workoutName').value,
   elapsed:currentWorkoutElapsed(),
   paused:sessionPausedAt!==null,
+  resumedCycleSessionId,
   activeCycle:activeCycle?JSON.parse(JSON.stringify(activeCycle)):null,
   restPreviewExercise,
   rest:running?.interval&&running.remaining>0?
@@ -2931,7 +2932,7 @@ function captureLiveWorkoutForEdit(){
 }
 function beginHistoricalWorkoutEdit(session){
  if(editingSessionId!==null){alert('Save or cancel the existing edit before opening another workout.');return;}
- editReturnSnapshot=captureLiveWorkoutForEdit();
+ editReturnSnapshot=captureLiveWorkoutForEdit();resumedCycleSessionId=null;
  for(const timer of Object.values(exerciseTimers))if(timer?.interval)clearInterval(timer.interval);
  exerciseTimers={};activeRestExercise=null;restPreviewExercise=null;
  clearInterval(sessionTicker);sessionTicker=null;
@@ -2956,7 +2957,7 @@ function restoreWorkoutAfterHistoryEdit(){
  clearInterval(sessionTicker);sessionTicker=null;
  if(saved){
   work=JSON.parse(JSON.stringify(saved.work||[]));
-  sessionActive=true;activeCycle=saved.activeCycle||null;
+  sessionActive=true;activeCycle=saved.activeCycle||null;resumedCycleSessionId=saved.resumedCycleSessionId??null;
   const elapsed=Math.max(0,Number(saved.elapsed)||0);
   sessionStarted=Date.now()-Math.floor(elapsed)*1000;
   sessionPausedAt=saved.paused?Date.now():null;
@@ -2972,7 +2973,7 @@ function restoreWorkoutAfterHistoryEdit(){
   }
   switchScreen('activeWorkout');renderWork();beginSessionClock();updateMinimizedSession();saveDraft();
  }else{
-  work=[];sessionActive=false;sessionStarted=null;sessionPausedAt=null;activeCycle=null;
+  work=[];sessionActive=false;sessionStarted=null;sessionPausedAt=null;activeCycle=null;resumedCycleSessionId=null;
   $('activeWorkoutName').textContent='Workout';$('workoutName').value='';
   localStorage.removeItem(DRAFT_KEY);
   switchScreen('home');renderWork();updateSessionClock();updateMinimizedSession();
@@ -4376,15 +4377,15 @@ window.SpartanXStartPowerbuildingSupportSession=function(payload){
   if(!record||matches.length!==1)return null;
   const same=ex=>{const l=ex.sxPowerbuildingSupport;return l?.cycleId===cycleId&&Number(l.week)===Number(week)&&l.day===day;};
   const logged=record.exercises.filter(same);
-  if(!logged.length||logged.length!==record.exercises.length)return null;
+  if(!logged.length)return null;
   const originalCount=Number(logged[0].sxPowerbuildingSupport.plannedExerciseCount);
   const complete=originalCount>0&&logged.length===originalCount&&logged.every(ex=>Number(ex.sxPowerbuildingSupport.plannedSets)>0&&ex.sets.filter(s=>s.done&&isValidTrackedSet(s,ex.name)&&s.type!=='Warm-up').length>=Number(ex.sxPowerbuildingSupport.plannedSets));
   if(complete)return null;
   let restored;
-  if(Array.isArray(record.sxIncompleteCycle?.work)&&record.sxIncompleteCycle.work.every(same)){
+  if(Array.isArray(record.sxIncompleteCycle?.work)&&record.sxIncompleteCycle.work.some(same)&&record.sxIncompleteCycle.work.every(ex=>same(ex)||(!ex.sxPowerbuildingSupport&&!ex.ascensionLink&&!ex.sxPrimarySubstitution&&!ex.sxStrengthSizeCompanion&&!ex.bodybuildingLink&&!ex.programmeLink))){
    restored=JSON.parse(JSON.stringify(record.sxIncompleteCycle.work));
   }else{
-   if(originalCount!==planned.length||logged.some(ex=>!planned.some(p=>p.name===ex.name))||new Set(logged.map(ex=>ex.name)).size!==logged.length)return null;
+   if(logged.length!==record.exercises.length||originalCount!==planned.length||logged.some(ex=>!planned.some(p=>p.name===ex.name))||new Set(logged.map(ex=>ex.name)).size!==logged.length)return null;
    restored=planned.map(ex=>{
     const saved=logged.find(p=>p.name===ex.name);
     if(!saved)return ex;
@@ -4400,7 +4401,7 @@ window.SpartanXStartPowerbuildingSupportSession=function(payload){
   }
   // Never overwrite an existing record if its logged sets cannot be found
   // in the reconstructed draft (e.g. edited history or obsolete metadata).
-  if(logged.some(ex=>{const r=restored.find(p=>p.name===ex.name);return !r||ex.sets.some((s,i)=>!r.sets.filter(z=>z.done)[i]||Number(r.sets.filter(z=>z.done)[i].weight)!==Number(s.weight)||Number(r.sets.filter(z=>z.done)[i].reps)!==Number(s.reps));}))return null;
+  if(record.exercises.some(ex=>{const r=restored.find(p=>p.name===ex.name);return !r||ex.sets.some((s,i)=>{const actual=r.sets.filter(z=>z.done)[i];return !actual||Number(actual.weight)!==Number(s.weight)||Number(actual.reps)!==Number(s.reps)||String(actual.rpe??'')!==String(s.rpe??'')||String(actual.type||'Working Set')!==String(s.type||'Working Set');});}))return null;
   return {record,work:restored};
  }
  // The first-party AscensionX support-day import recalculates the prescribed
@@ -5166,7 +5167,7 @@ function commitFinishSession(){
  if(!exercises.length){alert('No completed sets have been logged.');return;}
  const volume=exercises.flatMap(ex=>ex.sets).reduce((total,set)=>total+set.weight*set.reps,0);
  const duration=Number.isFinite(window.sxReviewDurationSeconds)?window.sxReviewDurationSeconds:currentWorkoutElapsed();
- const achievementBodyweightKg=!window.sxManualWorkoutDate&&Number(db.profile?.bodyweight)>0?Number(db.profile.bodyweight):null;
+ const achievementBodyweightKg=priorSession?priorSession.achievementBodyweightKg??null:!window.sxManualWorkoutDate&&Number(db.profile?.bodyweight)>0?Number(db.profile.bodyweight):null;
  const bbSource=work.find(ex=>ex.bodybuildingLink?.programmeId)?.bodybuildingLink||null;
  const bodybuildingLink=bbSource?{
   programmeId:bbSource.programmeId,programmeName:bbSource.programmeName,

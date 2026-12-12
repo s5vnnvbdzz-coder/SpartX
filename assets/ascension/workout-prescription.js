@@ -59,13 +59,13 @@
  // main-lift log, never transfers substitute loads, and never alters a TM.
  function substitutedDays(state,storage=global.localStorage){
   const c=state?.cycle,start=Date.parse(c?.created||'');
-  if(!Number.isFinite(start)||c.compoundTransition?.version!==1)return [];
-  const allowed=new Set(c.exercises||[]),found=new Map();
+  if(!Number.isFinite(start))return [];
+  const allowed=new Set([...(c.exercises||[]),...(c.compoundReconfiguration?.retired||[])]),found=new Map();
   for(const session of sessions(storage)){
-   if(session.id==null||String(session.id)===c.compoundTransition.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
+   if(session.id==null||String(session.id)===c.compoundTransition?.weekOneExtension?.sessionId||!Number.isFinite(Date.parse(session.date))||Date.parse(session.date)<start)continue;
    for(const ex of session.exercises||[]){
     const l=ex.sxPrimarySubstitution,week=Number(l?.week),count=Number(l?.plannedSets),reps=Number(l?.repsMin);
-    if(l?.version!==1||l.cycleId!==c.created||l.lift!==c.compoundTransition.lift||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
+    if(l?.version!==1||l.cycleId!==c.created||l.lift!=='Overhead Press'||ex.name!=='Smith Machine Shoulder Press'||!allowed.has(l.lift)||l.exercise!==ex.name||l.lift===ex.name||ex.ascensionLink||
      !Number.isInteger(week)||week<liftStartWeek(c,l.lift)||week>5||!Number.isInteger(count)||count!==3||!Number.isInteger(reps)||reps<1||reps>20)continue;
     const work=(ex.sets||[]).filter(z=>z?.done===true&&/^(?:Working Set|Backdown Set|B)$/i.test(z.type||'')&&Number.isFinite(Number(z.weight))&&Number(z.weight)>0&&Number.isInteger(Number(z.reps))&&Number(z.reps)>=reps);
     if(work.length<count)continue;

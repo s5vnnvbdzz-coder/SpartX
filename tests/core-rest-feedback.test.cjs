@@ -78,3 +78,21 @@ assert.equal(phase.action,'local-recovery');assert.ok(phase.changes.length>0&&ph
 assert.equal(power.phaseAdjustment(weekPlan,cfg,recent,7,null,3).changes.length,0);
 assert.equal(power.phaseAdjustment(weekPlan,cfg,recent.slice(0,5),6,null,3).changes.length,0);
 console.log('Programming decision outcomes, variation and bounded phase adjustment checks passed');
+
+const exerciseIntel=core.exerciseIntelligence;
+assert.equal(exerciseIntel.complementaryVariant('Dumbbell Curl','Hammer Curl').independentProgression,true);
+assert.equal(exerciseIntel.complementaryVariant('Lat Pulldown','Neutral-Grip Lat Pulldown').samePattern,true);
+assert.equal(exerciseIntel.complementaryVariant('Bench Press','Hammer Curl'),null);
+assert.equal(power.role('Hammer Curl').m,'Biceps');
+assert.equal(power.role('Neutral-Grip Lat Pulldown').tier,1);
+const variantWeek=[0,1,2].map(i=>({id:6+i,day:i+1,week:3,exercises:[{name:'Lat Pulldown',sets:3},{name:'Dumbbell Curl',sets:3}]}));
+const beforeVolume=variantWeek.flatMap(s=>s.exercises).reduce((sum,e)=>sum+e.sets,0);
+const newVariants=power.complementaryVariation(variantWeek,cfg,[],6,null,3);
+assert.ok(newVariants.some(x=>x.to==='Neutral-Grip Lat Pulldown'));
+assert.ok(newVariants.some(x=>x.to==='Hammer Curl'));
+assert.ok(variantWeek.flatMap(s=>s.exercises).some(e=>e.name==='Dumbbell Curl'));
+assert.equal(variantWeek.flatMap(s=>s.exercises).reduce((sum,e)=>sum+e.sets,0),beforeVolume);
+const lockedWeek=[0,1].map(i=>({id:6+i,day:i+1,week:3,exercises:[{name:'Lat Pulldown',sets:3}]}));
+assert.equal(power.complementaryVariation(lockedWeek,cfg,[],6,lockedWeek[1],3).length,0);
+assert.equal(power.complementaryVariation(lockedWeek,{...cfg,excludedExercises:['Neutral-Grip Lat Pulldown']},[],6,null,3).length,0);
+console.log('Complementary exercise profiles, variant coverage and locked-session protection passed');

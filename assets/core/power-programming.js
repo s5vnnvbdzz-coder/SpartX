@@ -400,12 +400,17 @@ function complementaryVariation(sessions,config,logs,start,locked,week){
  if(config.corePolicyVersion!=='1.0'||!['bodybuilding','powerbuilding'].includes(config.goal)||levelKey(config.experience)==='beginner'||week===12)return [];
  const pairs=[['Seated Leg Curl','Lying Leg Curl'],['Lying Leg Curl','Seated Leg Curl'],['Dumbbell Curl','Preacher Curl'],['Preacher Curl','Dumbbell Curl'],['Lat Pulldown','Neutral-Grip Lat Pulldown'],['Dumbbell Curl','Hammer Curl'],['Preacher Curl','Hammer Curl'],['Cable Curl','Hammer Curl']];
  const changes=[];
+ // Assess diversity before this pass. Adding a preacher curl must not
+ // immediately justify a second curl substitution in the same week.
+ const initialCurls=sessions.flatMap(s=>s.exercises).filter(e=>['Dumbbell Curl','Preacher Curl','Cable Curl','Hammer Curl'].includes(e.name));
+ const curlVariants=new Set(initialCurls.map(e=>e.name));
  for(const [name,alt] of pairs){
   const relationship=sharedCORE.exerciseIntelligence.complementaryVariant(name,alt);
   if(!relationship||!META[alt]||config.excludedExercises?.includes(alt))continue;
-  // Keep the previous two-variant curl policy; add neutral-grip work only
-  // when at least three curl exposures make a third variant worthwhile.
-  if(alt==='Hammer Curl'&&sessions.flatMap(s=>s.exercises).filter(e=>['Dumbbell Curl','Preacher Curl','Cable Curl','Hammer Curl'].includes(e.name)).length<3)continue;
+  // A third curl variation is eligible only when at least three curl
+  // exposures and two distinct original variants already exist. One pass
+  // cannot bootstrap its own justification for additional changes.
+  if(alt==='Hammer Curl'&&(initialCurls.length<3||curlVariants.size<2))continue;
   if(sessions.some(s=>s.exercises.some(e=>e.name===alt)))continue;
   const slots=sessions.flatMap(s=>s.exercises.filter(e=>e.name===name&&!e.compound).map(e=>({s,e})));
   if(slots.length<2)continue;

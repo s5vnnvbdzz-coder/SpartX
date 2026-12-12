@@ -4,7 +4,7 @@ if(!window.SXMuscleLibrary){
 /* CORE regional muscle-role and exposure registry. Read-only. Weighted exposure is a coaching heuristic, not measured hypertrophy or fatigue. */
 (function(global){
  'use strict';
-const muscleProfiles=[["Machine Chest Fly","chest","shoulders"],["Back Squat|Pause Squat|Tempo Squat|Smith Machine Squat","quads,glutes","adductors,hamstrings,core,lower_back"],["Front Squat|Goblet Squat","quads,glutes","adductors,core,lower_back"],["Box Squat|Safety Bar Squat","glutes,quads","hamstrings,adductors,core,lower_back"],["Hack Squat|Leg Press|Single-Leg Leg Press","quads,glutes","adductors"],["Leg Extension|Single-Leg Leg Extension","quads",""],["Bulgarian Split Squat|Reverse Lunge|Walking Lunge|Step-Up","quads,glutes,adductors","hamstrings,core,calves"],["Single-Leg Romanian Deadlift|Romanian Deadlift|Stiff-Leg Deadlift","hamstrings,glutes","adductors,lower_back,traps,forearms,core"],["45° Back Extension","glutes,lower_back","hamstrings,core"],["Deadlift|Conventional Deadlift|Paused Deadlift","glutes,hamstrings,quads,lower_back","adductors,lats,upper_back,traps,forearms,core,calves"],["Deficit Deadlift","glutes,quads","hamstrings,adductors,lower_back,upper_back,traps,forearms,core"],["Sumo Deadlift","glutes,quads,adductors","hamstrings,lower_back,upper_back,traps,forearms,core"],["Trap Bar Deadlift","quads,glutes","hamstrings,adductors,lower_back,upper_back,traps,forearms,core"],["Hip Thrust|Single-Leg Hip Thrust|Glute Bridge","glutes","hamstrings,adductors,core"],["Cable Kickback","glutes","core"],["Lying Leg Curl|Seated Leg Curl|Single-Leg Curl","hamstrings","calves"],["Standing Calf Raise|Seated Calf Raise","calves",""],["Bench Press Static Hold","triceps,shoulders","chest,upper_back,core"],["Bench Press|Paused Bench Press|Dumbbell Chest Press|Flat Dumbbell Press|Single-Arm Dumbbell Chest Press","chest,triceps","shoulders,core"],["Machine Chest Press|Single-Arm Machine Chest Press","chest,triceps","shoulders"],["Push-Up","chest,triceps","shoulders,core"],["Close-Grip Bench Press","triceps,chest","shoulders"],["Incline Barbell Bench Press|Incline Dumbbell Chest Press|Incline Dumbbell Press","chest,triceps","shoulders,core"],["Decline Bench Press|Decline Dumbbell Press","chest,triceps","shoulders"],["Weighted Dip","chest,triceps","shoulders"],["Chest Fly|Dumbbell Fly|Incline Dumbbell Fly|Cable Crossover|Single-Arm Cable Fly","chest","shoulders,core"],["Overhead Press","shoulders,triceps","traps,core"],["Seated Barbell Shoulder Press|Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press","shoulders,triceps","traps,core"],["Machine Shoulder Press","shoulders,triceps","traps"],["Lateral Raise|Dumbbell Lateral Raise|Cable Lateral Raise|Single-Arm Cable Lateral Raise|Machine Lateral Raise|Single-Arm Dumbbell Lateral Raise","lateral_delts","traps"],["Rear Delt Fly|Cable Rear Delt Fly|Iso Rear Delt Fly|Rear Delt Reverse Fly|Reverse Pec Deck","shoulders","upper_back,traps"],["Single-Arm Cable Rear Delt Fly","shoulders","upper_back,traps,core"],["Face Pull","shoulders,upper_back","traps,biceps"],["Upright Row","shoulders,traps","biceps,forearms"],["Barbell Row|Pendlay Row|Dumbbell Row|Single-Arm Dumbbell Row","upper_back","lats,biceps,shoulders,forearms,lower_back,core"],["Chest-Supported Row|Seated Cable Row|Single-Arm Cable Row|Wide-Grip Seated Cable Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row","upper_back","lats,biceps,shoulders,forearms,traps"],["Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown","lats","upper_back,biceps,shoulders,forearms,traps"],["Pull-Up|Chin-Up|Assisted Pull-Up","lats","upper_back,biceps,forearms,shoulders,core,traps"],["Straight-Arm Pulldown","lats","upper_back,shoulders,core"],["Barbell Curl|Dumbbell Curl|Alternating Dumbbell Curl|Single-Arm Cable Curl|Preacher Curl|Single-Arm Preacher Curl|Machine Preacher Curl|Cable Curl|EZ-Bar Curl|Concentration Curl","biceps","forearms"],["Hammer Curl|Cross-Body Hammer Curl","biceps,forearms",""],["Triceps Pushdown|Triceps Pushdown (Bar)|Triceps Pushdown (Rope)|Single-Arm Triceps Pushdown|Machine Tricep Extension","triceps",""],["Overhead Triceps Extension|Single-Arm Overhead Triceps Extension|Skull Crusher|Dumbbell Skull Crusher","triceps","shoulders"],["Close-Grip Push-Up","triceps,chest","shoulders,core"],["Bench Dip","triceps,chest","shoulders"],["Ab Wheel","core","shoulders,lower_back"],["Cable Crunch","core",""],["Decline Sit-Up","core","hip_flexors"],["Hanging Knee Raise|Hanging Leg Raise","core,hip_flexors","forearms,lower_back"],["Plank","core","shoulders,glutes,lower_back"],["Side Plank","core","shoulders,glutes"],["Pallof Press","core","shoulders"],["Single-Arm Farmer Carry|Farmer Carry","forearms,core,traps,glutes","quads,calves,shoulders,lower_back"]];
+const muscleProfiles=[["Machine Chest Fly","chest","shoulders"],["Back Squat|Pause Squat|Tempo Squat|Smith Machine Squat","quads,glutes","adductors,hamstrings,core,lower_back"],["Front Squat|Goblet Squat","quads,glutes","adductors,core,lower_back"],["Box Squat|Safety Bar Squat","glutes,quads","hamstrings,adductors,core,lower_back"],["Hack Squat|Leg Press|Single-Leg Leg Press","quads,glutes","adductors"],["Leg Extension|Single-Leg Leg Extension","quads",""],["Bulgarian Split Squat|Reverse Lunge|Walking Lunge|Step-Up","quads,glutes,adductors","hamstrings,core,calves"],["Single-Leg Romanian Deadlift|Romanian Deadlift|Stiff-Leg Deadlift","hamstrings,glutes","adductors,lower_back,traps,forearms,core"],["45° Back Extension","glutes,lower_back","hamstrings,core"],["Deadlift|Conventional Deadlift|Paused Deadlift","glutes,hamstrings,quads,lower_back","adductors,lats,upper_back,traps,forearms,core,calves"],["Deficit Deadlift","glutes,quads","hamstrings,adductors,lower_back,upper_back,traps,forearms,core"],["Sumo Deadlift","glutes,quads,adductors","hamstrings,lower_back,upper_back,traps,forearms,core"],["Trap Bar Deadlift","quads,glutes","hamstrings,adductors,lower_back,upper_back,traps,forearms,core"],["Hip Thrust|Single-Leg Hip Thrust|Glute Bridge","glutes","hamstrings,adductors,core"],["Cable Kickback","glutes","core"],["Lying Leg Curl|Seated Leg Curl|Single-Leg Curl","hamstrings","calves"],["Standing Calf Raise|Seated Calf Raise","calves",""],["Bench Press Static Hold","triceps,shoulders","chest,upper_back,core"],["Bench Press|Paused Bench Press|Dumbbell Chest Press|Flat Dumbbell Press|Single-Arm Dumbbell Chest Press","chest,triceps","shoulders,core"],["Machine Chest Press|Single-Arm Machine Chest Press","chest,triceps","shoulders"],["Push-Up","chest,triceps","shoulders,core"],["Close-Grip Bench Press","triceps,chest","shoulders"],["Incline Barbell Bench Press|Incline Dumbbell Chest Press|Incline Dumbbell Press","chest,triceps","shoulders,core"],["Decline Bench Press|Decline Dumbbell Press","chest,triceps","shoulders"],["Weighted Dip","chest,triceps","shoulders"],["Chest Fly|Dumbbell Fly|Incline Dumbbell Fly|Cable Crossover|Single-Arm Cable Fly","chest","shoulders,core"],["Overhead Press","shoulders,triceps","traps,core"],["Seated Barbell Shoulder Press|Seated Dumbbell Shoulder Press|Single-Arm Dumbbell Shoulder Press|Arnold Press","shoulders,triceps","traps,core"],["Machine Shoulder Press","shoulders,triceps","traps"],["Lateral Raise|Dumbbell Lateral Raise|Cable Lateral Raise|Single-Arm Cable Lateral Raise|Machine Lateral Raise|Single-Arm Dumbbell Lateral Raise","lateral_delts","traps"],["Rear Delt Fly|Cable Rear Delt Fly|Iso Rear Delt Fly|Rear Delt Reverse Fly|Reverse Pec Deck","shoulders","upper_back,traps"],["Single-Arm Cable Rear Delt Fly","shoulders","upper_back,traps,core"],["Face Pull","shoulders,upper_back","traps,biceps"],["Upright Row","shoulders,traps","biceps,forearms"],["Barbell Row|Pendlay Row|Dumbbell Row|Single-Arm Dumbbell Row","upper_back","lats,biceps,shoulders,forearms,lower_back,core"],["Chest-Supported Row|Seated Cable Row|Single-Arm Cable Row|Wide-Grip Seated Cable Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row","upper_back","lats,biceps,shoulders,forearms,traps"],["Lat Pulldown|Neutral-Grip Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown","lats","upper_back,biceps,shoulders,forearms,traps"],["Pull-Up|Chin-Up|Assisted Pull-Up","lats","upper_back,biceps,forearms,shoulders,core,traps"],["Straight-Arm Pulldown","lats","upper_back,shoulders,core"],["Barbell Curl|Dumbbell Curl|Alternating Dumbbell Curl|Single-Arm Cable Curl|Preacher Curl|Single-Arm Preacher Curl|Machine Preacher Curl|Cable Curl|EZ-Bar Curl|Concentration Curl","biceps","forearms"],["Hammer Curl|Cross-Body Hammer Curl","biceps,forearms",""],["Triceps Pushdown|Triceps Pushdown (Bar)|Triceps Pushdown (Rope)|Single-Arm Triceps Pushdown|Machine Tricep Extension","triceps",""],["Overhead Triceps Extension|Single-Arm Overhead Triceps Extension|Skull Crusher|Dumbbell Skull Crusher","triceps","shoulders"],["Close-Grip Push-Up","triceps,chest","shoulders,core"],["Bench Dip","triceps,chest","shoulders"],["Ab Wheel","core","shoulders,lower_back"],["Cable Crunch","core",""],["Decline Sit-Up","core","hip_flexors"],["Hanging Knee Raise|Hanging Leg Raise","core,hip_flexors","forearms,lower_back"],["Plank","core","shoulders,glutes,lower_back"],["Side Plank","core","shoulders,glutes"],["Pallof Press","core","shoulders"],["Single-Arm Farmer Carry|Farmer Carry","forearms,core,traps,glutes","quads,calves,shoulders,lower_back"]];
 muscleProfiles.push(
  ['Band Pull-Apart|Band Face Pull','shoulders,upper_back','traps'],
  ['Band External Rotation','shoulders','upper_back'],
@@ -67,7 +67,7 @@ const muscleAliases={
  assign('Barbell Row|Pendlay Row|Dumbbell Row|Single-Arm Dumbbell Row','upper_back,lats','biceps,shoulders,traps','forearms,lower_back,core');
  assign('Chest-Supported Row|Seated Cable Row|Single-Arm Cable Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row','upper_back,lats','biceps,shoulders,traps','forearms');
  assign('Wide-Grip Seated Cable Row','upper_back','lats,biceps,shoulders,traps','forearms');
- assign('Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown|Pull-Up|Chin-Up|Assisted Pull-Up','lats','upper_back,biceps,shoulders,traps','forearms,core');
+ assign('Lat Pulldown|Neutral-Grip Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown|Pull-Up|Chin-Up|Assisted Pull-Up','lats','upper_back,biceps,shoulders,traps','forearms,core');
  assign('Straight-Arm Pulldown','lats','shoulders','upper_back,core');
  assign('Back Squat|Pause Squat|Tempo Squat|Smith Machine Squat|Box Squat|Safety Bar Squat','quads,glutes','adductors,lower_back','hamstrings,core,upper_back');
  assign('Front Squat|Goblet Squat','quads,glutes','adductors,upper_back','core,lower_back');
@@ -1009,16 +1009,16 @@ if(!window.SXAscensionPrescription){
  // A new lift joins the calendar, not the intensity already reached by
  // existing lifts. Preserve the common Week 6 deload and cap introductory work.
  function planFor(cycle,lift){
-  const join=cycle?.compoundTransition;
+  const legacy=cycle?.compoundTransition,join=Number.isInteger(cycle?.compoundJoins?.[lift])?{version:1,lift,startWeek:cycle.compoundJoins[lift]}:legacy;
   if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
   return PLAN.map(p=>{
    if(p.week<join.startWeek||p.deload)return p;
    const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
    const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
-   return {...base,week:p.week,name:'OHP introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
+   return {...base,week:p.week,name:(lift==='Overhead Press'?'OHP':lift)+' introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
   });
  }
- function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return j?.version===1&&j.lift===lift?j.startWeek:1;}
+ function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return Number.isInteger(cycle?.compoundJoins?.[lift])?cycle.compoundJoins[lift]:j?.version===1&&j.lift===lift?j.startWeek:1;}
 
  const key='ascensionx_strength_v1';
  const round=(n,step)=>Math.round(n/step)*step;
@@ -1727,6 +1727,11 @@ if(!window.SXAscensionAdaptive){
   'Leg Press':{name:'Leg Press',sets:4,min:10,max:15,rir:3,rest:120,muscles:'quadriceps',cost:2},
   'Hack Squat':{name:'Hack Squat',sets:3,min:8,max:10,rir:2,rest:150,muscles:'quadriceps and glutes',cost:2,
    cue:'Controlled deep knee bend with a stable torso; use the machine range that feels comfortable.'},
+  'Hammer Curl':{name:'Hammer Curl',sets:3,min:10,max:15,rir:3,rest:75,muscles:'brachialis, biceps and forearms',cost:1},
+  'Lying Leg Curl':{name:'Lying Leg Curl',sets:3,min:10,max:15,rir:3,rest:90,muscles:'hamstrings',cost:1},
+  'Neutral-Grip Lat Pulldown':{name:'Neutral-Grip Lat Pulldown',sets:3,min:8,max:12,rir:3,rest:105,muscles:'lats and elbow flexors',cost:1},
+  'Chest-Supported Row':{name:'Chest-Supported Row',sets:3,min:8,max:12,rir:3,rest:105,muscles:'upper back',cost:1},
+  'Smith Machine Shoulder Press':{name:'Smith Machine Shoulder Press',sets:3,min:8,max:12,rir:3,rest:120,muscles:'delts and triceps',cost:2},
   'Cable Curl':{name:'Cable Curl',sets:4,min:10,max:15,rir:3,rest:75,muscles:'biceps',cost:1},
   'Cable Crossover':{name:'Cable Crossover',sets:2,min:12,max:15,rir:4,rest:75,muscles:'chest',cost:1,cue:'Use light controlled resistance in a comfortable pain-free range. Skip or substitute if shoulder symptoms occur.'},
   'Bulgarian Split Squat':{name:'Bulgarian Split Squat',sets:3,min:8,max:10,rir:3,rest:120,
@@ -1800,7 +1805,7 @@ if(!window.SXAscensionAdaptive){
    const x=JSON.parse(storage.getItem(CYCLE_KEY)||'null'),c=x?.cycle;
    if(!c||typeof c.created!=='string'||!Number.isFinite(Date.parse(c.created)))return null;
    const lifts=(Array.isArray(c.exercises)?c.exercises:[]).filter(l=>LIFTS.includes(l));
-   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null,compoundTransition:c.compoundTransition||null}:null;
+   return lifts.length?{id:c.created,lifts,weeks:c.weeks||{},currentWeek:c.currentWeek||1,logs:x.logs||[],corePolicyVersion:c.corePolicyVersion||null,compoundTransition:c.compoundTransition||null,compoundReconfiguration:c.compoundReconfiguration||null}:null;
   }catch(_){return null}
  }
  function read(id,storage=global.localStorage){
@@ -1812,13 +1817,14 @@ if(!window.SXAscensionAdaptive){
    const p=JSON.parse(raw)?.[id]||{};
    return {cycleId:id,enabled:p.enabled===true,
     focus:['strength','balanced','hypertrophy'].includes(p.focus)?p.focus:'strength',
-    days:p.scheduleChange?.version===1&&[3,4,5].includes(Number(p.days))?Number(p.days):activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4,
+    days:activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundReconfiguration?.version===1&&(!p.scheduleChange||p.scheduleChange.effectiveWeek<activeCycle(storage).compoundReconfiguration.effectiveWeek)?activeCycle(storage).compoundReconfiguration.days:p.scheduleChange?.version===1&&[3,4,5].includes(Number(p.days))?Number(p.days):activeCycle(storage)?.id===id&&activeCycle(storage)?.compoundTransition?.version===1?5:[3,4,5].includes(Number(p.days))?Number(p.days):4,
     ...(p.scheduleChange?.version===1?{scheduleChange:p.scheduleChange}:{})};
   }catch(_){return initial}
  }
  // A transition is stored in the cycle itself, atomically with the lift list
  // and week pointers. The preview never writes to athlete storage.
- const transitionDays=(c,prefs)=>c?.compoundTransition?.version===1&&prefs.days===5?['MON','TUE','WED','THU','SAT']:(DAYS[prefs.days]||[]);
+ const fiveDaySBD=(c,prefs)=>prefs.days===5&&c?.lifts?.join('|')==='Back Squat|Bench Press|Deadlift';
+ const transitionDays=(c,prefs)=>fiveDaySBD(c,prefs)?['MON','TUE','WED','FRI','SAT']:c?.compoundTransition?.version===1&&prefs.days===5?['MON','TUE','WED','THU','SAT']:(DAYS[prefs.days]||[]);
  function previewAddOHP(state,storage=global.localStorage){
   const c=state?.cycle,old=activeCycle(storage);
   const fail=message=>({valid:false,message});
@@ -1852,6 +1858,42 @@ if(!window.SXAscensionAdaptive){
   const bench=support?.exercises.some(e=>/^(?:Bench Press|Close-Grip Bench Press|Paused Bench Press)$/.test(e.name));
   if(!squat||!bench)return fail('CORE recovery review cannot preserve both secondary exposures. Review the next week before adding OHP.');
   return {valid:true,week,cycle:next,layout,prescriptions,message:'Five-day transition at Week '+week+' · existing main prescriptions unchanged · OHP introductory loading · secondary squat and bench retained.'};
+ }
+ // General active-cycle compound change. A verified boundary is the first
+ // safe release; midweek transitions and re-entry with prior lift history
+ // require a separate transition planner. No completed records are rewritten.
+ function previewCompoundChange(state,chosen,storage=global.localStorage){
+  const c=state?.cycle,old=activeCycle(storage),fail=message=>({valid:false,message});
+  if(!c?.created||old?.id!==c.created||!Array.isArray(chosen)||!chosen.length||chosen.some(l=>!LIFTS.includes(l))||new Set(chosen).size!==chosen.length)return fail('Select valid compounds.');
+  const lifts=LIFTS.filter(l=>chosen.includes(l)),prefs=read(c.created,storage),P=global.SXAscensionPrescription;
+  if(!prefs.enabled||!P?.build)return fail('Enable adaptive programming to safely rebalance an active cycle.');
+  if(lifts.join('|')===old.lifts.join('|'))return fail('No compound changes selected.');
+  if(state.draft)return fail('Finish the active workout before changing compounds.');
+  let sessions;try{
+   if(JSON.parse(storage.getItem('spartx_draft_v1')||'null')?.sessionActive)return fail('Finish the active workout before changing compounds.');
+   sessions=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];
+  }catch(_){return fail('Unable to verify workout history.');}
+  const weeks=old.lifts.map(l=>weekFor(old,l)),week=weeks[0],logs=state.logs||[],linked=z=>z.cycleId===c.created||(!z.cycleId&&Date.parse(z.date)>=Date.parse(c.created));
+  if(week>=6||!weeks.every(w=>w===week)||pendingSupportDay(old,storage))return fail('Finish this training week, including assistance, before changing compounds.');
+  if(logs.some(z=>linked(z)&&Number(z.week)>=week)||sessions.some(s=>(s.exercises||[]).some(e=>[e.ascensionLink,e.sxPrimarySubstitution,e.sxPowerbuildingSupport,e.sxStrengthSizeCompanion].some(z=>z?.cycleId===c.created&&Number(z.week)>=week))))return fail('The current week already contains completed training. Change compounds at the next verified boundary.');
+  const substitutes=P.substitutedDays?.(state,storage)||[];
+  if(week>1&&!old.lifts.every(l=>week-1<P.liftStartWeek(c,l)||logs.some(z=>linked(z)&&z.lift===l&&Number(z.week)===week-1&&z.setsComplete===true)||substitutes.some(z=>z.lift===l&&z.week===week-1)))return fail('Previous primary training must be complete.');
+  const added=lifts.filter(l=>!old.lifts.includes(l)),removed=old.lifts.filter(l=>!lifts.includes(l));
+  if(added.some(l=>!(Number(state.profile?.max?.[l])>0)))return fail('Enter a valid 1RM for each added compound.');
+  if(added.some(l=>logs.some(z=>linked(z)&&z.lift===l)||c.compoundReconfiguration?.retired?.includes(l)||c.compoundTransition?.lift===l))return fail('Reintroducing a previously trained compound requires a next-cycle review.');
+  const days=Math.max(prefs.days,lifts.length),joins={...(c.compoundJoins||{})};
+  for(const l of added)joins[l]=week;
+  const next={...c,exercises:lifts,weeks:{...c.weeks,...Object.fromEntries(added.map(l=>[l,week]))},currentWeek:week,compoundJoins:joins,
+   compoundReconfiguration:{version:1,effectiveWeek:week,days,retired:[...new Set([...(c.compoundReconfiguration?.retired||[]),...removed])],added,removed}};
+  const proposed={...state,cycle:next};
+  const scratch={getItem:k=>k===CYCLE_KEY?JSON.stringify(proposed):storage.getItem(k)};
+  const layout=schedule(null,scratch);
+  if(!layout.valid||layout.slots.length!==days||layout.slots.some(s=>s.week!==week))return fail('Unable to verify revised training schedule.');
+  for(const l of lifts){
+   const after=P.build(proposed,l,scratch);
+   if(!after||old.lifts.includes(l)&&JSON.stringify(P.build(state,l,storage))!==JSON.stringify(after))return fail('Retained primary prescription would change.');
+  }
+  return {valid:true,week,cycle:next,layout,message:'Rebalance from Week '+week+' · '+days+' training days · '+(added.length?'Add '+added.join(', ')+' · ':'')+(removed.length?'Remove '+removed.join(', ')+' · ':'')+'retained primary progression and completed history unchanged.'};
  }
  // A day-count change takes effect only at a verified week boundary.
  // Preview the actual adaptive planner against isolated storage first.
@@ -2413,10 +2455,15 @@ if(!window.SXAscensionAdaptive){
    // keep the original recovery guard. Monday follows Saturday by 48h.
    names=[...(!profile.fatigue.lower?['Pause Squat']:[]),...(!profile.fatigue.upper?['Bench Press']:[]),'Seated Cable Row','Dumbbell Curl'];
   }
+  if(fiveDaySBD(c,prefs)){
+   names=index===c.lifts.length?
+    [...(!profile.fatigue.lower?['Pause Squat']:[]),...(!profile.fatigue.upper?['Bench Press']:[]),'Dumbbell Curl']:
+    [...(!profile.fatigue.upper?['Smith Machine Shoulder Press']:[]),'Neutral-Grip Lat Pulldown','Chest-Supported Row','Lateral Raise','Hammer Curl'];
+  }
   // In five-day programmes Saturday and Sunday are consecutive. Do not
   // prescribe the same accessories on both days. Fill with low-fatigue
   // alternatives, maintaining the last-day two-set recovery cap.
-  if(prefs.days===5&&index>c.lifts.length){
+  if(prefs.days===5&&index>c.lifts.length&&!fiveDaySBD(c,prefs)){
    const previous=new Set(rawSupportExercises(c,prefs,index-1,week,storage).map(ex=>norm(ex.name)));
    const distinct=names.filter(name=>!previous.has(norm(name)));
    const backup=['Rear Delt Reverse Fly','Seated Calf Raise','Pallof Press',
@@ -2441,7 +2488,7 @@ if(!window.SXAscensionAdaptive){
     const directArms=item.name==='Dumbbell Curl'||item.name==='Triceps Pushdown (Bar)';
     const supportBench=item.name==='Bench Press';
     const supportSquat=item.name==='Pause Squat';
-    const easyRir=week>=4||profile.shortNext||stressed?4:3;
+    const easyRir=week>=4||profile.shortNext||stressed||(fiveDaySBD(c,prefs)&&index===4&&item.name==='Smith Machine Shoulder Press')?4:3;
     // Bench assistance is controlled technique/volume work, never a second
     // heavy top-set day. Three working sets in a four-day plan; RPE 7 in
     // normal weeks, easing to RPE 6 when recovery is limited.
@@ -2762,7 +2809,7 @@ if(!window.SXAscensionAdaptive){
   };
   const squatPattern=e=>/^(?:Pause Squat|Paused Squat|Back Squat|Tempo Squat)$/i.test(e.name);
   const canRotate=Boolean(deadTech&&/deadlift/i.test(deadTech.name)&&week===2&&!limited&&!fatigue.lower&&!mainDone&&!loggedHinges.length);
-  const optionalPull=Boolean(c.compoundTransition?.version!==1&&deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
+  const optionalPull=Boolean(!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1&&deadTech&&/deadlift/i.test(deadTech.name)&&!canRotate&&!loggedTechnical&&loggedHinges.length<2&&week!==2);
   const architecture=supportArchitecture(opt,c,Boolean(first?.exercises.some(squatPattern)),optionalPull);
   architecture.hingeBudget={...hingeBudget,primaryRotation:canRotate};
   if(loggedTechnical||loggedHinges.length>=2)architecture.reason+=' Weekly hinge budget already used by '+loggedHinges.join(' + ')+'. No additional secondary deadlift.';
@@ -2863,7 +2910,7 @@ if(!window.SXAscensionAdaptive){
    records=sessions.flatMap(s=>(s.exercises||[]).flatMap(ex=>{
     const link=ex.sxPowerbuildingSupport;
     if(norm(ex.name)!==norm(e.name)||link?.cycleId!==c.id||link.day!==day||
-       !Number.isInteger(Number(link.week))||Number(link.week)<c.compoundTransition.startWeek||Number(link.week)>=week||
+       !Number.isInteger(Number(link.week))||Number(link.week)<(c.compoundReconfiguration?.effectiveWeek??c.compoundTransition?.startWeek??1)||Number(link.week)>=week||
        link.deloadSupport||String(ex.equipmentId||'')!==String(e.equipmentId||''))return [];
     const work=(ex.sets||[]).filter(z=>!/^(?:w\d*|warm[ -]?up(?: set)?|cardio)$/i.test(String(z.type||'')));
     const planned=Number(link.plannedSets);
@@ -2896,8 +2943,7 @@ if(!window.SXAscensionAdaptive){
   return {sets,load:load>0?load:null,reps,low,high,status,evidenceWeek:last?.week??null};
  }
  function protectTransitionRecovery(slots,c,prefs,week,storage){
-  if(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||week>=6||
-     prefs.days!==5||c.lifts.length!==4)return slots;
+  if(week>=6||prefs.days!==5||(!fiveDaySBD(c,prefs)&&(c?.compoundTransition?.version!==1||week<c.compoundTransition.startWeek||c.lifts.length!==4)))return slots;
   const days=transitionDays(c,prefs),calendar=['MON','TUE','WED','THU','FRI','SAT','SUN'];
   const gap=(a,b)=>((calendar.indexOf(b)-calendar.indexOf(a)+7)%7)*24;
   const fatigue=recentMainFatigue(c,storage);
@@ -2911,7 +2957,7 @@ if(!window.SXAscensionAdaptive){
     if(hinge)return [];
     if(!squat&&!bench)return [e];
     const lift=squat?'Back Squat':'Bench Press',region=squat?'lower':'upper',targetDay=days[c.lifts.indexOf(lift)];
-    const nextHours=gap(day,targetDay),previousPressHours=bench?gap(days[c.lifts.indexOf('Overhead Press')],day):null,
+    const nextHours=gap(day,targetDay),previousPressHours=bench&&c.lifts.includes('Overhead Press')?gap(days[c.lifts.indexOf('Overhead Press')],day):null,
      previousPullHours=squat?gap(days[c.lifts.indexOf('Deadlift')],day):null;
     if(limited||fatigue[region]||nextHours<=24)return [];
     const dose=secondaryRecoveryDose(e,c,week,lift,day,storage);
@@ -2921,6 +2967,29 @@ if(!window.SXAscensionAdaptive){
      reason:e.reason+' Cross-week recovery: '+nextHours+'h planned until next '+lift+
       '. '+dose.status+'; maximum two sets at target RPE 6, '+dose.low+'–'+dose.high+'% TM starting range. Lower load or skip if needed.'}];
    });
+  }
+  return slots;
+ }
+ // Dedicated calf coverage is not inferred from squat or deadlift.
+ // Add only the missing low-fatigue dose. Vary repeated knee flexion
+ // across days without replacing the fixed deadlift-day prescription.
+ function fiveDayCoverage(slots,c,prefs,week,storage){
+  if(week<1||week>=6||prefs.days!==5||!c.lifts.includes('Back Squat')||
+     (!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1))return slots;
+  const squat=slots.find(s=>s.lift==='Back Squat'),dead=slots.find(s=>s.lift==='Deadlift');
+  if(!squat)return slots;
+  const all=slots.flatMap(s=>s.exercises),calf=e=>/^(?:standing|seated)calfraise$/.test(norm(e.name));
+  if(!all.some(calf)){
+   const base=dose(itemFor('Standing Calf Raise'),week,prefs.focus,'Back Squat',c.id,storage);
+   if(base){const ex={...base,sets:2,min:10,max:15,targetReps:10,targetRpe:7,rir:3,reason:base.reason+' Dedicated calf coverage; no additional axial loading.'};
+    Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises.push(ex);}
+  }
+  if(dead?.exercises.some(e=>e.name==='Seated Leg Curl')){
+   const at=squat.exercises.findIndex(e=>e.name==='Seated Leg Curl'&&!e.weakPointTechnique);
+   if(at>=0){
+    const old=squat.exercises[at],base=dose(itemFor('Lying Leg Curl'),week,prefs.focus,'Back Squat',c.id,storage);
+    if(base){const ex={...base,sets:old.sets,targetRpe:old.targetRpe,rir:old.rir,reason:base.reason+' Complementary knee-flexion variation; retains seated curls on deadlift day.'};Object.assign(ex,recommend(ex,c.id,week,storage));squat.exercises[at]=ex;}
+   }
   }
   return slots;
  }
@@ -2935,7 +3004,7 @@ if(!window.SXAscensionAdaptive){
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -2982,7 +3051,7 @@ if(!window.SXAscensionAdaptive){
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(protectTransitionRecovery(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage));
+  return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read
@@ -3070,7 +3139,8 @@ if(!window.SXAscensionAdaptive){
   const planned=weeklyVolumePlan(c,prefs,week,storage)[index]?.exercises||[];
   let reviewed=false;
   try{const cycle=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;reviewed=cycle?.created===c.id&&!!cycle.optimisation}catch(_){}
-  if((reviewed||c.compoundTransition?.version===1)&&week<6){
+  if((reviewed||c.compoundTransition?.version===1||fiveDaySBD(c,prefs))&&week<6){
+   if(fiveDaySBD(c,prefs)&&index===4)return 'Upper Body Assistance - Week '+week;
    const names=[];
    if(planned.some(e=>/^(?:Pause Squat|Back Squat|Tempo Squat)$/.test(e.name)))names.push('Squat');
    if(planned.some(e=>/^(?:Paused Deadlift|Tempo Deadlift)$/.test(e.name)))names.push('Deadlift');
@@ -3158,7 +3228,7 @@ if(!window.SXAscensionAdaptive){
   // The next main lift's week counter has already advanced by this point.
   let completedWeek=0;
   for(let week=5;week>=1;week--){
-   if(c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek||prefs.scheduleChange?.version===1&&week<prefs.scheduleChange.effectiveWeek)continue;
+   if(c.compoundReconfiguration?.version===1&&week<c.compoundReconfiguration.effectiveWeek||c.compoundTransition?.version===1&&week<c.compoundTransition.startWeek||prefs.scheduleChange?.version===1&&week<prefs.scheduleChange.effectiveWeek)continue;
    const substitutes=global.SXAscensionPrescription?.substitutedDays?.({cycle:{created:c.id,exercises:c.lifts,compoundTransition:c.compoundTransition}},storage)||[];
    if(c.lifts.every(lift=>substitutes.some(d=>d.lift===lift&&d.week===week)||logs.some(log=>
     log?.lift===lift&&Number(log.week)===week&&log.setsComplete===true&&
@@ -3345,7 +3415,8 @@ if(!window.SXAscensionAdaptive){
    const previewSettings={...pref,days:previewDays};
    const transition=addingOHP?previewAddOHP(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),global.localStorage):null;
    const same=current&&selected.join('|')===current.lifts.join('|')&&!incompatible;
-   const built=transition?(transition.valid?transition.layout:transition):same?schedule(current):previewSchedule(selected,previewSettings,null);
+   const change=current&&!same&&!addingOHP&&selected.length&&selected.join('|')!==current.lifts.join('|')?previewCompoundChange(JSON.parse(global.localStorage.getItem(CYCLE_KEY)||'null'),selected,global.localStorage):null;
+   const built=transition?(transition.valid?transition.layout:transition):change?(change.valid?change.layout:change):same?schedule(current):previewSchedule(selected,previewSettings,null);
    if(!built.valid){
     const error=document.createElement('p');
     error.textContent=built.message;preview.appendChild(error);return;
@@ -3450,7 +3521,7 @@ if(!window.SXAscensionAdaptive){
   try{global.dispatchEvent(new global.CustomEvent('spartx:ascensionAdaptiveSupportResult',
     {detail:{success,message}}))}catch(_){}
  });
- global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,previewDayCountChange,applyDayCountChange,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
+ global.SXAscensionAdaptive=Object.freeze({KEY,previewAddOHP,previewCompoundChange,previewDayCountChange,applyDayCountChange,primarySubstitute,LIB,FOURTH,FOCUS_LIFTS,SUPPORT_ROLES,activeCycle,read,enabled,save,plan,previewSchedule,schedule,pendingSupportDay,selectableSupportDay,supportCandidates,confirmSavedSupport,recommend,equipmentRules,setEquipment,formatPrescription,supportLoad,supportTrainingMax,techniqueLoad,substitutePrescription,prescribeSubstitution,weeklyVolumePlan,coverageAudit,architectureReport,rankArchitectureCandidates,sequenceArchitecture,auditArchitecture,architectureFamily,coreSupportPlan,methodologyDose,previewOptimisation,beginEditor,discardDraft,commitDraft,previewEnabled,refreshEditor});
  if(global.document?.readyState==='loading')global.document.addEventListener('DOMContentLoaded',mountEditor,{once:true});
  else mountEditor();
 })(typeof window!=='undefined'?window:globalThis);
@@ -3767,7 +3838,7 @@ add('Barbell Row|Pendlay Row','row','Latissimus dorsi|Rhomboids|Middle trapezius
 add('Dumbbell Row|Single-Arm Dumbbell Row','row','Latissimus dorsi|Upper back','Biceps|Posterior deltoid|Grip|Core','Shoulder extension|Elbow flexion|Trunk stabilisation',[4,3,2,3],[0,1,1,0],5,'dumbbell',[],'Support and trunk position influence fatigue.');
 add('Chest-Supported Row|Machine High Row|Single-Arm Machine Row|Iso-Lateral Row','row','Latissimus dorsi|Rhomboids|Middle trapezius','Biceps|Posterior deltoid|Grip','Shoulder extension|Scapular retraction|Elbow flexion',[4,2,1,1],[0,1,1,0],5,'machine',[],'Assumes chest support where provided.');
 add('Single-Arm Cable Row|Seated Cable Row|Wide-Grip Seated Cable Row','row','Latissimus dorsi|Upper back','Biceps|Posterior deltoid|Core','Shoulder extension|Scapular retraction|Elbow flexion',[4,2,2,2],[0,1,1,0],5,'cable');
-add('Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown','vertical-pull','Latissimus dorsi|Teres major','Biceps|Upper back|Grip','Shoulder adduction and extension|Elbow flexion',[4,2,1,2],[0,1,1,0],5,'cable');
+add('Lat Pulldown|Neutral-Grip Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown','vertical-pull','Latissimus dorsi|Teres major','Biceps|Upper back|Grip','Shoulder adduction and extension|Elbow flexion',[4,2,1,2],[0,1,1,0],5,'cable');
 add('Pull-Up|Chin-Up|Assisted Pull-Up','vertical-pull','Latissimus dorsi|Biceps','Teres major|Upper back|Grip|Core','Shoulder adduction and extension|Elbow flexion',[4,3,1,3],[0,1,1,0],5,'bodyweight or assisted');
 add('Straight-Arm Pulldown','shoulder-extension','Latissimus dorsi|Teres major','Triceps long head|Core','Shoulder extension',[4,1,1,2],[0,0,0,0],4,'cable');
 add('Barbell Curl|EZ-Bar Curl','elbow-flexion','Biceps brachii|Brachialis','Brachioradialis|Grip','Elbow flexion',[4,1,1,2],[0,0,0,0],5,'barbell');

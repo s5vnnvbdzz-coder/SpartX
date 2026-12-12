@@ -217,15 +217,15 @@ console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and
   assert.equal(JSON.stringify(result.cycle.trainingMaxes),JSON.stringify(state.cycle.trainingMaxes));
   for(const lift of lifts){assert.equal(result.cycle.weeks[lift],week);assert.equal(JSON.stringify(result.prescriptions[lift]),JSON.stringify(old[lift]));}
   assert.equal(result.cycle.weeks['Overhead Press'],week);
-  assert.equal(result.layout.slots.map(s=>s.day).join('|'),'MON|TUE|WED|THU|SAT');
+  assert.equal(result.layout.slots.map(s=>s.day).join('|'),'MON|TUE|WED|FRI|SUN');
   const ohp=result.prescriptions['Overhead Press'];
   assert.equal(ohp.targetRpe,7);assert.equal(ohp.sets.length,3);
   assert.equal(ohp.sets[0].reps,6);
   assert.equal(ohp.sets[0].weight,Math.round(ohp.tm*.725/5)*5);
-  assert.ok(result.layout.slots[4].exercises.some(e=>/Squat/.test(e.name)));
-  assert.ok(result.layout.slots[4].exercises.some(e=>/Bench Press/.test(e.name)));
-  assert.ok(!result.layout.slots[4].exercises.some(e=>/Deadlift/.test(e.name)));
-  assert.ok(!result.layout.slots[3].exercises.some(e=>/triceps|pushdown|shoulder press/i.test(e.name)));
+  assert.ok(result.layout.slots[3].exercises.some(e=>/Squat/.test(e.name)));
+  assert.ok(result.layout.slots[3].exercises.some(e=>/Bench Press/.test(e.name)));
+  assert.ok(!result.layout.slots[3].exercises.some(e=>/Deadlift/.test(e.name)));
+  assert.ok(!result.layout.slots[4].exercises.some(e=>/triceps|pushdown|shoulder press/i.test(e.name)));
   const candidate={...state,cycle:result.cycle};
   const scratch={getItem:k=>k==='ascensionx_strength_v1'?JSON.stringify(candidate):storage.getItem(k)};
   assert.equal(adaptive.read(id,scratch).days,5);

@@ -4601,6 +4601,12 @@ $('activeWorkoutName').addEventListener('click',renameActiveWorkout);
 $('activeWorkoutName').addEventListener('keydown',e=>{if(e.target.id==='activeWorkoutName'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();renameActiveWorkout()}});
 function resumeSession(){if(!sessionActive)return;libraryMode='workout';switchScreen('activeWorkout');renderWork();beginSessionClock();updateMinimizedSession();saveDraft();}
 window.resumeActiveWorkout=resumeSession;
+// Continue must resume the existing cycle draft before importing a fresh plan.
+window.sxResumeAscensionDraft=cycleId=>{
+ if(!sessionActive||editingSessionId!==null||!cycleId)return false;
+ if(!work.some(ex=>[ex.ascensionLink,ex.sxPrimarySubstitution,ex.sxStrengthSizeCompanion,ex.sxPowerbuildingSupport].some(link=>link?.cycleId===cycleId)))return false;
+ resumeSession();return true;
+};
 function showAdaptiveGuidanceMessage(advice,origin){
  const prior=document.getElementById('sxAdaptiveGuidanceDialog');
  if(prior?.open)return;
@@ -4645,7 +4651,15 @@ function refreshAdaptiveSetGuidance(){
    field.title=detail;
   };
   for(const advice of engine?.indicators(ex,set=>trend?.reference(ex.name,set,history,true))||[]){
-   const field=fieldFor(advice);if(!field)continue;
+   // A progression recommendation belongs to the next uncompleted set,
+   // not the completed set that supplied the evidence.
+   if(advice.direction==='up'){
+    const next=ex.sets[advice.nextIndex];
+    if(!next||next.done||ex.sets.slice(advice.index+1,advice.nextIndex).some(s=>s.done))continue;
+    if(advice.field==='weight'&&next.sxAdaptiveFrom?.to>Number(next.sxAdaptiveFrom.original))continue;
+   }
+   const field=fieldFor(advice.direction==='up'?{...advice,index:advice.nextIndex}:advice);if(!field)continue;
+   if(field.querySelector('.sx-set-guidance-arrow'))continue;
    const arrow=document.createElement('span');
    arrow.className='sx-set-guidance-arrow '+advice.direction+' '+(advice.tone==='positive'?'positive':'negative');
    arrow.textContent=advice.direction==='up'?'↑':'↓';

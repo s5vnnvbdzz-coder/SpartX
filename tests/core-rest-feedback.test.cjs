@@ -30,3 +30,24 @@ assert.equal(core.restAdvice(primary,{baseSeconds:180,completedSet:set(8),priorS
 assert.equal(core.restAdvice({...primary,sxRestManual:true},{baseSeconds:180,completedSet:set(8),priorSets:[set(6.5)]}).seconds,180);
 assert.equal(core.restAdvice(primary,{baseSeconds:360,completedSet:set(8),priorSets:[set(6.5)]}).seconds,360);
 console.log('Rest trend, recommendation feedback and preservation checks passed');
+
+const fatigue=core.fatigueAudit([{exercises:[{name:'Deadlift',sets:3,targetRpe:8}]},{exercises:[{name:'Romanian Deadlift',sets:3,targetRpe:8}]}],{dayOffsets:[6,7]});
+assert.equal(fatigue.scheduleKnown,true);
+assert.ok(fatigue.days.every(d=>d.shared.hinge>0));
+assert.ok(fatigue.pairs.length&&fatigue.pairs[0].gap===1&&fatigue.pairs[0].shared>0);
+const press=core.fatigueAudit([{exercises:[{name:'Bench Press',sets:3,targetRpe:8}]},{exercises:[{name:'Overhead Press',sets:3,targetRpe:8}]}],{dayOffsets:[0,1]});
+assert.ok(press.days.every(d=>d.shared.press>0));
+assert.equal(core.fatigueAudit([{exercises:[{name:'Deadlift',sets:3}]}]).scheduleKnown,false);
+const support=core.compoundSupportAudit([{exercises:[{name:'Bench Press',role:'primary',sets:3},{name:'Chest-Supported Row',role:'assistance',sets:3}]}]);
+assert.equal(support.lifts.length,1);
+assert.equal(support.lifts[0].lift,'Bench Press');
+assert.equal(support.lifts[0].muscles.find(x=>x.muscle==='Upper Back').assistance.primary,3);
+assert.equal(support.lifts[0].muscles.find(x=>x.muscle==='Chest').assistance.primary,0);
+assert.equal(core.compoundSupportAudit([{exercises:[{name:'Unmapped exercise',sets:3}]}],{requiredLifts:['Bench Press']}).penalty,0);
+const phaseRows=role=>[1,2].flatMap(week=>['Bench Press','Dumbbell Curl'].map((name,i)=>({name,role:i?'assistance':role,programmeId:'p',goal:'powerbuilding',week,equipment:'',day:String(i),count:3,target:8,min:8,known:true,hard:!i,muscle:i?'Biceps':'Chest'})));
+const phaseOpts={programmeId:'p',week:3,goal:'powerbuilding',completeWeeks:true};
+assert.equal(core.phaseDecision({exposures:phaseRows('primary')},phaseOpts).action,'review-strength-phase');
+assert.equal(core.phaseDecision({exposures:phaseRows('assistance')},phaseOpts).action,'local-recovery');
+assert.equal(core.phaseDecision({exposures:phaseRows('primary')},{...phaseOpts,peak:true}).action,'maintain');
+assert.equal(core.phaseDecision({exposures:phaseRows('primary')},{...phaseOpts,completeWeeks:false}).action,'maintain');
+console.log('Shared fatigue, compound support and hybrid phase review checks passed');

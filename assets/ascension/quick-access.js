@@ -183,6 +183,15 @@ function sxAscModalOpen(preferred){
   const option=document.createElement('option');option.value='__ADAPTIVE_SUPPORT__';
   option.textContent=assistance.title;option.dataset.week=String(assistance.week);option.dataset.day=assistance.day;select.appendChild(option);
  }
+ const layout=window.SXAscensionAdaptive?.schedule?.();
+ if(layout?.valid){
+  const ordered=layout.slots.flatMap(slot=>{
+   const value=slot.kind==='support'?'__ADAPTIVE_SUPPORT__':slot.lift;
+   const option=[...select.options].find(o=>o.value===value&&(slot.kind!=='support'||o.dataset.day===slot.day));
+   return option?[option]:[];
+  });
+  for(const option of ordered)select.appendChild(option);
+ }
  const selected=preferred&&[...select.options].some(o=>o.value===preferred)?preferred:
   pending?'__ADAPTIVE_SUPPORT__':cycle.upNext.lift;
  select.value=[...select.options].some(o=>o.value===selected)?selected:lifts[0];

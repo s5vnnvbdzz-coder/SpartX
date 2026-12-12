@@ -102,8 +102,11 @@ check('four main lifts in five days still use exactly four main sessions and one
  const scheduled=A.schedule(null,storage);
  assert.equal(scheduled.slots.filter(s=>s.kind==='ascension').length,4);
  assert.equal(scheduled.slots.filter(s=>s.kind==='support').length,1);
- assert.equal(scheduled.slots[4].kind,'support');
- assert(scheduled.slots[4].exercises.length>=2);
+ assert.equal(scheduled.slots[3].kind,'support');
+ assert.equal(scheduled.slots[3].day,'FRI');
+ assert.equal(scheduled.slots[4].lift,'Overhead Press');
+ assert.equal(scheduled.slots[4].day,'SUN');
+ assert(scheduled.slots[3].exercises.length>=2);
 });
 check('scheduling and editor preview do not alter existing AscensionX main cycle',()=>{
  const {A,storage}=boot();

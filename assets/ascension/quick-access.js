@@ -167,6 +167,7 @@ function sxAscModalRender(){
 function sxAscModalOpen(preferred){
  const cycle=readCycle(),state=window.SXAscensionPrescription?.read?.();
  if(!cycle||!state)return false;
+ if(window.sxResumeAscensionDraft?.(cycle.created))return true;
  const modal=sxAscModalGet(),select=modal.querySelector('#sxAscContinueLift');
  select.replaceChildren();
  modal.querySelector('#sxAscCalendarRepair').hidden=!window.SXAscensionPrescription?.weekTwoAlignment?.(state,localStorage);

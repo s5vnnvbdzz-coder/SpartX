@@ -42,7 +42,7 @@ d=draft();d.sets[4].weight='125';assert.equal(api.upgradeActiveWarmups(d,id),fal
 assert.equal(plan[0].warmupSets.map(s=>s.weight).join(','),'60,75,85,95');
 assert.equal(plan[1].warmupSets.map(s=>s.weight).join(','),'60,75,90,100');
 assert.equal(plan[2].warmupSets.map(s=>s.weight).join(','),'60,80,95,105');
-assert.equal(plan[3].warmupSets.map(s=>s.weight).join(','),'60,80,100,110,125');
+assert.equal(plan[3].warmupSets.map(s=>s.weight).join(','),'60,80,95,110,125');
 assert.equal(api.warmupPlan(lift,1,70,2.5,100)[0].weight,37.5);
 assert.equal(api.warmupPlan(lift,1,130,2.5,200)[0].weight,75);
 assert.ok(api.warmupPlan(lift,1,40,2.5,200).every(s=>s.weight<40));

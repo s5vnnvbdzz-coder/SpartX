@@ -51,6 +51,8 @@ async function main(){
   // Cross-page palette parity for all retained representative theme families.
   for(const value of available){
    await setTheme(value);
+   assert.equal(await page.locator('.sx-energy-theme-preview,.sx-obsidian-theme-preview').count(),0,'Trial cards are removed for '+value);
+   assert.equal(await page.locator('#sxCarouselSetting').count(),1,'Connected Page Carousel remains available');
    for(const url of ['/tools/settings.html','/AscensionX/index.html?from=spartanx','/intelligence/index.html'])
     await inspect(url,value);
   }

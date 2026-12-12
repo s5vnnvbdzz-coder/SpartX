@@ -32,7 +32,7 @@ async function run(){
      return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,center:r.left+r.width/2}};
     const social=card.querySelector('.sx-feed-social-metrics');
     const emblem=card.querySelector('.sx-gamer-emblem.sx-portrait-frame-slot');
-    const flag=card.querySelector('.sx-portrait-country-flag');
+    const flag=card.querySelector('.sx-rank-country-flag');
     const top=card.querySelector('.sx-gamer-top');
     const rank=card.querySelector('.sx-rank-line');
     const pr=card.querySelector('.sx-best-pr-line');
@@ -44,7 +44,7 @@ async function run(){
     return {
      card:rect(card),outer:rect(card.closest('.workout-feed-card--profile')),
      name:rect(card.querySelector('.sx-gamer-top>strong')),
-     rank:rect(rank),pr:rect(pr),
+     rank:rect(rank),rankText:rect(rank.querySelector('b')),pr:rect(pr),
      prestige:rect(card.querySelector('.sx-gamer-prestige')),
      emblem:rect(emblem),frame:rect(emblem?.querySelector('.sx-rank-portrait-frame')),flag:rect(flag),flagImage:rect(flag?.querySelector('img')),
      social:rect(social),session:rect(session),
@@ -68,7 +68,7 @@ async function run(){
      sessionTitle:session?.querySelector('.sx-session-title')?.textContent?.trim()
     };
    });
-   assert(m.flagLoaded&&m.flagWithinEmblem&&!m.flagInRank,'Country flag belongs beneath portrait, not rank line: '+width);
+   assert(m.flagLoaded&&!m.flagWithinEmblem&&m.flagInRank,'Country flag belongs below rank text as in the production flag layout: '+width);
    assert.equal(m.socialLinks,2,'Follower and Following buttons survive reflow');
    assert.equal(m.topDisplay,'contents','Name and prestige use compact grid, not a separate bordered row');
    assert.deepEqual(m.separators,{rankTop:'0px',rankBottom:'0px',prTop:'1px',prBottom:'0px',sessionTop:'1px'},
@@ -82,8 +82,8 @@ async function run(){
    assert(m.rank.y>=m.name.y && m.rank.y-m.name.y<48,'Rank moves directly under name: '+JSON.stringify(m));
    assert(m.pr.y>m.rank.y && m.pr.y-m.name.y<112,'Compound PR follows rank near header: '+JSON.stringify(m));
    assert(m.prestige.bottom<=m.rank.y+2&&m.name.right<=m.prestige.x+2,'Prestige stays in the name row above rank: '+JSON.stringify(m));
-   assert(Math.abs(m.flag.center-m.emblem.center)<3,'Country flag centred underneath rank frame: '+JSON.stringify(m));
-   assert(m.frame&&m.flagImage&&m.flagImage.y>=m.frame.bottom-4&&m.flagImage.bottom<=m.emblem.bottom+2,'Visible country flag sits beneath portrait artwork inside the compact frame: '+JSON.stringify(m));
+   assert(Math.abs(m.flag.x-m.rankText.x)<3,'Country flag left-aligned with rank text: '+JSON.stringify(m));
+   assert(m.rankText&&m.flagImage&&m.flagImage.y>=m.rankText.bottom-2&&m.flagImage.bottom<=m.rank.bottom+2,'Visible country flag below rank text within rank row: '+JSON.stringify(m));
    assert(m.flag.bottom<=m.session.y+10,'Flag should not collide with the session row: '+JSON.stringify(m));
    assert(m.pr.bottom<=m.session.y+2,'PR ends above the workout title: '+JSON.stringify(m));
    assert(m.scrollOverflow<=2,'No sideways scroll at '+width+'px: '+JSON.stringify(m));

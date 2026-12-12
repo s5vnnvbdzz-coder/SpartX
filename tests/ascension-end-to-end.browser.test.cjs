@@ -297,10 +297,85 @@ async function run(type,device){
   assert.equal(aligned.extension.sessionId,'smith-day-five');assert.deepEqual(aligned.logs,skewState.logs);
   assert.equal(aligned.history,skew.history);
   assert.equal(aligned.layout.slots.length,5);assert.ok(aligned.layout.slots.every(s=>s.week===2));
+  const recovery=await skewPage.evaluate(()=>{
+   const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,s=P.read(),c=A.activeCycle(),prefs=A.read(c.id);
+   const variants=[];
+   for(const week of [2,3,4,5])variants.push({week,exercises:A.weeklyVolumePlan(c,prefs,week,localStorage)[4].exercises});
+   const values=new Map(),scratch={getItem:k=>values.has(k)?values.get(k):localStorage.getItem(k)};
+   const state={...s,cycle:{...s.cycle,optimisation:{...s.cycle.optimisation,recovery:'limited'}}};
+   values.set('ascensionx_strength_v1',JSON.stringify(state));
+   const limited=A.weeklyVolumePlan(A.activeCycle(scratch),prefs,2,scratch)[4].exercises;
+   values.delete('ascensionx_strength_v1');
+   const base=variants[0].exercises.find(e=>/squat/i.test(e.name));
+   const history=JSON.parse(localStorage.getItem('spartx_db'));
+   const sample=(week,rpes)=>({id:'recovery-'+week,date:new Date(Date.now()-(5-week)*86400000).toISOString(),exercises:[{
+    name:base.name,sxPowerbuildingSupport:{cycleId:c.id,week,day:'SAT',plannedSets:2},
+    sets:rpes.map(rpe=>({weight:base.suggestedKg,reps:3,rpe,done:true,type:'Working Set'}))}]});
+   values.set('spartx_db',JSON.stringify({...history,sessions:[sample(2,[6,6]),...history.sessions]}));
+   const controlled=A.weeklyVolumePlan(c,prefs,3,scratch)[4].exercises.find(e=>e.name===base.name);
+   values.set('spartx_db',JSON.stringify({...history,sessions:[sample(3,[6,6]),sample(2,[6,6]),...history.sessions]}));
+   const progressed=A.weeklyVolumePlan(c,prefs,4,scratch)[4].exercises.find(e=>e.recoveryGuard?.previousPullHours===72);
+   values.set('spartx_db',JSON.stringify({...history,sessions:[sample(2,[7,9]),...history.sessions]}));
+   const fatigued=A.weeklyVolumePlan(c,prefs,3,scratch)[4].exercises.find(e=>e.name===base.name);
+   return {variants,limited,base,controlled,progressed,fatigued};
+  });
+  for(const {week,exercises} of recovery.variants){
+   const squat=exercises.find(e=>/squat/i.test(e.name)),bench=exercises.find(e=>/bench press/i.test(e.name));
+   assert.ok(squat&&bench,'Missing secondary exposure Week '+week);
+   for(const [e,hours,reps,cap] of [[squat,48,3,60],[bench,72,5,65]]){
+    assert.equal(e.recoveryGuard.nextHours,hours);assert.equal(e.recoveryGuard.capPercent,cap);
+    assert.ok(e.sets<=2);assert.equal(e.targetRpe,6);assert.equal(e.min,reps);assert.equal(e.max,reps);
+   }
+   assert.equal(squat.recoveryGuard.previousPullHours,72);
+   assert.equal(bench.recoveryGuard.previousPressHours,48);
+   assert.ok(!exercises.some(e=>/deadlift|good morning/i.test(e.name)));
+  }
+  assert.ok(!recovery.limited.some(e=>/squat|bench press|deadlift/i.test(e.name)));
+  assert.equal(recovery.controlled.recoveryGuard.status,'maintain-controlled');
+  assert.equal(recovery.controlled.suggestedKg,recovery.base.suggestedKg);
+  assert.equal(recovery.fatigued.recoveryGuard.status,'reduce-fatigue');
+  assert.ok(recovery.fatigued.suggestedKg<recovery.base.suggestedKg);
+  assert.equal(recovery.fatigued.sets,1);
+
   assert.equal(aligned.ohp.sets.length,3);
   await skewPage.locator('#sxAscensionContinue').click();
   assert.equal(await skewPage.locator('#sxAscContinueLift').inputValue(),'Back Squat');
   assert.ok((await skewPage.locator('#sxAscContinueLift option').allTextContents()).every(t=>t.includes('Week 2')));
+  await skewPage.locator('#sxAscContinueCancel').click();
+  const removal=await skewPage.evaluate(()=>{
+   const A=window.SXAscensionAdaptive,P=window.SXAscensionPrescription,state=P.read();
+   const chosen=['Back Squat','Bench Press','Deadlift'],result=A.previewCompoundChange(state,chosen,localStorage);
+   return {valid:result.valid,message:result.message,layout:result.layout,cycle:result.cycle,
+    unchanged:P.read().cycle.exercises.length===4,
+    blocked:A.previewCompoundChange({...state,draft:{active:true}},chosen,localStorage).valid};
+  });
+  assert.ok(removal.valid,removal.message);
+  assert.equal(removal.unchanged,true);assert.equal(removal.blocked,false);
+  assert.deepEqual(removal.layout.slots.map(s=>s.day),['MON','TUE','WED','FRI','SAT']);
+  assert.equal(removal.layout.slots.length,5);
+  assert.equal(removal.layout.slots.filter(s=>s.kind==='ascension').length,3);
+  assert.ok(removal.layout.slots.every(s=>s.week===2));
+  const secondary=removal.layout.slots[3].exercises;
+  assert.equal(secondary.find(e=>/squat/i.test(e.name)).recoveryGuard.nextHours,72);
+  assert.equal(secondary.find(e=>/bench press/i.test(e.name)).recoveryGuard.nextHours,96);
+  const upper=removal.layout.slots[4].exercises.map(e=>e.name);
+  assert.ok(upper.includes('Hammer Curl')&&upper.includes('Neutral-Grip Lat Pulldown'));
+  assert.ok(removal.layout.slots.flatMap(s=>s.exercises).some(e=>/calf raise/i.test(e.name)));
+  await skewPage.locator('#sxAscensionOptions').click();
+  await skewPage.locator('#sxAscensionManage').click();
+  await skewPage.waitForFunction(()=>document.getElementById('cycleEditorBackdrop')?.classList.contains('open'));
+  await skewPage.locator('#cycleExerciseOptions input[value="Overhead Press"]').uncheck();
+  await skewPage.locator('#saveCycleSelectionBtn').click();
+  await skewPage.waitForFunction(()=>document.getElementById('cycleConfirmBackdrop')?.classList.contains('open'));
+  assert.match(await skewPage.locator('#cycleConfirmSummary').innerText(),/5 training days/);
+  await skewPage.locator('#cycleConfirmAction').click();
+  await skewPage.waitForFunction(()=>location.pathname==='/'&&document.querySelector('.screen.active')?.id==='workout'&&!!window.SXAscensionPrescription&&!!window.SXAscensionAdaptive);
+  const removed=await skewPage.evaluate(()=>({state:window.SXAscensionPrescription.read(),history:localStorage.getItem('spartx_db'),layout:window.SXAscensionAdaptive.schedule()}));
+  assert.equal(removed.state.cycle.created,skewState.cycle.created);
+  assert.deepEqual(removed.state.cycle.exercises,['Back Squat','Bench Press','Deadlift']);
+  assert.deepEqual(removed.state.logs,skewState.logs);
+  assert.equal(removed.history,skew.history);
+  assert.equal(removed.layout.slots.length,5);
   await skewContext.close();
 
   // The valid transition must work through the actual mobile editor,

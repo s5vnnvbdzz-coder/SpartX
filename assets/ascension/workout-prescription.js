@@ -17,16 +17,16 @@
  // A new lift joins the calendar, not the intensity already reached by
  // existing lifts. Preserve the common Week 6 deload and cap introductory work.
  function planFor(cycle,lift){
-  const join=cycle?.compoundTransition;
+  const legacy=cycle?.compoundTransition,join=Number.isInteger(cycle?.compoundJoins?.[lift])?{version:1,lift,startWeek:cycle.compoundJoins[lift]}:legacy;
   if(join?.version!==1||lift!==join.lift||!Number.isInteger(join.startWeek)||join.startWeek<2||join.startWeek>5)return PLAN;
   return PLAN.map(p=>{
    if(p.week<join.startWeek||p.deload)return p;
    const substituted=(cycle.substitutedDays||[]).filter(d=>d.lift===lift&&d.week>=join.startWeek&&d.week<p.week).length;
    const index=Math.max(0,Math.min(2,p.week-join.startWeek-substituted)),base=PLAN[index];
-   return {...base,week:p.week,name:'OHP introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
+   return {...base,week:p.week,name:(lift==='Overhead Press'?'OHP':lift)+' introduction · '+(index+1),backSets:2,rpe:Math.min(7.5,base.rpe)};
   });
  }
- function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return j?.version===1&&j.lift===lift?j.startWeek:1;}
+ function liftStartWeek(cycle,lift){const j=cycle?.compoundTransition;return Number.isInteger(cycle?.compoundJoins?.[lift])?cycle.compoundJoins[lift]:j?.version===1&&j.lift===lift?j.startWeek:1;}
 
  const key='ascensionx_strength_v1';
  const round=(n,step)=>Math.round(n/step)*step;

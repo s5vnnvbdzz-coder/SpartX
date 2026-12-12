@@ -571,8 +571,10 @@ assert.equal(lowerCase.api.schedule().slots[3].title,'Lower Assistance - Week 2'
 assert.ok(lowerCase.api.schedule().slots[3].exercises.every(e=>
  !['Hack Squat','Leg Press','Romanian Deadlift'].includes(e.name)));
 const balancedCase=assistCase(['Back Squat','Bench Press','Deadlift','Overhead Press'],5);
-assert.equal(balancedCase.api.schedule().slots[4].title,'Balanced Assistance - Week 2');
-assert.ok(balancedCase.api.schedule().slots[4].exercises.every(e=>e.sets<=2));
+const balancedSupport=balancedCase.api.schedule().slots.find(s=>s.kind==='support');
+assert.equal(balancedSupport.day,'FRI');
+assert.ok(balancedSupport.exercises.some(e=>e.recoveryGuard?.nextHours===72));
+assert.ok(balancedSupport.exercises.every(e=>e.sets<=2));
 assert.equal(assistCase(['Back Squat','Bench Press','Deadlift'],3).api.schedule().slots.length,3);
 const twoAssist=boot({'ascensionx_strength_v1':nextWeekCycle});
 twoAssist.api.save({enabled:true,focus:'strength',days:5});

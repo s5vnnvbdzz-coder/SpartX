@@ -383,7 +383,7 @@
   }
   const prefix='Last comparable performance: '+comparable.length+' × '+base+' kg × '+low+' reps'+(known?' (highest RPE '+effort+')':' (RPE incomplete)')+'. ';
   const out=(kg,reps,reason)=>({suggestedKg:kg,targetReps:clamp(Math.floor(reps),min,max),reason:prefix+reason,confidence:known&&full&&same?'moderate':'low',evidence});
-  const down=reason=>!ex.tmPercent&&!ex.weakPointTechnique&&!ex.deloadSupport?out(base,min,reason+' Hold the reference load; athlete reviews effort, technique and recovery before the next set.'):Number.isFinite(previousLoad)&&previousLoad>0&&previousLoad>=base*.8?
+  const down=reason=>Number.isFinite(previousLoad)&&previousLoad>0&&previousLoad>=base*.8?
    out(previousLoad,min,reason+' Reduce to the next confirmed or observed lower load; reassess RPE.'):
    {...manual(prefix+reason+' Select a lower available weight; no suitable lower load is verified.',evidence)};
   // When the athlete moves up within a session, retain the successful new
@@ -1413,7 +1413,8 @@
    const projected=slots.map((slot,i)=>{
     const mainCount=context?.primaryCounts?.[slot.lift]??(c.compoundTransition?.version===1&&slot.lift===c.compoundTransition.lift&&w>=c.compoundTransition.startWeek?3:count);
     const already=replan?.actualBySlot.get(replan.key(slot,i))||[];
-    const primaryRemaining=slot.lift?(replan?.complete(slot,i)?(already.some(e=>norm(e.name)===norm(slot.lift))?0:mainCount):Math.max(0,mainCount-already.filter(e=>norm(e.name)===norm(slot.lift)).reduce((n,e)=>n+e.sets,0))):0;
+    const deferred=slot.lift&&Math.max(Number(c.compoundJoins?.[slot.lift])||1,...(c.compoundRejoins?.[slot.lift]||[]).filter(n=>n<=w+1))>w;
+    const primaryRemaining=slot.lift&&!deferred?(replan?.complete(slot,i)?(already.some(e=>norm(e.name)===norm(slot.lift))?0:mainCount):Math.max(0,mainCount-already.filter(e=>norm(e.name)===norm(slot.lift)).reduce((n,e)=>n+e.sets,0))):0;
     return {exercises:[...(primaryRemaining?[{name:slot.lift,sets:primaryRemaining}]:[]),...(replan?replan.remaining(slot,i):slot.exercises)]};
    });
    if(replan?.actual.length)projected.push({exercises:replan.actual});

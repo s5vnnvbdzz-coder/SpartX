@@ -509,4 +509,17 @@ calcOrm();calcTrainingMaxFinder();calc531();calcPlates();
 window.addEventListener('spartx:preferencesChanged',e=>{const next=e.detail?.weight||'kg',old=unitPrefs.weight||'kg';if(next!==old){const factor=next==='lb'?2.2046226218:1/2.2046226218;['ormWeight','tmFinderOneRm','tm','target','bar'].forEach(id=>{const el=$(id);if(el.value!=='')el.value=fmt(+el.value*factor)});unitPrefs.weight=next;saveCalculatorInputs();}const finderLabel=shadow.querySelector('label[for="tmFinderOneRm"]');if(finderLabel)finderLabel.textContent='One-rep max ('+unit()+')';const labels=[['ormWeight','Weight ('+unit()+')'],['tm','Training max ('+unit()+')'],['target','Target bar weight ('+unit()+')'],['bar','Bar weight ('+unit()+')']];labels.forEach(([id,value])=>{const label=shadow.querySelector('label[for="'+id+'"]');if(label)label.textContent=value});calcOrm();calc531();calcPlates();});
 
 })();
+
+const sxFriendlyToolsStyle=document.createElement('style');sxFriendlyToolsStyle.textContent=`
+main .sx-apex-utility-card .sx-apex-tool-row{display:grid!important;grid-template-columns:28px minmax(0,1fr) 24px!important;grid-template-rows:auto!important;align-items:center!important;justify-items:start!important;gap:9px!important;min-height:84px!important;padding:12px 0!important}
+main .sx-apex-utility-card .sx-apex-tool-row .tool-icon{grid-area:1/1!important;width:28px!important;height:32px!important;margin:0!important;font-size:20px!important;align-self:center!important}
+main .sx-apex-utility-card .sx-apex-tool-copy{grid-area:1/2!important;align-self:center!important;text-align:left!important;min-width:0!important;margin:0!important}
+main .sx-apex-utility-card .sx-apex-tool-copy h2{font-size:14px!important;font-weight:600!important;letter-spacing:0!important;line-height:1.35!important;overflow-wrap:normal!important}
+main .sx-apex-utility-card .sx-apex-tool-copy small{font-size:11px!important;line-height:1.35!important;margin-top:4px!important}
+main .sx-apex-utility-card .sx-apex-tool-row .card-collapse{grid-area:1/3!important;width:24px!important;min-width:0!important;align-self:center!important;margin:0!important}
+main .card h2{font-weight:650!important;letter-spacing:0!important}
+main .eyebrow{font-weight:650!important;letter-spacing:1px!important}
+@media(max-width:390px){main .sx-apex-utility-card .sx-apex-tool-row{grid-template-columns:22px minmax(0,1fr) 16px!important;gap:5px!important}main .sx-apex-utility-card .sx-apex-tool-row .tool-icon{width:22px!important;font-size:17px!important}main .sx-apex-utility-card .sx-apex-tool-row .card-collapse{width:16px!important}main .sx-apex-utility-card .sx-apex-tool-copy h2{font-size:12px!important}}
+:host([data-sx-tool-detail]:not(.sx-531-quick-mode)) main .sx-apex-tool-row{display:none!important}
+`;shadow.appendChild(sxFriendlyToolsStyle);
 })();

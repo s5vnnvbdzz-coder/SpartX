@@ -39,7 +39,7 @@ const {chromium}=require('playwright');
      bodyLocked:document.body.classList.contains('sx-milestones-open'),
      title:document.querySelector('#sxMilestoneTitle')?.textContent.trim(),
      entryCount:document.querySelectorAll('#sxMilestoneCollection .sx-milestone-card').length,
-     tierCounts:[...document.querySelectorAll('.sx-milestone-card')].map(x=>x.querySelectorAll('.sx-milestone-tier').length),
+     tierCounts:[...document.querySelectorAll('#sxMilestoneCollection .sx-milestone-card,#sxStrengthAchievements .sx-milestone-card')].map(x=>x.querySelectorAll('.sx-milestone-tier').length),
      awardCount:document.querySelector('#sxMilestoneOverview')?.textContent.trim(),
      workouts:document.querySelector('[data-milestone-id="workouts"] .sx-milestone-count')?.textContent.trim(),
      volume:document.querySelector('[data-milestone-id="volume"] .sx-milestone-count')?.textContent.trim(),

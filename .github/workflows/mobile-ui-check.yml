@@ -28,6 +28,11 @@ jobs:
         run: |
           google-chrome --version || chromium --version
           python3 -m pip install --quiet --break-system-packages selenium
+      - name: Check active session scroll boundary with and without rest timer
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          SX_SCROLL_TEST_BASE: http://127.0.0.1:8765/SpartX/index.html
+        run: python3 tests/active-session-scroll.mobile.py
       - name: Exercise real live site on phone-sized browser
         run: |
           python3 - <<'PY'

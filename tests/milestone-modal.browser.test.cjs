@@ -39,7 +39,7 @@ const {chromium}=require('playwright');
      bodyLocked:document.body.classList.contains('sx-milestones-open'),
      title:document.querySelector('#sxMilestoneTitle')?.textContent.trim(),
      entryCount:document.querySelectorAll('#sxMilestoneCollection .sx-milestone-card').length,
-     tierCounts:[...document.querySelectorAll('.sx-milestone-card')].map(x=>x.querySelectorAll('.sx-milestone-tier').length),
+     tierCounts:[...document.querySelectorAll('#sxMilestoneCollection .sx-milestone-card,#sxStrengthAchievements .sx-milestone-card')].map(x=>x.querySelectorAll('.sx-milestone-tier').length),
      awardCount:document.querySelector('#sxMilestoneOverview')?.textContent.trim(),
      workouts:document.querySelector('[data-milestone-id="workouts"] .sx-milestone-count')?.textContent.trim(),
      volume:document.querySelector('[data-milestone-id="volume"] .sx-milestone-count')?.textContent.trim(),
@@ -52,9 +52,9 @@ const {chromium}=require('playwright');
    assert.equal(result.navDisplay,'none','Main navigation must be hidden inside Milestone Progression');
    assert(result.bodyLocked,'Background must not scroll behind the popup');
    assert.equal(result.title,'Milestone Progression');
-   assert.equal(result.entryCount,4,'The four achievement paths are visible');
+   assert.equal(result.entryCount,6,'Six lifetime paths are visible');
    assert.match(result.workouts,/15 \/ 50 workouts/);
-   assert.deepEqual(result.tierCounts,[4,4,4,4]);assert.match(result.awardCount,/0 \/ 16/);
+   assert.deepEqual(result.tierCounts,Array(11).fill(4));assert.match(result.awardCount,/1 \/ 55/);
    assert.match(result.volume,/22\.5k \/ 500k kg lifted/);
    assert(result.overlay.w>=width-1,'Overlay covers available width '+width+': '+JSON.stringify(result));
    assert(result.overlay.h>=840,'Overlay covers full screen '+width+': '+JSON.stringify(result));

@@ -8,6 +8,9 @@ on:
       - 'assets/ranks/prestige-showcase.js'
       - 'assets/ranks/prestige-showcase.test.cjs'
       - 'assets/ranks/prestige-visuals.css'
+      - 'assets/ranks/achievement-engine.js'
+      - 'assets/ranks/achievement-engine.test.cjs'
+      - 'ranks/achievements/**'
       - 'assets/ranks/milestone-engine.js'
       - 'assets/ranks/milestone-engine.test.cjs'
       - 'assets/ranks/milestone-modal.js'
@@ -23,6 +26,9 @@ on:
       - 'assets/ranks/prestige-showcase.js'
       - 'assets/ranks/prestige-showcase.test.cjs'
       - 'assets/ranks/prestige-visuals.css'
+      - 'assets/ranks/achievement-engine.js'
+      - 'assets/ranks/achievement-engine.test.cjs'
+      - 'ranks/achievements/**'
       - 'assets/ranks/milestone-engine.js'
       - 'assets/ranks/milestone-engine.test.cjs'
       - 'assets/ranks/milestone-modal.js'
@@ -45,6 +51,7 @@ jobs:
         run: |
           node --check assets/ranks/xp-engine.js
           node --check assets/ranks/prestige-showcase.js
+          node --check assets/ranks/achievement-engine.js
           node --check assets/ranks/milestone-engine.js
           node --check assets/ranks/milestone-modal.js
       - name: Test rank XP, lifetime insignias and badge permanence
@@ -52,7 +59,9 @@ jobs:
       - name: Test Showcase and laurel unlock celebration
         run: node assets/ranks/prestige-showcase.test.cjs
       - name: Test lifetime milestone progress and cycle verification
-        run: node assets/ranks/milestone-engine.test.cjs
+        run: |
+          node assets/ranks/milestone-engine.test.cjs
+          node assets/ranks/achievement-engine.test.cjs
   validate-milestone-mobile:
     runs-on: ubuntu-24.04
     steps:

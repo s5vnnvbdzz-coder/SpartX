@@ -1,0 +1,160 @@
+/* Read-only achievement evaluation; only achievement ownership is persisted.
+ * Never modify CORE, training loads, sessions, XP, or programme state. */
+(function(root){
+'use strict';
+const KEY='spartanx_expanded_achievements_v1',medals=['Bronze','Silver','Gold','Platinum'];
+const SBD=['squat','bench','deadlift'],LIFTS={squat:'Back Squat',bench:'Bench Press',deadlift:'Deadlift',ohp:'Overhead Press'};
+const male=[[1,1.5,2,2.5],[.75,1,1.5,2],[1.25,1.75,2.25,3],[.5,.75,1,1.25],[3,4,5,6]];
+// Female thresholds are provisional SpartanX achievement targets, not competition standards.
+const female=[[.75,1.25,1.75,2],[.4,.6,.8,1.2],[1,1.5,2,2.5],[.3,.45,.65,.85],[2.15,3.35,4.55,5.7]];
+const defs=[['hours','Training Time','clock',[50,100,250,500],'hrs'],['weeks','Consistent Training Weeks','calendar',[4,12,26,52],'weeks']];
+const strength=[['squat',"Titan's Foundation",'shield'],['bench','The Iron Press','barbell'],['deadlift','Earth Shaker','mountain'],['ohp','Atlas','up'],['total','Spartan Total','swords']];
+const special=[
+ ['first','The First Step','footprints','Complete your first saved strength workout.'],
+ ['forged','Forged in Iron','anvil','Record at least 100 kg on each of squat, bench and deadlift.'],
+ ['club500','The 500 Club','shield','Record a combined 500 kg SBD single-repetition total.'],
+ ['club600','The 600 Club','shield','Record a combined 600 kg SBD single-repetition total.'],
+ ['club700','The 700 Club','shield','Record a combined 700 kg SBD single-repetition total.'],
+ ['renaissance','Iron Renaissance','flame','Improve a previous compound single within 28 days of returning after at least 28 days without a saved workout.'],
+ ['complete','The Complete Athlete','swords','Complete powerlifting, bodybuilding and powerbuilding programmes.'],
+ ['discipline','Master of Discipline','calendar','Complete every required session in a full programme.'],
+ ['veteran','Spartan Veteran','award','Accumulate 52 qualifying training weeks.'],
+ ['elite','Spartan Elite','crown','Reach Platinum in all four original lifetime paths.'],
+ ['trifecta','The Trifecta','trifecta','Improve all three SBD estimated max records against pre-cycle baselines within the same AscensionX cycle.']
+];
+const positive=x=>Number.isFinite(Number(x))&&Number(x)>0?Number(x):0;
+const day=x=>{if(typeof x!=='string'||!x.trim())return '';if(/^\d{4}-\d{2}-\d{2}$/.test(x))return Number.isFinite(Date.parse(x))?x:'';const d=new Date(x);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):''};
+const monday=x=>{const d=new Date(x+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
+const when=x=>typeof x==='string'&&x.trim()?Date.parse(x):NaN;
+const setOK=s=>s?.done===true&&positive(s.reps)>0&&Number.isInteger(Number(s.reps))&&Number.isFinite(Number(s.weight))&&Number(s.weight)>=0&&['Working Set','Backdown Set','B','Failure Set','F'].includes(s.type);
+const kind=name=>Object.keys(LIFTS).find(k=>LIFTS[k].toLowerCase()===String(name||'').trim().toLowerCase())||null;
+function uniqueSessions(sessions){
+ const seen=new Set();return (Array.isArray(sessions)?sessions:[]).filter(s=>{
+  if(!s||!Array.isArray(s.exercises))return false;
+  if(s.id!=null){const key=String(s.id);if(seen.has(key))return false;seen.add(key);}
+  return true;
+ });
+}
+function completedTraining(s,isCardio){return s.exercises.some(ex=>!isCardio(ex.name)&&(ex.sets||[]).some(setOK))}
+function records(sessions){
+ const result=[];
+ for(const session of sessions){
+  const date=when(session.date);if(!Number.isFinite(date))continue;
+  for(const ex of session.exercises){
+   const lift=kind(ex.name);if(!lift)continue;
+   // Only exact main-lift names; no variations, technical substitutions or warmups.
+   if(ex.sxPrimarySubstitution||ex.sxStrengthSizeCompanion?.weakPointTechnique||ex.sxPowerbuildingSupport?.weakPointTechnique)continue;
+   for(const s of ex.sets||[]){
+    if(!setOK(s)||!positive(s.weight)||Number(s.reps)>8)continue;
+    const reps=Number(s.reps),kg=Number(s.weight),link=ex.ascensionLink;
+    const cycle=link?.lift===LIFTS[lift]&&Number.isFinite(when(link.cycleId))&&Number.isInteger(Number(link.week))&&Number(link.week)>=1&&Number(link.week)<=6&&date>=when(link.cycleId)?link.cycleId:null;
+    result.push({lift,date,cycle,week:Number(link?.week)||null,kg,reps,estimate:reps===1?kg:kg*(1+reps/30),bodyweight:positive(session.achievementBodyweightKg)});
+   }
+  }
+ }
+ return result;
+}
+function weeklyCount(sessions,ascension,prefs,isCardio){
+ const calendar=new Map(),linked=new Map(),sourceById=new Map(sessions.filter(s=>s.id!=null).map(s=>[String(s.id),s]));
+ const get=(id,week)=>{const key=id+'|'+week;if(!linked.has(key))linked.set(key,{id,week,sessions:new Set(),logs:[],dates:new Set()});return linked.get(key)};
+ const valid=(id,w)=>Number.isFinite(when(id))&&Number.isInteger(Number(w))&&Number(w)>=1&&Number(w)<=6;
+ for(const s of sessions){
+  const d=day(s.date);if(!d||!completedTraining(s,isCardio))continue;
+  const w=monday(d);if(!calendar.has(w))calendar.set(w,{days:new Set(),linked:false});
+  const row=calendar.get(w);row.days.add(d);
+  for(const ex of s.exercises){
+   const l=ex.ascensionLink||ex.sxPowerbuildingSupport||ex.sxStrengthSizeCompanion;
+   if(!valid(l?.cycleId,l?.week))continue;
+   row.linked=true;const g=get(l.cycleId,Number(l.week));g.sessions.add(s);g.dates.add(d);
+  }
+ }
+ for(const log of Array.isArray(ascension?.logs)?ascension.logs:[]){
+  if(!valid(log?.cycleId,log?.week)||log.setsComplete!==true)continue;
+  if(log.sourceSessionId!=null&&!sourceById.has(String(log.sourceSessionId)))continue;
+  const d=day(log.date);if(!d)continue;
+  const w=monday(d);if(!calendar.has(w))calendar.set(w,{days:new Set(),linked:true});else calendar.get(w).linked=true;
+  const g=get(log.cycleId,Number(log.week));g.logs.push(log);g.dates.add(d);
+ }
+ const qualified=new Set([...calendar].filter(([,v])=>!v.linked&&v.days.size>=3).map(([w])=>w));
+ const completed=new Map();
+ // Reuse the read-only XP prescription verifier. Do not count legacy waivers
+ // as adherence. Archived configurations with no stored schedule are excluded.
+ for(const g of linked.values()){
+  const active=ascension?.cycle?.created===g.id;
+  const cfg=prefs?.[g.id];
+  if(!root.SpartanXXP?.calculate||!active||!Array.isArray(ascension.cycle.exercises)||!cfg||!g.dates.size)continue;
+  const scoped={...ascension,logs:g.logs};
+  const score=root.SpartanXXP.calculate([...g.sessions],scoped,prefs);
+  if(score.completedWeeks!==1||score.legacyBonusWeeks!==0)continue;
+  const w=monday([...g.dates].sort().at(-1));qualified.add(w);
+  if(!completed.has(g.id))completed.set(g.id,new Set());completed.get(g.id).add(g.week);
+ }
+ return {weekDates:[...qualified].sort(),weeks:qualified.size,discipline:[...completed.values()].some(x=>[1,2,3,4,5,6].every(w=>x.has(w)))};
+}
+function trifecta(rows){
+ const groups=new Map();
+ for(const r of rows){if(!r.cycle||!SBD.includes(r.lift))continue;if(!groups.has(r.cycle))groups.set(r.cycle,{});const g=groups.get(r.cycle);g[r.lift]=Math.max(g[r.lift]||0,r.estimate);}
+ for(const [id,g] of groups){
+  if(SBD.every(k=>{const previous=rows.filter(r=>r.lift===k&&r.date<when(id)).reduce((m,r)=>Math.max(m,r.estimate),0);return previous>0&&positive(g[k])>=previous+1;}))return true;
+ }
+ return false;
+}
+function renaissance(rows,sessions){
+ const dates=[...new Set(sessions.map(s=>when(s.date)).filter(Number.isFinite))].sort((a,b)=>a-b),gap=28*86400000;
+ for(let i=1;i<dates.length;i++){
+  if(dates[i]-dates[i-1]<gap)continue;
+  const start=dates[i];
+  for(const k of Object.keys(LIFTS)){
+   const prior=rows.filter(r=>r.lift===k&&r.reps===1&&r.date<start).reduce((m,r)=>Math.max(m,r.kg),0);
+   if(prior>0&&rows.some(r=>r.lift===k&&r.reps===1&&r.date>=start&&r.date<=start+gap&&r.kg>prior))return true;
+  }
+ }
+ return false;
+}
+function card(id,name,icon,goals,unit,value,stored,group,available=true){
+ const unlocked=Math.max(Math.min(4,Math.floor(positive(stored))),available?goals.filter(g=>value+1e-9>=g).length:0);
+ const next=goals[unlocked]??null,prev=unlocked?goals[unlocked-1]:0;
+ return {id,name,icon,tiers:goals,unit,value,unlocked,group,available,currentTier:medals[unlocked-1]||null,currentBadge:unlocked?name:null,nextGoal:next,progress:next===null?1:Math.max(0,Math.min(1,(value-prev)/(next-prev))),tierDetails:goals.map((goal,i)=>({name:medals[i],goal,unlocked:i<unlocked}))};
+}
+function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCardio=()=>false}={}){
+ const all=uniqueSessions(sessions),saved=all.filter(s=>completedTraining(s,isCardio)),rows=records(saved),week=weeklyCount(saved,ascension,prefs,isCardio);
+ const retainedWeeks=new Set((Array.isArray(stored.weekDates)?stored.weekDates:[]).filter(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))));
+ for(const d of week.weekDates)retainedWeeks.add(d);
+ week.weeks=retainedWeeks.size;
+ const seconds=saved.reduce((n,s)=>n+positive(s.duration),0),bw=positive(profile.bodyweight),standard=profile.standard==='female'?'female':profile.standard==='male'?'male':null;
+ const scores={},absolute={};
+ for(const k of Object.keys(LIFTS)){
+  const singles=rows.filter(r=>r.lift===k&&r.reps===1);
+  absolute[k]=singles.reduce((m,r)=>Math.max(m,r.kg),0);
+  // New sessions carry contemporaneous bodyweight; legacy records have
+  // no reliable denominator. Current profile weight is preview only.
+  scores[k]=singles.reduce((m,r)=>Math.max(m,r.bodyweight?r.kg/r.bodyweight:0),0);
+ }
+ const total=SBD.every(k=>absolute[k]>0)?SBD.reduce((n,k)=>n+absolute[k],0):0;
+ // SBD ratio total: best individually measured ratios, not a competition total.
+ scores.total=SBD.every(k=>scores[k]>0)?SBD.reduce((n,k)=>n+scores[k],0):0;
+ const values={hours:seconds/3600,weeks:week.weeks},categories=defs.map(([id,n,i,g,u])=>card(id,n,i,g,u,values[id],stored[id],'lifetime'));
+ strength.forEach(([id,n,i],j)=>categories.push(card(id,n,i,(standard==='female'?female:male)[j],'× BW',scores[id],stored[id],'strength',!!standard&&scores[id]>0)));
+ const flags={first:saved.length>0,forged:SBD.every(k=>absolute[k]>=100),club500:total>=500,club600:total>=600,club700:total>=700,renaissance:renaissance(rows,all),complete:false,discipline:week.discipline,veteran:week.weeks>=52,elite:legacy?.categories?.length===4&&legacy.categories.every(c=>c.unlocked===4),trifecta:trifecta(rows)};
+ const specials=special.map(([id,name,icon,description])=>{
+  const unlocked=stored['special:'+id]===1||flags[id]===true;
+  return {id,name,icon,description,unlocked,hidden:id==='trifecta'&&!unlocked,pending:id==='complete'||id==='discipline'&&!week.discipline};
+ });
+ const highWater=Object.fromEntries([...categories.map(c=>[c.id,c.unlocked]),...specials.map(s=>['special:'+s.id,s.unlocked?1:0])]);
+ highWater.weekDates=[...retainedWeeks].sort();
+ return {categories,specials,highWater,earned:categories.reduce((n,c)=>n+c.unlocked,0)+specials.filter(s=>s.unlocked).length,total:39,standard,referenceBodyweight:bw};
+}
+function read(storage,params){
+ let stored={};try{stored=JSON.parse(storage.getItem(KEY)||'{}')||{}}catch(_){}
+ const model=snapshot({...params,stored});
+ try{const value=JSON.stringify(model.highWater);if(storage.getItem(KEY)!==value)storage.setItem(KEY,value)}catch(_){}
+ return model;
+}
+function badges(model){
+ return [...model.categories.map(c=>({id:'achievement:'+c.id,name:c.name,icon:c.icon,tier:c.currentTier,unlocked:c.unlocked>0,milestone:true,achievement:true})),
+ ...model.specials.map(s=>({id:'achievement:special:'+s.id,name:s.hidden?'Hidden achievement':s.name,icon:s.hidden?'lock':s.icon,unlocked:s.unlocked,milestone:true,achievement:true,special:true}))];
+}
+const art={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',barbell:'<path d="M2 12h20M5 7v10m3-12v14m8-14v14m3-12v10"/>',mountain:'<path d="m2 20 8-14 4 7 3-5 5 12Z"/>',up:'<path d="M12 21V3m-7 7 7-7 7 7M3 21h18"/>',footprints:'<ellipse cx="8" cy="7" rx="3" ry="5" transform="rotate(-20 8 7)"/><ellipse cx="16" cy="16" rx="3" ry="5" transform="rotate(20 16 16)"/>',award:'<circle cx="12" cy="8" r="5"/><path d="m8 12-2 10 6-4 6 4-2-10"/>',crown:'<path d="m3 6 5 5 4-8 4 8 5-5-2 13H5Z"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'};
+function emblem(icon){if(icon==='trifecta')return '<img src="./ranks/achievements/trifecta.svg?v=524" alt="" class="sx-trifecta-art">';return art[icon]?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art[icon]+'</svg>':root.SpartanXMilestoneEngine?.emblem(icon)||''}
+root.SXAchievements=Object.freeze({KEY,snapshot,read,badges,emblem});
+})(typeof window!=='undefined'?window:globalThis);

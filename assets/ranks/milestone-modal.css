@@ -228,6 +228,14 @@ body.sx-milestones-open #sxMainHeader{
 }
 
 /* New tiers retain the existing Bronze/Silver/Gold visual identity. */
-.sx-milestone-tier[data-tier="Iron"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Iron"],.sx-milestone-icon[data-tier="Iron"]{color:#9ca9b6!important}
 .sx-milestone-tier[data-tier="Platinum"].is-earned .sx-milestone-tier-gem,.sx-milestone-emblem[data-tier="Platinum"],.sx-milestone-icon[data-tier="Platinum"]{color:#a7e1df!important}
 @media(max-width:360px){.sx-milestone-levels{gap:3px}.sx-milestone-tier{padding-inline:1px;font-size:9px}.sx-milestone-tier small{font-size:9px}}
+
+.sx-achievement-heading{font-size:12px;font-weight:850;letter-spacing:1px;margin:20px 0 10px;color:var(--txt)}
+.sx-special-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.sx-special-card{display:flex;align-items:center;gap:11px}.sx-special-card>div:last-child{flex:1;min-width:0}
+.sx-special-card h3{font-size:12px;margin:0 0 4px}.sx-special-card p{font-size:11px;color:var(--muted);margin:0 0 4px;line-height:1.45}.sx-special-card small{font-size:10px;color:var(--muted)}
+.sx-special-art{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:var(--muted)}
+.sx-special-art svg,.sx-special-art img{width:100%;height:100%;object-fit:contain}.sx-special-card.is-earned .sx-special-art{color:#d9b66b}
+.sx-milestone-emblem .sx-trifecta-art{width:100%;height:100%;object-fit:contain;display:block}
+@media(max-width:560px){.sx-special-collection{grid-template-columns:1fr}}

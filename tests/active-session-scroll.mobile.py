@@ -61,5 +61,30 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
   check(False)
   # No changes to the workout or completed sets from the scroll controller.
   assert run("return work.length===7&&work[0].sets[0].done===true&&work[0].sets[1].done===false")
+  # Exercise titles of different lengths, with and without earned PRs.
+  run("""
+    const names=['Pause Squat','45° Back Extension','Leg Extension','Cable Crunch'];
+    db.sessions=[{id:999,date:'2026-01-01',exercises:names.slice(0,2).map(name=>({name,sets:[{type:'Working Set',weight:10,reps:10,done:true}]}))}];
+    work=names.map((name,i)=>({name,rest:120,notes:'',sets:[{type:'Working Set',weight:'25',reps:'10',rpe:'8',done:i!==3}]}));
+    window.scrollTo(0,0);renderWork();
+  """)
+  geometry=run("""
+    return [...document.querySelectorAll('#exerciseList>.exercise-card>.exercise-title-row')].map(h=>{
+      const rect=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,width:r.width}};
+      return {header:rect(h),title:rect(h.querySelector('.exercise-title')),pr:rect(h.querySelector('.sx-live-pr-button')),
+        menu:rect(h.querySelector('.sx-exercise-menu-trigger')),toggle:rect(h.querySelector('.sx-completed-exercise-toggle'))};
+    });
+  """)
+  assert len(geometry)==4 and geometry[0]['pr'] and geometry[1]['pr'] and geometry[2]['pr'] is None,geometry
+  for g in geometry:
+   controls=[g[k] for k in ['pr','menu','toggle'] if g[k]]
+   for c in controls:
+    assert abs(c['height']-g['menu']['height'])<=1 and abs((c['top']+c['bottom'])/2-(g['menu']['top']+g['menu']['bottom'])/2)<=1,(width,g)
+   assert g['title']['right']<=controls[0]['left']+1 and abs(controls[-1]['right']-g['header']['right'])<=1,(width,g)
+   for a,b in zip(controls,controls[1:]):
+    assert 0<=b['left']-a['right']<=8,(width,g)
+  assert abs(geometry[0]['pr']['left']-geometry[1]['pr']['left'])<=1,(width,geometry)
+  assert abs(geometry[0]['menu']['left']-geometry[2]['menu']['left'])<=1,(width,geometry)
+  print(f'PASS {width}px uniform PR, menu and completion control geometry',flush=True)
  finally:
   driver.quit()

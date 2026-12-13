@@ -24,6 +24,7 @@ const {chromium}=require('playwright');
      }):[]};
     },id);
     if(baseHeight===null)baseHeight=m.height;
+    assert.ok(Math.abs(m.height-63)<1,id+' compact 63px header '+JSON.stringify(m));
     assert.ok(Math.abs(m.height-baseHeight)<1,id+' common header height '+JSON.stringify(m));
     assert.ok(Math.abs(m.gap-16)<2,id+' top gap '+JSON.stringify(m));
     console.log(viewport.width,id,JSON.stringify(m));

@@ -134,6 +134,25 @@ async function run(type,device){
   assert.equal(repeated.main,1,'Repeated Continue never duplicates main lift');
   assert.equal(repeated.support,fresh.supports.length,'Repeated Continue never duplicates assistance');
   console.log('PASS Continue popup, cancellation, main/support import and duplicate prevention '+device);
+  // Reproduce the exact reported leg-press scenario in the active logger.
+  const legIndex=await page.evaluate(()=>{
+   const row=(rpe='')=>({type:'Working Set',weight:'190',reps:'10',rpe,done:false});
+   work.push({name:'Leg Press',rest:150,sxAdaptiveTarget:{repsMin:8,repsMax:10,targetRpe:8},sets:[row(7.5),row(),row()]});
+   renderWork();const i=work.length-1;completeSet(i,0,true);return i;
+  });
+  const legCard=page.locator('#exerciseList').locator(':scope > *').nth(legIndex);
+  assert.equal(await legCard.locator('.sx-adaptive-live-increase').count(),2);
+  await legCard.locator('.sx-adaptive-live-increase').first().click();
+  await page.locator('#sxAdaptiveGuidanceDialog').waitFor({state:'visible'});
+  assert.match(await page.locator('#sxAdaptiveGuidanceDetail').innerText(),/already adjusted.*195 kg/);
+  await page.locator('#sxAdaptiveGuidanceDialog button').click();
+  const consolidated=await page.evaluate(i=>{
+   work[i].sets[1].rpe=8;completeSet(i,1,true);
+   return work[i].sets.map(s=>Number(s.weight));
+  },legIndex);
+  assert.deepEqual(consolidated,[190,195,195]);
+  assert.equal(await legCard.locator('.sx-set-guidance-arrow.up').count(),0,'Target RPE clears all outstanding increases');
+  console.log('PASS clickable applied weight guidance and target RPE consolidation '+device);
   await context.close();
   // Existing three-week-progressed cycle, with real historical activity.
   const context2=await browser.newContext({...devices[device],serviceWorkers:'block'});

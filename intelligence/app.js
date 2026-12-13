@@ -429,7 +429,7 @@
         'posterior chain':['glutes','hamstrings']
       };
       // Use the same primary/secondary exercise roles as SpartanX itself.
-      // The diagram includes secondary and stabilising regions in the softer highlight.
+      // Only primary and meaningful secondary stimulus is highlighted. Stabilising counts stay separate.
       const primary=new Set(),secondary=new Set();
       for(const session of (weekly?state.analysis.last7:state.analysis.scoped)||[]){
         for(const ex of session.exercises||[]){
@@ -441,7 +441,7 @@
           if(!hasWorkingSet)continue;
           const roles=window.SXMuscleLibrary?.muscles?.(ex.name);
           for(const muscle of roles?.primary||[])primary.add(muscle);
-          for(const muscle of [...(roles?.secondary||[]),...(roles?.stabilising||[])])secondary.add(muscle);
+          for(const muscle of (roles?.secondary||[]))secondary.add(muscle);
         }
       }
       for(const muscle of primary)secondary.delete(muscle);
@@ -475,7 +475,7 @@
       const pct=100*row.sets/max;
       const days=row.daysSince===0?'Exposed today':row.daysSince===1?'Last exposure yesterday':'Last exposure '+row.daysSince+' days ago';
       const sources=Object.entries(row.exercises||{}).sort((a,b)=>b[1].sets-a[1].sets);
-      return '<article class="muscle-card"><div class="muscle-card-head"><strong>'+escapeHtml(row.name)+'</strong></div><div class="sets-count">'+format(row.sets,2)+'<small>WEIGHTED EXPOSURE · '+escapeHtml(rangeLabel.toUpperCase())+'</small></div><div class="muscle-track"><i style="width:'+pct+'%"></i></div><div class="muscle-card-foot"><span>Primary '+row.primary+' · Secondary '+row.secondary+' · Stabilising '+row.stabilising+'</span><span class="recent">'+escapeHtml(days)+'</span></div>'+(sources.length?'<details><summary>Exercise contributions</summary>'+sources.map(([name,v])=>'<p class="small-copy">'+escapeHtml(name)+' · '+format(v.sets,2)+' ('+v.primary+' primary, '+v.secondary+' secondary, '+v.stabilising+' stabilising)</p>').join('')+'</details>':'')+'</article>';
+      return '<article class="muscle-card"><div class="muscle-card-head"><strong>'+escapeHtml(row.name)+'</strong></div><div class="sets-count">'+format(row.sets,2)+'<small>WEIGHTED STIMULUS EST. · '+escapeHtml(rangeLabel.toUpperCase())+'</small></div><div class="muscle-track"><i style="width:'+pct+'%"></i></div><div class="muscle-card-foot"><span>Primary '+row.primary+' · Secondary '+row.secondary+' · Stabilising '+row.stabilising+'</span><span class="recent">'+escapeHtml(days)+'</span></div>'+(sources.length?'<details><summary>Exercise contributions</summary>'+sources.map(([name,v])=>'<p class="small-copy">'+escapeHtml(name)+' · '+format(v.sets,2)+' ('+v.primary+' primary, '+v.secondary+' secondary, '+v.stabilising+' stabilising)</p>').join('')+'</details>':'')+'</article>';
     }).join(''):'<div class="panel">No workout history available for workload analysis.</div>';
   }
   function renderCoreArchitecture(){

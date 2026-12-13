@@ -2677,6 +2677,38 @@ body.sx-black-yellow .sx-gamer-card{box-shadow:0 0 15px rgba(244,205,55,.10),ins
 #prOverlay .sx-achievement-footnote{font-size:11px;line-height:1.45;color:var(--muted);margin:14px 0 0}
 @media(max-width:400px){#activeWorkout .exercise-title-row .sx-live-pr-button{width:28px;height:28px;min-width:28px;min-height:28px}}
 </style>
+<style id="sx-active-exercise-header-uniform-controls">
+/* Keep actions in DOM order, right aligned, with the trophy's original size. */
+html body #activeWorkout #exerciseList>.exercise-card>.exercise-title-row{
+ --sx-exercise-control-size:32px;display:flex!important;align-items:center!important;gap:6px!important;
+}
+html body #activeWorkout #exerciseList>.exercise-card>.exercise-title-row>.exercise-title{
+ flex:1 1 0%!important;width:auto!important;min-width:0!important;max-width:none!important;overflow-wrap:anywhere;white-space:normal!important;
+}
+html body #activeWorkout #exerciseList>.exercise-card>.exercise-title-row>.sx-live-pr-slot{
+ flex:0 0 auto!important;margin:0!important;padding:0!important;
+}
+html body #activeWorkout #exerciseList>.exercise-card>.exercise-title-row>.sx-live-pr-slot:empty{display:none!important}
+html body #activeWorkout #exerciseList .exercise-title-row .sx-live-pr-button,
+html body #activeWorkout #exerciseList .exercise-title-row>.sx-exercise-menu-trigger,
+html body #activeWorkout #exerciseList .exercise-title-row>.sx-completed-exercise-toggle{
+ box-sizing:border-box!important;height:var(--sx-exercise-control-size)!important;
+ min-height:var(--sx-exercise-control-size)!important;max-height:var(--sx-exercise-control-size)!important;
+ flex:0 0 auto!important;align-self:center!important;margin:0!important;border-radius:10px!important;
+}
+html body #activeWorkout #exerciseList .exercise-title-row .sx-live-pr-button,
+html body #activeWorkout #exerciseList .exercise-title-row>.sx-exercise-menu-trigger{
+ width:var(--sx-exercise-control-size)!important;min-width:var(--sx-exercise-control-size)!important;
+ max-width:var(--sx-exercise-control-size)!important;padding:0!important;
+}
+html body #activeWorkout #exerciseList .exercise-title-row>.sx-exercise-menu-trigger{font-size:20px!important}
+html body #activeWorkout #exerciseList .exercise-title-row>.sx-completed-exercise-toggle{
+ padding-block:0!important;
+}
+@media(max-width:400px){
+ html body #activeWorkout #exerciseList>.exercise-card>.exercise-title-row{--sx-exercise-control-size:28px;gap:4px!important}
+}
+</style>
 <style id="sx-cycle-rpe-comparison-styles">
 /* Only the original RPE gauge changes colour; set layout and theme stay intact. */
 #rpeSheetComparison.sx-rpe-sheet-comparison{
@@ -5480,7 +5512,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=526',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=529',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=522"></script><script src="./tools/531-native.js?v=488"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=520"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5895,7 +5927,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=526;
+ const BUILD=529;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};

@@ -69,8 +69,8 @@ const muscleAliases={
  assign('Wide-Grip Seated Cable Row','upper_back','lats,biceps,shoulders,traps','forearms');
  assign('Lat Pulldown|Neutral-Grip Lat Pulldown|Close-Grip Lat Pulldown|Single-Arm Lat Pulldown|Pull-Up|Chin-Up|Assisted Pull-Up','lats','upper_back,biceps,shoulders,traps','forearms,core');
  assign('Straight-Arm Pulldown','lats','shoulders','upper_back,core');
- assign('Back Squat|Pause Squat|Tempo Squat|Smith Machine Squat|Box Squat|Safety Bar Squat','quads,glutes','adductors,lower_back','hamstrings,core,upper_back');
- assign('Front Squat|Goblet Squat','quads,glutes','adductors,upper_back','core,lower_back');
+ assign('Back Squat|Pause Squat|Tempo Squat|Smith Machine Squat|Box Squat|Safety Bar Squat','quads,glutes','adductors','hamstrings,core,lower_back,upper_back,traps');
+ assign('Front Squat|Goblet Squat','quads,glutes','adductors','core,lower_back,upper_back');
  assign('Bench Press Static Hold','triceps,shoulders','chest,upper_back','core');
  const normalizedMuscleNames=new Map(Object.keys(muscleMap).map(name=>[normalizeExerciseName(name),name]));
  const TARGETS={quads:'Quads',glutes:'Glutes',hamstrings:'Hamstrings',
@@ -90,7 +90,8 @@ const muscleAliases={
   const first=result.primary[0];
   return first?TARGETS[first]||null:null;
  }
- const weights=Object.freeze({primary:1,secondary:.5,stabilising:.25});
+ // Stabilisation is retained as a raw involvement count, not stimulus credit.
+ const weights=Object.freeze({primary:1,secondary:.5,stabilising:0});
  function regionalRoles(name){
   const result=muscles(name),seen=new Set(),out=[];
   for(const role of Object.keys(weights))for(const key of result[role]){

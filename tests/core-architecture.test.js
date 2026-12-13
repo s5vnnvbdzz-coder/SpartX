@@ -180,7 +180,7 @@ const regionalRow=(name,rows=observed)=>rows.find(x=>x.name===name);
 assert.equal(regionalRow('Lower Back').sets,2);
 assert.equal(regionalRow('Traps').sets,2);
 assert.equal(regionalRow('Upper Back').sets,2);
-assert.equal(regionalRow('Lats').sets,1);
+assert.equal(regionalRow('Lats').sets,0);assert.equal(regionalRow('Lats').stabilising,4);
 assert.equal(regionalRow('Forearms').sets,2);
 assert.equal(regionalRow('Hamstrings').primary,4);
 assert.equal(regionalRow('Lower Back').primary,0);
@@ -193,7 +193,18 @@ assert.equal(regional.regionalRoles('Close-Grip Bench Press').find(x=>x.group===
 assert.ok(regional.regionalRoles('Machine Chest Fly').some(x=>x.group==='Chest'&&x.role==='primary'));
 assert.ok(regional.regionalRoles('Band Row').some(x=>x.group==='Biceps'));
 assert.equal(regional.exposure([{exercises:[{name:'Unrecognised movement',sets:3}]}],{planned:true}).unknown[0],'Unrecognised movement');
-console.log('CORE regional muscle roles, weighted exposure, deadlift bracing and balanced pressing/pulling checked.');
+for(const name of ['Back Squat','Pause Squat','Tempo Squat','High Bar Squat']){
+ const roles=regional.regionalRoles(name);
+ for(const group of ['Upper Back','Lower Back','Traps','Core','Hamstrings']){
+  const r=roles.find(x=>x.group===group);assert.equal(r.role,'stabilising');assert.equal(r.weight,0);
+ }
+ const rows=regional.exposure([{exercises:[{name,sets:3}]}],{planned:true}).rows;
+ assert.equal(regionalRow('Upper Back',rows).sets,0);assert.equal(regionalRow('Upper Back',rows).stabilising,3);
+ assert.equal(regionalRow('Quads',rows).sets,3);assert.equal(regionalRow('Glutes',rows).sets,3);assert.equal(regionalRow('Adductors',rows).sets,1.5);
+}
+assert.equal(regional.regionalRoles('Iso-Lateral Row').find(x=>x.group==='Upper Back').weight,1);
+assert.equal(regional.regionalRoles('45° Back Extension').find(x=>x.group==='Lower Back').weight,1);
+console.log('CORE regional muscle roles, zero stimulus credit for bracing, and direct work preservation checked.');
 
 {
  const adaptive=window.SXAscensionAdaptive,prescription=window.SXAscensionPrescription;

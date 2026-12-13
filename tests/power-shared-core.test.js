@@ -2,7 +2,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'POWER/index.html'),'utf8');
 const bundle=fs.readFileSync(path.join(root,'assets/core/core-runtime-0.4.0.js'),'utf8');
-assert(html.includes('src="../assets/core/core-runtime-0.4.0.js"'));
+// A cache-busting version is allowed; the actual shared runtime path and identity remain mandatory.
+assert.match(html,/src="\.\.\/assets\/core\/core-runtime-0\.4\.0\.js(?:\?v=\d+)?"/);
+const runtimeSrc=html.match(/src="(\.\.\/assets\/core\/core-runtime-0\.4\.0\.js(?:\?v=\d+)?)"/)[1];
+assert(fs.readFileSync(path.join(root,'POWER/sw.js'),'utf8').includes(runtimeSrc),'POWER must cache the same shared runtime URL it loads');
 const script=[...html.matchAll(/<script(?:\s[^>]*)?>(.*?)<\/script>/gs)].at(-1)[1];
 const storageValues=new Map(),storage={getItem:k=>storageValues.get(k)||null,setItem:(k,v)=>storageValues.set(k,String(v))};
 const node={addEventListener(){},removeEventListener(){},querySelector(){return node},querySelectorAll(){return []},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},dataset:{}};

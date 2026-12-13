@@ -30,7 +30,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.equal(await page.locator('#profile .sx-profile-avatar-wrap > #sxProfileEquippedBadge').count(),1);
    assert.equal(await page.locator('#profile .sx-profile-rank-line #sxProfileEquippedBadge').count(),0);
    assert.equal(await page.locator('#profile .sx-profile-avatar-medal .sx-profile-rank-emblem').count(),0);
-   const actual=await page.evaluate(()=>{const b=getSelectedFlexBadge();return {expected:b?flexBadgeArt(b,'sx-profile-equipped-art'):'',rendered:document.getElementById('sxProfileEquippedBadge').innerHTML};});
+   const actual=await page.evaluate(()=>{const b=getSelectedFlexBadge(),expected=document.createElement('span');expected.innerHTML=b?flexBadgeArt(b,'sx-profile-equipped-art'):'';return {expected:expected.innerHTML,rendered:document.getElementById('sxProfileEquippedBadge').innerHTML};});
    assert.equal(actual.rendered,actual.expected,'Avatar medal reflects the equipped badge');
    assert.equal(await flag.getAttribute('aria-label'),'United Kingdom flag');
    assert.equal(await image.getAttribute('src'),'./ranks/flags/gb.svg');

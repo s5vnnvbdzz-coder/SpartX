@@ -746,6 +746,28 @@ if(!window.SXAdaptiveSetGuidance){
   const ctx=context(ex);if(!ctx)return [];
   return ctx.sets.flatMap((s,index)=>{const a=at(ctx,index,reference);return a?[a]:[]});
  }
+ // Live arrows are current decisions, not the persistent adjustment audit trail.
+ function activeIndicators(ex,reference){
+  const ctx=context(ex);if(!ctx)return [];
+  const historical=indicators(ex,reference).filter(a=>a.direction!=='up');
+  let index=-1;for(let i=0;i<ctx.sets.length;i++)if(working(ctx.sets[i])&&ctx.sets[i].done===true)index=i;
+  if(index<0)return historical;
+  const advice=at(ctx,index,reference);
+  if(!advice||advice.direction!=='up'||advice.nextIndex<0)return historical;
+  const pending=ctx.sets.map((s,j)=>({s,j})).filter(({s,j})=>j>index&&working(s)&&!s.done&&number(s.rpe)!==number(s.rpe));
+  if(advice.field==='weight'&&eligible(ex,ctx)&&ctx.loadRule){
+   for(const {s,j} of pending){
+    const a=s.sxAdaptiveFrom;
+    if(s.sxManualWeight||a?.index!==index||number(s.weight)!==a.to||!(a.to>number(a.original)))continue;
+    historical.push({...advice,index:j,applied:true,title:'Weight increase applied',
+     detail:'Completed '+advice.weight+' kg × '+advice.reps+' at RPE '+advice.rpe+' (target '+advice.target+'). CORE already adjusted this pending set from '+a.original+' kg to '+a.to+' kg. No further increase is implied.'});
+   }
+   return historical;
+  }
+  const next=pending[0];
+  if(next&&!next.s.sxAdaptiveOverride)historical.push({...advice,index:next.j});
+  return historical;
+ }
  // One calculation shared by live adjustments and future prescriptions.
  // These are conservative editable targets, not verified equipment increments.
  function increaseKg(name,weight,reps,rpe,min,max,target,{late=false,ceiling=Infinity,step=0,offset=0}={}){
@@ -896,7 +918,7 @@ if(!window.SXAdaptiveSetGuidance){
   for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}
   return true;
  }
- root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,loadRule,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
+ root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,activeIndicators,loadRule,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
 })(typeof window!=='undefined'?window:globalThis);
 }
 /* assets/ascension/load-guard.js */
@@ -1246,16 +1268,23 @@ if(!window.SXAscensionPrescription){
  // Warm-ups track the actual (including recovery-adjusted) working weight.
  // Four low-rep ramps for volume/deload; an extra submaximal single bridges
  // large jumps in the heavy weeks. All rounding is in the athlete's units.
- const WARMUP_VERSION=425;
- function bridgeSingle(lift,week,top,last,step){
+ const WARMUP_VERSION=426;
+ // Keep the athlete's light-load resolution; from 60 kg use a 5 kg grid.
+ // Working sets and TM rounding are not changed.
+ function warmupWeight(desired,top,step,legacy=false){
+  const increment=!legacy&&desired>=60?5:step;
+  const ceiling=Math.floor((top-step+1e-8)/increment)*increment;
+  return Math.min(round(desired,increment),legacy?top-step:ceiling);
+ }
+ function bridgeSingle(lift,week,top,last,step,legacy=false){
   if(!LIFTS.includes(lift)||week<4||week>5||!(top>0)||!(step>0)||!(last>0))return null;
   const gap=top-last;
   if(gap<Math.max(3*step,top*.13))return null;
   const ratio=(lift==='Bench Press'||lift==='Overhead Press') ? .93 : .915;
-  const next=Math.min(round(top*ratio,step),top-step);
+  const next=warmupWeight(top*ratio,top,step,legacy);
   return next>last&&next<top?{weight:next,reps:1}:null;
  }
- function warmupPlan(lift,week,top,step=2.5,oneRM=null){
+ function warmupPlan(lift,week,top,step=2.5,oneRM=null,legacy=false){
   if(!LIFTS.includes(lift)||!Number.isInteger(week)||week<1||week>6||!Number.isFinite(top)||top<=0||!Number.isFinite(step)||step<=0)return [];
   // A first loaded set at ~37.5% of the athlete's actual 1RM is a coaching
   // starting point, NOT a minimum that may override a light working set.
@@ -1270,10 +1299,10 @@ if(!window.SXAscensionPrescription){
   const result=[];
   ratios.forEach((ratio,i)=>{
    const desired=known&&week!==6?Math.max(top*ratio,start+(top-start)*fractions[i]):top*ratio;
-   const weight=Math.min(round(desired,step),top-step);
+   const weight=warmupWeight(desired,top,step,legacy);
    if(weight>0&&weight<top&&weight>(result.at(-1)?.weight||0))result.push({weight,reps:[5,3,2,1][i]});
   });
-  const bridge=bridgeSingle(lift,week,top,result.at(-1)?.weight,step);
+  const bridge=bridgeSingle(lift,week,top,result.at(-1)?.weight,step,legacy);
   if(bridge)result.push(bridge);
   return result;
  }
@@ -1299,8 +1328,8 @@ if(!window.SXAscensionPrescription){
   // intact. The original bridge migration can still append a missing single.
   const untouched=prefix.every(s=>s.done===false&&(s.rpe==null||s.rpe===''));
   const week=Number(link.week),top=Number(first.weight);
-  if(untouched&&Number(link.warmupVersion)===424&&Number(oneRM)>0){
-   const old=warmupPlan(link.lift,week,top,step);
+  if(untouched&&[424,425].includes(Number(link.warmupVersion))&&Number(oneRM)>0){
+   const old=warmupPlan(link.lift,week,top,step,Number(link.warmupVersion)===425?oneRM:null,true);
    const matches=old.length===prefix.length&&old.every((s,i)=>s.weight===Number(prefix[i].weight)&&s.reps===Number(prefix[i].reps));
    if(matches){
     const next=warmupPlan(link.lift,week,top,step,oneRM);
@@ -1308,9 +1337,11 @@ if(!window.SXAscensionPrescription){
      sets.splice(0,index,...next.map(s=>({weight:String(s.weight),reps:String(s.reps),rpe:'',type:'Warm-up',done:false})));
      link.warmupVersion=WARMUP_VERSION;return true;
     }
-    return false;
+    link.warmupVersion=WARMUP_VERSION;return false;
    }
+   return false; // Unrecognised manual ramp is not rewritten.
   }
+  if(Number(link.warmupVersion)===425)return false;
   const next=bridgeSingle(link.lift,week,top,Number(last.weight),step);
   if(!next)return false;
   sets.splice(index,0,{weight:String(next.weight),reps:'1',rpe:'',type:'Warm-up',done:false});

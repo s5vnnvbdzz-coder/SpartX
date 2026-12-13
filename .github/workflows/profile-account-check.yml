@@ -68,13 +68,14 @@ jobs:
             portrait=evaluate("""const wrap=document.querySelector('#profile .sx-profile-avatar-wrap'),
               photo=document.querySelector('#profileAvatar'),medal=wrap?.querySelector('#sxProfileEquippedBadge');
               const r=el=>el.getBoundingClientRect(),a=r(wrap),b=r(photo),chosen=getSelectedFlexBadge();
+              const expected=document.createElement('span');expected.innerHTML=chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'';
               return {centred:Math.abs((a.left+a.width/2)-(b.left+b.width/2))<1&&
                    Math.abs((a.top+a.height/2)-(b.top+b.height/2))<1,
                    crop:getComputedStyle(photo).overflow==='hidden',
                    cover:getComputedStyle(photo).clipPath.includes('circle'),
                    badge:!!medal,
                    actual:medal?.innerHTML,
-                   expected:chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'',
+                   expected:expected.innerHTML,
                    duplicate:!!document.querySelector('#profile .sx-profile-rank-line #sxProfileEquippedBadge'),
                    legacy:!!wrap?.querySelector('.sx-profile-rank-emblem')};""")
             print('PROFILE AVATAR / EQUIPPED BADGE:',portrait)
@@ -98,9 +99,10 @@ jobs:
               renderProfile();
               const female=getWorkoutRank();
               const chosen=getSelectedFlexBadge(female),medal=document.getElementById('sxProfileEquippedBadge');
+              const expected=document.createElement('span');expected.innerHTML=chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'';
               return {name:female.current.name,rankText:document.getElementById('sxProfileRankLabel').textContent,
                       expectedRank:spartanxRankLabel(female.current.name,female.index),
-                      expected:chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'',
+                      expected:expected.innerHTML,
                       actual:medal.innerHTML};""")
             assert badge_refresh['name']=='Huntress' and badge_refresh['rankText']==badge_refresh['expectedRank'] and badge_refresh['expected']==badge_refresh['actual'],badge_refresh
             # Explicitly equip an earned badge and exercise the real selection handler.
@@ -110,8 +112,9 @@ jobs:
               const button=[...document.querySelectorAll('#profileBadgeGrid [data-select-flex-badge]')].find(b=>b.dataset.selectFlexBadge===chosen.id);
               if(!button)return null;button.click();
               const medal=document.getElementById('sxProfileEquippedBadge');
+              const expected=document.createElement('span');expected.innerHTML=flexBadgeArt(chosen,'sx-profile-equipped-art');
               return {selected:getSelectedFlexBadge().id,expectedId:chosen.id,
-                      actual:medal.innerHTML,expected:flexBadgeArt(chosen,'sx-profile-equipped-art')};""")
+                      actual:medal.innerHTML,expected:expected.innerHTML};""")
             assert selected and selected['selected']==selected['expectedId'] and selected['actual']==selected['expected'],selected
             evaluate("localStorage.removeItem(FLEX_BADGE_KEY)")
             # Restore a clean profile before testing the form.

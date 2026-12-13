@@ -64,20 +64,22 @@ jobs:
             click("#trackerNav button[data-screen='profile']")
             wait.until(lambda b:evaluate("return document.querySelector('#profile').classList.contains('active')"))
             assert evaluate("return document.querySelectorAll('#trackerNav button').length")==4
-            # The profile portrait and theme frame must have concentric centres.
+            # Preserve the circular portrait and validate the equipped-badge slot.
             portrait=evaluate("""const wrap=document.querySelector('#profile .sx-profile-avatar-wrap'),
-              photo=document.querySelector('#profileAvatar'),medal=wrap?.querySelector('.sx-profile-rank-emblem');
-              const r=el=>el.getBoundingClientRect(),a=r(wrap),b=r(photo);
+              photo=document.querySelector('#profileAvatar'),medal=wrap?.querySelector('#sxProfileEquippedBadge');
+              const r=el=>el.getBoundingClientRect(),a=r(wrap),b=r(photo),chosen=getSelectedFlexBadge();
               return {centred:Math.abs((a.left+a.width/2)-(b.left+b.width/2))<1&&
                    Math.abs((a.top+a.height/2)-(b.top+b.height/2))<1,
                    crop:getComputedStyle(photo).overflow==='hidden',
                    cover:getComputedStyle(photo).clipPath.includes('circle'),
                    badge:!!medal,
-                   badgeSource:medal?.getAttribute('src'),
-                   expected:'./ranks/'+getWorkoutRank().current.file};""")
-            print('PROFILE AVATAR / RANK EMBLEM:',portrait)
-            assert portrait['centred'] and portrait['crop'] and portrait['cover'] and portrait['badge']
-            assert portrait['badgeSource']==portrait['expected'],'Medal must show the active rank file'
+                   actual:medal?.innerHTML,
+                   expected:chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'',
+                   duplicate:!!document.querySelector('#profile .sx-profile-rank-line #sxProfileEquippedBadge'),
+                   legacy:!!wrap?.querySelector('.sx-profile-rank-emblem')};""")
+            print('PROFILE AVATAR / EQUIPPED BADGE:',portrait)
+            assert portrait['centred'] and portrait['crop'] and portrait['cover'] and portrait['badge'],portrait
+            assert portrait['actual']==portrait['expected'] and not portrait['duplicate'] and not portrait['legacy'],portrait
             # Verify an actual photo covers the entire circular viewport.
             photo_metrics=evaluate("""db.profile=db.profile||{};
               db.profile.photo='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
@@ -89,16 +91,29 @@ jobs:
                       centered:Math.abs((c.left+c.width/2)-(i.left+i.width/2))<1&&
                         Math.abs((c.top+c.height/2)-(i.top+i.height/2))<1};""")
             assert all(photo_metrics.values()),photo_metrics
-            # Both workout XP and the gender-specific rank set refresh the badge.
+            # Rank text updates with XP/gender; the avatar must follow the selected badge.
             badge_refresh=evaluate("""db.profile.standard='female';
               db.sessions=Array.from({length:4},(_,i)=>({id:'qa-rank-'+i,date:'2026-11-'+(23+i)+'T12:00:00.000Z',
                 duration:60,volume:400,exercises:[{name:'Bench Press',sets:[{type:'Working Set',weight:80,reps:5,done:true}]}]}));
               renderProfile();
               const female=getWorkoutRank();
-              const image=document.querySelector('.sx-profile-rank-emblem');
-              return {name:female.current.name,expected:'./ranks/'+female.current.file,
-                      actual:image.getAttribute('src')};""")
-            assert badge_refresh['name']=='Huntress' and badge_refresh['expected']==badge_refresh['actual'],badge_refresh
+              const chosen=getSelectedFlexBadge(female),medal=document.getElementById('sxProfileEquippedBadge');
+              return {name:female.current.name,rankText:document.getElementById('sxProfileRankLabel').textContent,
+                      expectedRank:spartanxRankLabel(female.current.name,female.index),
+                      expected:chosen?flexBadgeArt(chosen,'sx-profile-equipped-art'):'',
+                      actual:medal.innerHTML};""")
+            assert badge_refresh['name']=='Huntress' and badge_refresh['rankText']==badge_refresh['expectedRank'] and badge_refresh['expected']==badge_refresh['actual'],badge_refresh
+            # Explicitly equip an earned badge and exercise the real selection handler.
+            selected=evaluate("""const badges=availableFlexBadges().filter(b=>b.unlocked);
+              const chosen=badges.find(b=>b.milestone)||badges[0];if(!chosen)return null;
+              renderSpartanProgress();
+              const button=[...document.querySelectorAll('#profileBadgeGrid [data-select-flex-badge]')].find(b=>b.dataset.selectFlexBadge===chosen.id);
+              if(!button)return null;button.click();
+              const medal=document.getElementById('sxProfileEquippedBadge');
+              return {selected:getSelectedFlexBadge().id,expectedId:chosen.id,
+                      actual:medal.innerHTML,expected:flexBadgeArt(chosen,'sx-profile-equipped-art')};""")
+            assert selected and selected['selected']==selected['expectedId'] and selected['actual']==selected['expected'],selected
+            evaluate("localStorage.removeItem(FLEX_BADGE_KEY)")
             # Restore a clean profile before testing the form.
             evaluate("db.sessions=[];db.profile.standard='';db.profile.photo='';renderProfile();")
             click('#editProfile')

@@ -1,5 +1,5 @@
 /* Shared main-tab chrome. Scope to Tools, Home, Workout and Profile only. */
-:root{--sx-main-header-height:calc(70px + env(safe-area-inset-top,0px));--sx-main-title-gap:16px;--sx-main-action-size:40px;--sx-main-action-gap:7px;--sx-main-title-size:27px}
+:root{--sx-main-header-height:calc(63px + env(safe-area-inset-top,0px));--sx-main-title-gap:16px;--sx-main-action-size:40px;--sx-main-action-gap:7px;--sx-main-title-size:27px}
 html body:has(>main>.screen.active:is(#tools,#home,#workout,#profile))>header{
  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
  height:var(--sx-main-header-height)!important;min-height:var(--sx-main-header-height)!important;max-height:var(--sx-main-header-height)!important;

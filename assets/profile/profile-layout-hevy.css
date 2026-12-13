@@ -8,7 +8,6 @@
 #profile #profileAvatar::before,#profile #profileAvatar::after{display:none!important;content:none!important}
 #profile #profileAvatar img{object-fit:cover;border-radius:50%;width:100%;height:100%}
 #profile .sx-profile-avatar-medal{position:absolute;right:-3px;bottom:-5px;display:grid;place-items:center;width:34px;height:34px;border:2px solid var(--bg);border-radius:50%;background:var(--panel2);color:var(--lime);box-shadow:0 0 11px var(--sx-p-glow);z-index:2}
-#profile .sx-profile-avatar-medal svg{height:19px;width:19px;stroke:currentColor;stroke-width:1.9;fill:none}
 #profile .profile-main{min-width:0}
 #profile .profile-main h2{font-size:clamp(21px,5.5vw,27px);font-weight:800;line-height:1.13;letter-spacing:-.5px;margin:0 0 8px}
 #profile .sx-profile-rank-line{display:flex;align-items:center;gap:6px;margin:0 0 14px;min-width:0;font-size:9px;letter-spacing:1px;text-transform:uppercase;font-weight:790;color:var(--muted);white-space:nowrap}
@@ -350,3 +349,13 @@ body #profile .sx-profile-history-card .sx-profile-history-title button[data-pro
  #profile #profileBadgeGrid .profile-badge{padding:8px 3px!important}
  #profile #profileBadgeGrid .profile-badge .badge-art{height:58px;min-height:58px}
 }
+
+/* Profile identity only: the single equipped badge occupies the avatar medal.
+   The name and public country flag share a full-width row. */
+html body #profile .sx-profile-name-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%;margin:0 0 8px}
+html body #profile .sx-profile-name-row #profileDisplayName{min-width:0;flex:1 1 auto;margin:0!important;overflow-wrap:anywhere}
+html body #profile .sx-profile-name-row #sxProfileCountryFlag{flex:0 0 22px;margin:0!important}
+html body #profile .sx-profile-rank-line{align-items:center!important}
+html body #profile .sx-profile-avatar-wrap>#sxProfileEquippedBadge:empty{display:none!important}
+html body #profile #sxProfileEquippedBadge>.sx-profile-equipped-art{display:grid!important;place-items:center!important;width:100%!important;height:100%!important;max-width:100%;max-height:100%;margin:0!important;object-fit:contain;border:0;border-radius:0;background:transparent}
+html body #profile #sxProfileEquippedBadge>.sx-profile-equipped-art svg{width:100%!important;height:100%!important}

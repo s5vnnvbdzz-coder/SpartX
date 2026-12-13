@@ -39,14 +39,16 @@ if(!avatar.parentElement.classList.contains('sx-profile-avatar-wrap')){
  const wrap=document.createElement('div');wrap.className='sx-profile-avatar-wrap';avatar.parentNode.insertBefore(wrap,avatar);wrap.appendChild(avatar);
  const medal=document.createElement('span');
  medal.className='sx-profile-avatar-medal';
- medal.setAttribute('role','img');
- medal.innerHTML='<img class="sx-profile-rank-emblem" alt="" aria-hidden="true" decoding="async">';
+ medal.id='sxProfileEquippedBadge';
  wrap.appendChild(medal);
 }
 if(!$('sxProfileRankLine')){
  const line=document.createElement('div');line.className='sx-profile-rank-line';line.id='sxProfileRankLine';
- line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-copy"><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span><span id="sxProfileCountryFlag" hidden></span></span><span id="sxProfileEquippedBadge" aria-label="Equipped badge"></span>';
- title.insertAdjacentElement('afterend',line);
+ line.innerHTML='<span class="sx-profile-rank-dot"></span><span class="sx-profile-rank-copy"><span class="sx-profile-rank-label" id="sxProfileRankLabel">Rank I</span></span>';
+ const nameRow=document.createElement('div');nameRow.className='sx-profile-name-row';
+ title.parentNode.insertBefore(nameRow,title);nameRow.appendChild(title);
+ const flag=document.createElement('span');flag.id='sxProfileCountryFlag';flag.hidden=true;nameRow.appendChild(flag);
+ nameRow.insertAdjacentElement('afterend',line);
 }
 if(!$('sxProfileXP')){
  const panel=document.createElement('div');panel.id='sxProfileXP';panel.className='sx-profile-xp-panel';
@@ -152,17 +154,6 @@ function rankAndIdentity(){
  const p=db.profile||{},display=(p.name||'').trim()||'Your Name';
  $('sxProfileHandle').textContent=(p.username||p.handle||display.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'athlete').slice(0,48);
  const rank=getWorkoutRank();$('sxProfileRankLabel').textContent=spartanxRankLabel(rank.current.name,rank.index);
- // Reuse the exact rank artwork already displayed on Home and in the badge gallery.
- // This runs whenever SpartanX refreshes the Profile, including gender/rank changes.
- const rankMedal=root.querySelector('.sx-profile-avatar-medal');
- const rankArt=rankMedal?.querySelector('.sx-profile-rank-emblem');
- if(rankMedal&&rankArt){
-  const expected='./ranks/'+rank.current.file;
-  if(rankArt.getAttribute('src')!==expected)rankArt.setAttribute('src',expected);
-  const label=spartanxRankLabel(rank.current.name,rank.index);
-  rankMedal.setAttribute('aria-label',label+' emblem');
-  rankMedal.title=label;
- }
  const chosen=typeof getSelectedFlexBadge==='function'?getSelectedFlexBadge(rank):null;
  const equipped=$('sxProfileEquippedBadge');if(equipped)equipped.innerHTML=chosen&&typeof flexBadgeArt==='function'?flexBadgeArt(chosen,'sx-profile-equipped-art'):'';
  const flag=$('sxProfileCountryFlag');

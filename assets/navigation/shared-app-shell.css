@@ -1,6 +1,6 @@
 /* SpartanX shared shell: one geometry across tracker and Intelligence.
    Workout programme cards, active logger controls and navigation visibility are untouched. */
-:root{--sx-shell-header:70px;--sx-shell-safe-top:env(safe-area-inset-top,0px);--sx-shell-nav:76px;--sx-shell-action:40px;--sx-shell-icon:19px;--sx-shell-nav-icon:22px;--sx-shell-nav-label:10px;--sx-shell-nav-button:54px;--sx-main-action-size:var(--sx-shell-action);--sx-main-header-height:calc(var(--sx-shell-header) + var(--sx-shell-safe-top))}
+:root{--sx-shell-header:63px;--sx-shell-safe-top:env(safe-area-inset-top,0px);--sx-shell-nav:76px;--sx-shell-action:40px;--sx-shell-icon:19px;--sx-shell-nav-icon:22px;--sx-shell-nav-label:10px;--sx-shell-nav-button:54px;--sx-main-action-size:var(--sx-shell-action);--sx-main-header-height:calc(var(--sx-shell-header) + var(--sx-shell-safe-top))}
 @media(max-width:390px){:root{--sx-shell-action:36px}}
 @media(max-width:700px) and (display-mode:standalone){:root{--sx-shell-safe-top:max(0px,env(safe-area-inset-top,0px))}}
 html body:has(>main>.screen.active:is(#tools,#home,#workout,#profile))>header{

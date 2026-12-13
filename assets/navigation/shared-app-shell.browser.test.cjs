@@ -35,7 +35,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.locator('#tools.screen.active').waitFor();
   await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
   assert.equal(await page.locator('#sxBrandHeader').isVisible(),true);
-  const profile=await measure();assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);
+  const profile=await measure();assert.ok(Math.abs(home.header-63)<1,'Shared header is 63px');assert.ok(Math.abs(profile.header-home.header)<1);assert.ok(Math.abs(profile.nav-home.nav)<1);
   await page.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
   assert.equal(await page.locator('#sxAscensionProgrammeSlot').count(),1);
   for(const path of ['intelligence/?sxIntegrated=1&from=tools','intelligence/goals.html?sxIntegrated=1&from=tools']){

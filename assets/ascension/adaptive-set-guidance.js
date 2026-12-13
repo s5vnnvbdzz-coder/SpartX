@@ -97,6 +97,28 @@
   const ctx=context(ex);if(!ctx)return [];
   return ctx.sets.flatMap((s,index)=>{const a=at(ctx,index,reference);return a?[a]:[]});
  }
+ // Live arrows are current decisions, not the persistent adjustment audit trail.
+ function activeIndicators(ex,reference){
+  const ctx=context(ex);if(!ctx)return [];
+  const historical=indicators(ex,reference).filter(a=>a.direction!=='up');
+  let index=-1;for(let i=0;i<ctx.sets.length;i++)if(working(ctx.sets[i])&&ctx.sets[i].done===true)index=i;
+  if(index<0)return historical;
+  const advice=at(ctx,index,reference);
+  if(!advice||advice.direction!=='up'||advice.nextIndex<0)return historical;
+  const pending=ctx.sets.map((s,j)=>({s,j})).filter(({s,j})=>j>index&&working(s)&&!s.done&&number(s.rpe)!==number(s.rpe));
+  if(advice.field==='weight'&&eligible(ex,ctx)&&ctx.loadRule){
+   for(const {s,j} of pending){
+    const a=s.sxAdaptiveFrom;
+    if(s.sxManualWeight||a?.index!==index||number(s.weight)!==a.to||!(a.to>number(a.original)))continue;
+    historical.push({...advice,index:j,applied:true,title:'Weight increase applied',
+     detail:'Completed '+advice.weight+' kg × '+advice.reps+' at RPE '+advice.rpe+' (target '+advice.target+'). CORE already adjusted this pending set from '+a.original+' kg to '+a.to+' kg. No further increase is implied.'});
+   }
+   return historical;
+  }
+  const next=pending[0];
+  if(next&&!next.s.sxAdaptiveOverride)historical.push({...advice,index:next.j});
+  return historical;
+ }
  // One calculation shared by live adjustments and future prescriptions.
  // These are conservative editable targets, not verified equipment increments.
  function increaseKg(name,weight,reps,rpe,min,max,target,{late=false,ceiling=Infinity,step=0,offset=0}={}){
@@ -247,5 +269,5 @@
   for(const s of ex.sets)if(working(s)&&!s.done){s.weight=String(result.weight);if(!number(s.reps))s.reps=String(Math.max(min,Math.min(max,result.reps)));}
   return true;
  }
- root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,loadRule,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
+ root.SXAdaptiveSetGuidance=Object.freeze({advise,indicators,activeIndicators,loadRule,increaseKg,adjustNext,sessionLoad,recoveryExercise,seedManual});
 })(typeof window!=='undefined'?window:globalThis);

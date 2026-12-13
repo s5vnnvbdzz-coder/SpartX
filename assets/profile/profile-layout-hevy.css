@@ -350,3 +350,13 @@ body #profile .sx-profile-history-card .sx-profile-history-title button[data-pro
  #profile #profileBadgeGrid .profile-badge{padding:8px 3px!important}
  #profile #profileBadgeGrid .profile-badge .badge-art{height:58px;min-height:58px}
 }
+
+/* Profile identity only: the single equipped badge occupies the avatar medal.
+   The name and public country flag share a full-width row. */
+html body #profile .sx-profile-name-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%;margin:0 0 8px}
+html body #profile .sx-profile-name-row #profileDisplayName{min-width:0;flex:1 1 auto;margin:0!important;overflow-wrap:anywhere}
+html body #profile .sx-profile-name-row #sxProfileCountryFlag{flex:0 0 22px;margin:0!important}
+html body #profile .sx-profile-rank-line{align-items:center!important}
+html body #profile .sx-profile-avatar-wrap>#sxProfileEquippedBadge:empty{display:none!important}
+html body #profile #sxProfileEquippedBadge>.sx-profile-equipped-art{display:grid!important;place-items:center!important;width:100%!important;height:100%!important;max-width:100%;max-height:100%;margin:0!important;object-fit:contain;border:0;border-radius:0;background:transparent}
+html body #profile #sxProfileEquippedBadge>.sx-profile-equipped-art svg{width:100%!important;height:100%!important;stroke:revert;stroke-width:revert;fill:revert}

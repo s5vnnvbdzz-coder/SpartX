@@ -42,6 +42,37 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('#badgeCollection').evaluate(el=>el.open),false);
   await page.locator('#sxApexCompoundRanks > summary').click();assert.equal(await page.locator('#sxApexCompoundRanks').evaluate(el=>el.open),true);
   await page.locator('#sxApexCompoundRanks > summary').click();
+  // Compact activity card: preserve the accessible region and all four metrics.
+  assert.equal(await page.locator('#performanceCard').getAttribute('aria-label'),'Training activity');
+  assert.equal(await page.locator('#performanceCard .sx-profile-panel-heading').count(),0);
+  for(const width of [320,390,430,768]){
+   await page.setViewportSize({width,height:844});
+   const a=await page.locator('#performanceCard').evaluate(card=>{
+    const rect=el=>el.getBoundingClientRect(),size=el=>getComputedStyle(el).fontSize;
+    const summary=card.querySelector('.sx-profile-week-summary'),select=card.querySelector('#sxProfileRange');
+    return {height:rect(card).height,chart:rect(card.querySelector('.sx-profile-chart-body')).height,
+     sizes:[size(summary.querySelector('strong')),size(summary.querySelector('span')),size(select)],
+     summaryRight:rect(summary).right,selectLeft:rect(select).left,
+     buttons:[...card.querySelectorAll('#performanceTabs button')].map(b=>({height:rect(b).height,metric:b.dataset.performanceMetric})),
+     padding:getComputedStyle(card).paddingTop,overflow:card.scrollWidth-card.clientWidth};
+   });
+   assert(a.height<=315&&a.height>=230,'Compact activity card at '+width+': '+JSON.stringify(a));
+   assert.equal(a.chart,150);assert.deepEqual(a.sizes,['13px','13px','13px']);
+   assert(a.summaryRight<=a.selectLeft+1,'Summary and range must not overlap');
+   assert.equal(a.padding,'12px');assert(a.overflow<=2);
+   assert.deepEqual(a.buttons.map(x=>x.metric),['duration','volume','reps','sets']);
+   assert(a.buttons.every(x=>x.height===32),'32px metric tabs');
+  }
+  for(const metric of ['volume','reps','sets','duration']){
+   const tab=page.locator('#performanceTabs [data-performance-metric="'+metric+'"]');
+   await tab.click();assert.equal(await tab.getAttribute('aria-selected'),'true');
+   assert.equal(await page.locator('#sxProfileChartBars button').count(),12);
+  }
+  for(const range of ['4w','6m','3m']){
+   await page.locator('#sxProfileRange').selectOption(range);
+   assert.equal(await page.locator('#sxProfileRange').inputValue(),range);
+   assert.equal(await page.locator('#sxProfileChartBars button').count(),12);
+  }
   const originalIds=['openTrainingStats','openExerciseStats','openMeasures','openWorkoutCalendar'];
   for(const width of [320,375,390,430,768]){
    await page.setViewportSize({width,height:844});

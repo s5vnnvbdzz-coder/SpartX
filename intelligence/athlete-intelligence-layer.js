@@ -51,7 +51,11 @@ function learn(exposures,beforeMs){
   const baseline=rate(prior,controlled),current=rate(recent,controlled);
   const qualified=rows.length>=6&&programmes>=2&&recent.length===3&&prior.length>=3&&typeof last.equipment==='string'&&last.equipment.trim()!=='';
   const status=!qualified?'collect-evidence':recent.filter(x=>x.hard===true).length>=2?'review-repeated-difficulty':recent.every(controlled)&&current>baseline?'improved-recent-control':recent.every(controlled)&&current===baseline?'consistent-control':'mixed-response';
-  findings.push({cohort,goal:last.goal,name:last.name,equipment:last.equipment||null,role:last.role,day:last.day,sets:last.count,reps:last.min,targetRpe:last.target,observations:rows.length,programmes,priorCount:prior.length,recentCount:recent.length,baselineControlledPct:baseline,recentControlledPct:current,recentHardPct:rate(recent,x=>x.hard===true),lastDate:last.date,status,evidence:qualified?'cross-cycle-observational':'insufficient',advisoryOnly:true});
+  const estimates=rows.filter(x=>finite(x.estimate)&&x.estimate>0);
+  const span=estimates.length>1?(estimates.at(-1).date-estimates[0].date)/86400000:0;
+  const median=a=>{const s=a.map(x=>x.estimate).sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
+  const strengthTrend=qualified&&estimates.length>=6&&span>=14?{observations:estimates.length,changePct:Math.round((median(estimates.slice(-3))/median(estimates.slice(0,3))-1)*1000)/10,spanDays:span,descriptiveOnly:true}:null;
+  findings.push({strengthTrend,cohort,goal:last.goal,name:last.name,equipment:last.equipment||null,role:last.role,day:last.day,sets:last.count,reps:last.min,targetRpe:last.target,observations:rows.length,programmes,priorCount:prior.length,recentCount:recent.length,baselineControlledPct:baseline,recentControlledPct:current,recentHardPct:rate(recent,x=>x.hard===true),lastDate:last.date,status,evidence:qualified?'cross-cycle-observational':'insufficient',advisoryOnly:true});
  }
  findings.sort((a,b)=>b.lastDate-a.lastDate||(a.cohort<b.cohort?-1:a.cohort>b.cohort?1:0));
  return {version:'1.0.0-shadow',name:'Cognitive Optimisation & Reasoning Engine',source:'canonical-completed-history',cohorts:findings.length,observations:findings.reduce((n,x)=>n+x.observations,0),qualified:findings.filter(x=>x.evidence==='cross-cycle-observational').length,findings,shadowOnly:true,causal:false,autoApply:false};

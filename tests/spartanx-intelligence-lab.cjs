@@ -63,6 +63,10 @@ assert.equal(L.learn(rows.map((x,i)=>({...x,known:i!==5})),cutoff).qualified,0);
 assert.equal(L.learn(rows.map((x,i)=>({...x,controlled:i<3,hard:i>=3})),cutoff).findings[0].status,'review-repeated-difficulty');
 assert.throws(()=>L.learn(rows),/cutoff/);
 
+const trendRows=rows.map((x,i)=>({...x,date:origin+i*4*dayMs,estimate:100+i}));
+const trend=L.learn(trendRows,origin+30*dayMs).findings[0].strengthTrend;
+assert.equal(trend.observations,6);assert.ok(trend.changePct>0);assert.equal(trend.descriptiveOnly,true);
+assert.equal(L.learn(rows,cutoff).findings[0].strengthTrend,null);
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

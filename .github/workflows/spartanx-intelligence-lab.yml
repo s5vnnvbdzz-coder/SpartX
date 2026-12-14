@@ -1,0 +1,14 @@
+name: SpartanX Intelligence Lab
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build-core-runtime.cjs --check
+      - run: node tests/spartanx-intelligence-lab.cjs

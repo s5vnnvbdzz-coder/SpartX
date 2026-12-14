@@ -1318,6 +1318,35 @@
  // Dedicated calf coverage is not inferred from squat or deadlift.
  // Add only the missing low-fatigue dose. Vary repeated knee flexion
  // across days without replacing the fixed deadlift-day prescription.
+ // Diversify duplicated pulling/curl assistance without adding working sets
+ // or overwriting an athlete's established variation. No writes to history.
+ function varyRepeatedAssistance(slots,c,prefs,week,storage){
+  if(week<1||week>=6||!c?.id||prefs.days<3)return slots;
+  let saved,history;
+  try{saved=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;history=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];}catch(_){return slots;}
+  if(saved?.created!==c.id||!saved.optimisation||!Array.isArray(history))return slots;
+  const pairs=[['Lat Pulldown','Neutral-Grip Lat Pulldown'],['Dumbbell Curl','Hammer Curl'],['Cable Curl','Hammer Curl'],['Barbell Curl','Hammer Curl']];
+  const performed=(slot,name)=>history.some(s=>(s.exercises||[]).some(e=>{
+   const link=e.sxStrengthSizeCompanion||e.sxPowerbuildingSupport;
+   const parent=(s.exercises||[]).find(x=>x.ascensionLink)?.ascensionLink;
+   return norm(e.name)===norm(name)&&(link?.cycleId===c.id||parent?.cycleId===c.id)&&
+    (slot.lift?(link?.sourceLift||parent?.lift)===slot.lift:!parent)&&
+    (e.sets||[]).some(x=>x.done===true&&Number(x.reps)>0&&!/^(?:w|warm[\s-]*up)$/i.test(String(x.type||'')));
+  }));
+  for(const [name,alt] of pairs){
+   const rel=global.SXExerciseIntelligence?.complementaryVariant?.(name,alt);
+   if(!rel||slots.some(s=>s.exercises.some(e=>e.name===alt)))continue;
+   const entries=slots.flatMap(slot=>slot.exercises.map((e,i)=>({slot,e,i})).filter(x=>x.e.name===name));
+   if(entries.length<2)continue;
+   const chosen=entries.slice(1).find(({slot,e})=>!e.weakPointTechnique&&!e.coordinatedSecondary&&!e.protectedPrescription&&!e.equipmentId&&!performed(slot,name));
+   if(!chosen)continue;
+   const {slot,e,i}=chosen,base=dose(itemFor(alt),week,prefs.focus,slot.lift,c.id,storage);
+   if(!base)continue;
+   const replacement={...base,sets:e.sets,targetRpe:e.targetRpe,rir:e.rir,reason:base.reason+' Complementary weekly variation: '+rel.reason+'. Original exercise retained elsewhere.'};
+   Object.assign(replacement,recommend(replacement,c.id,week,storage));slot.exercises[i]=replacement;
+  }
+  return slots;
+ }
  function fiveDayCoverage(slots,c,prefs,week,storage){
   if(week<1||week>=6||prefs.days!==5||!c.lifts.includes('Back Squat')||
      (!fiveDaySBD(c,prefs)&&c.compoundTransition?.version!==1))return slots;
@@ -1349,7 +1378,7 @@
   coordinateExposures(slots,c,prefs,w,storage);
   const V=global.SXVolumeIntelligence;
   const primary=context?.primaryCounts?{backSets:0}:global.SXAscensionPrescription?.PLAN?.[w-1];
-  if(!V||!primary||w<1||w>=6)return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
+  if(!V||!primary||w<1||w>=6)return sequenceTechnical(varyRepeatedAssistance(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
   const goal=prefs.focus==='hypertrophy'?'bodybuilding':prefs.focus==='balanced'?'powerbuilding':'powerlifting';
   const count=primary.deload?3:1+primary.backSets;
   const fatigue=recentMainFatigue(c,storage);
@@ -1396,7 +1425,7 @@
    const rec=recommend(e,c.id,w,storage);
    Object.assign(e,rec,{reason:e.reason+' Weekly volume: '+why+' Planned '+info.primary+' exposure '+effective+' effective sets (heuristic range '+band.min+'–'+band.max+').'});
   }
-  return sequenceTechnical(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
+  return sequenceTechnical(varyRepeatedAssistance(protectTransitionRecovery(fiveDayCoverage(repairMuscularCoverage(slots,c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage),c,prefs,w,storage));
  }
  // CORE inherits the actual tested planner. Its phase is mapped explicitly
  // onto a classic assistance effort tier; the classic cycle is never read

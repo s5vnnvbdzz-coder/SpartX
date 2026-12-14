@@ -63,6 +63,23 @@ assert.equal(L.learn(rows.map((x,i)=>({...x,known:i!==5})),cutoff).qualified,0);
 assert.equal(L.learn(rows.map((x,i)=>({...x,controlled:i<3,hard:i>=3})),cutoff).findings[0].status,'review-repeated-difficulty');
 assert.throws(()=>L.learn(rows),/cutoff/);
 
+// Unified local evidence and assistant: no cross-athlete or prescription writes.
+const Q=require('../intelligence/core-cognitive.js');
+const working={done:true,weight:50,reps:8,rpe:8,type:'Working Set'};
+const tagged=[
+ {id:1,date:'2026-01-01',exercises:[{name:'Squat',ascensionLink:{cycleId:'classic'},sets:[working]}]},
+ {id:2,date:'2026-01-02',exercises:[{name:'Curl',programmeLink:{system:'adaptive-block',programmeId:'a',mode:'aesthetic',exerciseName:'Curl'},sets:[working]}]},
+ {id:3,date:'2026-01-03',exercises:[{name:'Bench',programmeLink:{system:'adaptive-block',programmeId:'h',mode:'hybrid',exerciseName:'Bench'},sets:[working]}]},
+ {id:4,date:'2026-01-04',cycleId:'531-a',cycleWeek:1,exercises:[{name:'Bench',sets:[working]}]}
+];
+const unifiedCutoff=Date.UTC(2026,1,1),copy=JSON.stringify(tagged),overview=Q.review(tagged,unifiedCutoff);
+assert.equal(overview.methods.filter(x=>x.sets===1).length,4);
+assert.equal(Q.review([...tagged,tagged[0]],unifiedCutoff).methods[0].sets,0);
+assert.equal(Q.review(tagged,Date.UTC(2026,0,2)).methods[1].sets,0);
+assert.match(Q.answer('show my training history',tagged,unifiedCutoff),/5\/3\/1: 1 linked sessions/);
+assert.equal(JSON.stringify(tagged),copy);
+assert.throws(()=>Q.review(tagged),/cutoff/);
+assert.match(Q.answer('research',tagged,unifiedCutoff),/review and validation/);
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

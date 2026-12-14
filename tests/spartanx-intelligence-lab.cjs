@@ -39,6 +39,30 @@ assert.equal(snapshot.outcomes.length,1);assert.equal(snapshot.outcomes[0].statu
 assert.equal(snapshot.forecast.status,'insufficient-evidence');assert.equal(snapshot.shadowOnly,true);assert.equal(JSON.stringify(history),original);
 assert.equal(L.build({core:C,programmes:[{id:p.id,goal:'bodybuilding',logs}],sessions:history,beforeMs:Date.UTC(2026,0,3),goal:'bodybuilding'}).outcomes.length,0);
 assert.equal(L.build({core:C,programmes:[{id:p.id,goal:'bodybuilding',logs:[...logs,logs[0]]}],sessions:history,beforeMs,goal:'bodybuilding'}).outcomes.length,0);
-const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
+
+// C.O.R.E. longitudinal learner — synthetic evidence; never changes prescriptions.
+assert.equal(snapshot.learning.shadowOnly,true);
+assert.equal(snapshot.learning.autoApply,false);
+assert.equal(L.summary(snapshot).learning.name,'Cognitive Optimisation & Reasoning Engine');
+const origin=Date.UTC(2026,0,1),dayMs=86400000,cutoff=origin+20*dayMs;
+const rows=Array.from({length:6},(_,i)=>({programmeId:i<3?'cycle-a':'cycle-b',week:i%3+1,date:origin+i*dayMs,goal:'powerlifting',name:'Squat',equipment:'barbell-a',role:'primary',day:'squat',count:3,min:5,target:8,known:true,recovery:false,controlled:i>=3,hard:i<3,meanKg:100+i,meanReps:5,meanRpe:i>=3?8:9.5}));
+const unchanged=JSON.stringify(rows);
+const learned=L.learn(rows,cutoff);
+assert.equal(learned.qualified,1);assert.equal(learned.findings[0].status,'improved-recent-control');
+assert.equal(learned.findings[0].baselineControlledPct,0);assert.equal(learned.findings[0].recentControlledPct,100);
+assert.equal(learned.findings[0].programmes,2);assert.equal(learned.autoApply,false);
+assert.equal(JSON.stringify(rows),unchanged);
+assert.equal(JSON.stringify(L.learn([...rows].reverse(),cutoff)),JSON.stringify(learned));
+assert.equal(L.learn(rows,origin+5*dayMs).qualified,0);
+assert.equal(L.learn(rows.map(x=>({...x,programmeId:'one',week:Math.round((x.date-origin)/dayMs)+1})),cutoff).qualified,0);
+assert.equal(L.learn(rows.map(x=>({...x,equipment:''})),cutoff).qualified,0);
+assert.equal(L.learn(rows.map((x,i)=>({...x,equipment:i<3?'a':'b'})),cutoff).qualified,0);
+assert.equal(L.learn([...rows,rows[0]],cutoff).qualified,0);
+assert.equal(L.learn(rows.map((x,i)=>({...x,recovery:i===5})),cutoff).qualified,0);
+assert.equal(L.learn(rows.map((x,i)=>({...x,known:i!==5})),cutoff).qualified,0);
+assert.equal(L.learn(rows.map((x,i)=>({...x,controlled:i<3,hard:i>=3})),cutoff).findings[0].status,'review-repeated-difficulty');
+assert.throws(()=>L.learn(rows),/cutoff/);
+
+const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

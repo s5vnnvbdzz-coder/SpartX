@@ -79,20 +79,21 @@ function plan(p,history=[]){
  const g=progress(p,history),start=g.next?.slot??g.total;
  const saved=records(p,history),logs=[...saved.values()].filter(l=>l.id<start).sort((a,b)=>a.id-b.id);
  // Reduced-demand exposures advance the programme but never drive normal overload.
- const trainingLogs=p.config.adaptivePeriodisation==='1.1'?logs.map(l=>({...l,exercises:l.exercises.filter(e=>!e.recovery)})).filter(l=>l.exercises.length):logs;
+ const trainingLogs=(p.config.adaptivePeriodisation==='1.1'||p.mode==='hybrid')?logs.map(l=>({...l,exercises:l.exercises.filter(e=>!e.recovery)})).filter(l=>l.exercises.length):logs;
  const rows=P.generate(P.clone(p.config),trainingLogs,start,p.baseline);
  // Shared evidence is derived from saved history only; never write to an active
  // cycle or infer outcomes from a planned exercise. Keep shadow-only for now.
  const layer=root.SXAthleteIntelligence;
  if(layer&&core.responseProfile){const snapshot=layer.build({core,programmes:[{id:p.id,goal:p.config.goal,logs:trainingLogs}],sessions:history,beforeMs:Date.now(),goal:p.config.goal});const summary=layer.summary(snapshot);for(const row of rows)if(row.id>=start&&row.sharedCore)row.sharedCore={...row.sharedCore,athleteEvidence:summary};}
- if(p.mode!=='aesthetic'||p.config.adaptivePeriodisation!=='1.1'||g.finished||!core.responseProfile)return rows;
+ if((p.mode!=='hybrid'&&(p.mode!=='aesthetic'||p.config.adaptivePeriodisation!=='1.1'))||g.finished||!core.responseProfile)return rows;
  const w=g.next.week,first=(w-1)*p.days;
  const completeWeeks=w>=3&&Array.from({length:2*p.days},(_,i)=>first-2*p.days+i).every(id=>saved.has(id));
- const model=core.responseProfile(history,{goal:'bodybuilding',programmeId:p.id,beforeWeek:w});
- const decision=core.phaseDecision(model,{programmeId:p.id,goal:'bodybuilding',week:w,phase:P.globalPhase(w),completeWeeks,fixedRecovery:w===12});
+ const goal=p.mode==='hybrid'?'powerbuilding':'bodybuilding';
+ const model=core.responseProfile(history,{goal,programmeId:p.id,beforeWeek:w});
+ const decision=core.phaseDecision(model,{programmeId:p.id,goal,week:w,phase:P.globalPhase(w),completeWeeks,fixedRecovery:w===12});
  // Reconstruct the same decision throughout the week from prior-week data.
  // Never modify completed slots, the persisted baseline, or a running draft.
- return rows.map(day=>{
+ const candidate=rows.map(day=>{
   if(day.week!==w||day.id<start||saved.has(day.id))return day;
   if(!['local-recovery','recovery-week'].includes(decision.action))return {...day,phaseDecision:decision};
   const full=decision.action==='recovery-week';
@@ -103,9 +104,12 @@ function plan(p,history=[]){
    const known=anchor?.actual?.every(x=>Number(x.weight)>0)?Math.min(...anchor.actual.map(x=>Number(x.weight))):null;
    const load=Number(e.weight)>0?Math.min(Number(e.weight),known??Number(e.weight)):known;
    // Do not invent a machine increment; unknown load stays athlete-selected.
-   return {...e,sets:Math.max(1,Math.ceil(e.sets*.6)),targetRpe:Math.min(6,e.targetRpe),weight:load==null?null:Number((load*.85).toFixed(1)),targetReps:parseInt(e.reps,10),phase:'Adaptive recovery',adaptiveRecovery:true,adaptiveReason:decision.reason};
+   return {...e,sets:Math.max(1,Math.ceil(e.sets*.6)),targetRpe:Math.min(6,e.targetRpe),weight:p.mode==='hybrid'?null:load==null?null:Number((load*.85).toFixed(1)),targetReps:parseInt(e.reps,10),phase:'Adaptive recovery',adaptiveRecovery:true,adaptiveReason:decision.reason};
   })};
  });
+ // Keep Hybrid strength work and protected slots fixed. Reject invalid candidates.
+ if(p.mode==='hybrid'&&P.validatePlan(candidate,p.config,start).length)return rows;
+ return candidate;
 }
 function prescribe(p,week,dayId,history=[]){
  const slot=(Number(week)-1)*p.days+Number(String(dayId).replace('day-',''))-1;

@@ -133,7 +133,7 @@ function auditWeek(sessions,options={}){
   const suggestion=volume.recommendWorkingSets({name:variants[norm(x.name)]||x.name,goal,experience:options.experience,priority:options.priority,existingSets:x.sets,weeklyExposure:Math.max(0,(exposure[x.info.primary]?.effective||0)-x.sets),remainingSlots:candidates.filter(y=>y.info.primary===x.info.primary).length,lowReadiness:options.lowReadiness===true,afterHeavyLift:dayDemand[x.dayIndex].axial>=6});
   return {day:x.day,name:x.name,currentSets:x.sets,suggestedSets:suggestion.sets,reason:suggestion.reason};
  }).filter(x=>x.currentSets!==x.suggestedSets);
- return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,exerciseIntelligence:exerciseIntelligence?.audit(days,{...options,goal})||null,advisory:true};
+ return {version:VERSION,goal,exposure,unknown,kneeFlexion,dayDemand,scheduleKnown:known,warnings,recommendations,compoundSupport:lean||goal==='bodybuilding'?null:compoundSupportAudit(days,options),exerciseIntelligence:exerciseIntelligence?.audit(days,{...options,goal})||null,advisory:true};
 }
 // Derived only from completed, linked, comparable logger records. No writes.
 function athleteModel(history=[],options={}){
@@ -229,6 +229,16 @@ function optimiseWeek(sessions,history=[],options={}){
 // Rest advice uses conservative coaching heuristics, not a physiological
 // recovery measurement. Never shorten an established interval or modify
 // an athlete override. Warm-ups retain their separate base interval.
+function restTrend(completed,prior=[],target){
+ const n=v=>v==null||v===''?NaN:Number(v),valid=s=>s?.done===true&&s.completed!==false&&/^(?:working(?: set)?|top(?: set)?(?: \d+)?|back[\s-]*(?:off|down)(?: set)?(?: \d+)?|b)$/i.test(String(s.type||'Working Set'))&&n(s.weight)>0&&Number.isInteger(n(s.reps))&&n(s.reps)>0&&n(s.rpe)>=6&&n(s.rpe)<=10;
+ const previous=Array.isArray(prior)?prior[prior.length-1]:null;
+ if(!valid(completed)||!valid(previous)||n(completed.weight)!==n(previous.weight)||n(completed.reps)!==n(previous.reps))return {delta:null,extra:0};
+ const delta=n(completed.rpe)-n(previous.rpe);
+ // A modest rise is normal; a full point at matched dose can justify
+ // a trial of longer advisory rest, not a diagnosis of fatigue.
+ const extra=delta>=2?60:delta>=1.5?30:delta>=1&&(!Number.isFinite(target)||n(completed.rpe)>=target-.5)?15:0;
+ return {delta,extra};
+}
 function restAdvice(ex={},options={}){
  const name=String(ex.name||''),key=norm(name);
  const link=ex.ascensionLink||ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.programmeLink||ex.bodybuildingLink||ex.sxAdaptiveTarget||{};
@@ -254,6 +264,15 @@ function restAdvice(ex={},options={}){
   else if(actual>=9||Number.isFinite(target)&&actual>=target+1){seconds+=primary||heavy?30:15;reasons.push('High effort or above target');}
   if((primary||heavy)&&reps>=8&&actual>=8){seconds+=15;reasons.push('Demanding higher-repetition set');}
  }
+ const trend=restTrend(completed,options.priorSets,target);
+ // Absolute effort and rapid drift can describe the same fatigue; apply
+ // the larger recommendation rather than stacking the two in full.
+ if(known&&trend.extra){
+  const absolute=actual>=9.5?(primary||heavy?60:30):actual>=9||Number.isFinite(target)&&actual>=target+1?(primary||heavy?30:15):0;
+  seconds+=Math.max(0,trend.extra-absolute);reasons.push('RPE rose '+trend.delta+' at matching load and repetitions');
+  const feedback=root.SXAthleteObservations?.adviceOutcome?.(options.history,ex,{...options,baseSeconds:base});
+  if(!recovery&&feedback?.extra===15){seconds+=15;reasons.push('Prior longer rest recommendations associated with lower RPE drift; actual rest unknown');}
+ }
  const prior=(options.priorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=8.5&&num(s.rpe)<=10);
  if(known&&!recovery&&actual>=8&&prior.length>=2){seconds+=15;reasons.push('Accumulated difficult sets');}
  const sessionHard=(options.sessionPriorSets||[]).filter(s=>s?.done===true&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&num(s.rpe)>=9&&num(s.rpe)<=10).length;
@@ -269,12 +288,47 @@ const METHODOLOGY=Object.freeze({
  powerbuilding:Object.freeze({goal:'powerbuilding',specificity:2,coverage:2,overlap:2.5,peak:false})
 });
 function methodology(goal){return Object.hasOwn(METHODOLOGY,goal)?METHODOLOGY[goal]:null;}
+// Compound support is a separate view of programmed exposure; it does not
+// assume that an isometric contribution equals direct hypertrophy work.
+function compoundSupportAudit(sessions=[],options={}){
+ const canonical=x=>({squat:'Back Squat',backsquat:'Back Squat',benchpress:'Bench Press',deadlift:'Deadlift',conventionaldeadlift:'Deadlift',overheadpress:'Overhead Press',ohp:'Overhead Press'})[norm(x)]||null;
+ const targets={
+  'Back Squat':{key:'squat',muscles:['Quads','Glutes','Core']},
+  'Bench Press':{key:'bench',muscles:['Chest','Triceps','Upper Back']},
+  'Deadlift':{key:'deadlift',muscles:['Hamstrings','Glutes','Lower Back','Upper Back','Forearms']},
+  'Overhead Press':{key:'overheadPress',muscles:['Shoulders','Triceps','Upper Back']}
+ };
+ const rows=(Array.isArray(sessions)?sessions:[]).flatMap(day=>(day.exercises||[]).map(e=>({e,day:day.id??day.name??day.title??null})));
+ const primary=e=>e.role==='primary'||e.compound===true&&!e.secondary;
+ const selected=Array.isArray(options.requiredLifts)?options.requiredLifts:rows.filter(x=>primary(x.e)).map(x=>x.e.name);
+ const lifts=[...new Set(selected.map(canonical).filter(Boolean))],unknown=new Set(),total=Object.create(null),support=Object.create(null),assistance=[];
+ const empty=()=>({primary:0,secondary:0,stabilising:0});
+ const add=(obj,role,count)=>{const m=role.group;if(!obj[m])obj[m]=empty();if(Object.hasOwn(obj[m],role.role))obj[m][role.role]+=count;};
+ for(const {e,day} of rows){
+  const count=Array.isArray(e.sets)?e.sets.filter(s=>s&&!/^(?:w\d*|warm[\s-]*up(?: set)?|cardio|excluded)$/i.test(String(s.type||''))).length:Number.isInteger(e.sets)&&e.sets>0?e.sets:0;
+  if(!count)continue;
+  const roles=regionalRegistry()?.regionalRoles(e.name)||[],info=exerciseIntelligence?.get(e.name);
+  if(!roles.length)unknown.add(String(e.name||'Unknown'));
+  for(const role of roles){add(total,role,count);if(!primary(e))add(support,role,count);}
+  if(!primary(e)&&info)assistance.push({name:e.name,day,sets:count,specificity:info.specificity||{}});
+ }
+ const reports=lifts.map(lift=>{
+  const t=targets[lift],muscles=t.muscles.map(m=>({muscle:m,total:total[m]||empty(),assistance:support[m]||empty()}));
+  const missing=muscles.filter(x=>!Object.values(x.total).some(v=>v>0)).map(x=>x.muscle);
+  const movements=assistance.filter(x=>Number(x.specificity[t.key])>=2).map(x=>({name:x.name,day:x.day,sets:x.sets,specificity:x.specificity[t.key]}));
+  return {lift,muscles,missing,movements};
+ });
+ // These are review priorities, not hard quotas. Unknown profiles must
+ // not create artificial penalties or encourage unnecessary assistance.
+ return {lifts:reports,unknown:[...unknown],penalty:unknown.size?0:reports.reduce((sum,r)=>sum+r.missing.length,0),heuristic:true,advisory:true};
+}
+
 function fatigueAudit(sessions=[],options={}){
  const planned=options.mode!=='completed',unknown=[],missingEffort=[];
  const round=n=>Math.round(n*100)/100;
  const add=(out,key,value)=>{out[key]=(out[key]||0)+value;};
  const days=(Array.isArray(sessions)?sessions:[]).map((day,i)=>{
-  const muscles=Object.create(null),patterns=Object.create(null);let axial=0,total=0;
+  const muscles=Object.create(null),patterns=Object.create(null),shared={hinge:0,press:0,grip:0};let axial=0,total=0;
   for(const ex of day.exercises||[]){
    const info=profile(ex.name),sets=Array.isArray(ex.sets)?ex.sets.filter(s=>s&&!/^(?:w|warm[\s-]*up|cardio)$/i.test(String(s.type||''))&&(planned||s.done===true)):planned&&Number.isInteger(ex.sets)&&ex.sets>0?Array.from({length:Math.min(30,ex.sets)},()=>({})): [];
    if(!sets.length)continue;
@@ -288,8 +342,12 @@ function fatigueAudit(sessions=[],options={}){
    for(const m of direct)add(muscles,m,effort);
    for(const m of new Set(info.secondary||[]))if(!direct.has(m))add(muscles,m,effort*.5);
    add(patterns,info.pattern||'unclassified',effort);axial+=Math.max(0,Number(info.axial)||0)*effort;total+=effort;
+   const p=exerciseIntelligence?.get(ex.name),movement=String(p?.pattern||'');
+   if(/^(?:hinge|deadlift)$/.test(movement))shared.hinge+=effort;
+   if(/^(?:horizontal-press|incline-press|vertical-press|press-isometric|dip)$/.test(movement))shared.press+=effort;
+   if([...(p?.primary||[]),...(p?.secondary||[])].some(m=>/^(?:grip|forearms|forearm flexors)$/i.test(m)))shared.grip+=effort;
   }
-  return {day:day.name||day.title||String(i+1),offset:options.dayOffsets?.[i]??null,muscles,patterns,axial,total};
+  return {day:day.name||day.title||String(i+1),offset:options.dayOffsets?.[i]??null,muscles,patterns,shared,axial,total};
  });
  const offsets=days.map(d=>d.offset),known=offsets.every(Number.isFinite)&&new Set(offsets).size===offsets.length;
  const pairs=[];let penalty=0;
@@ -300,8 +358,9 @@ function fatigueAudit(sessions=[],options={}){
   // Distinct dimensions describe the same workload; max avoids adding muscle and pattern overlap twice.
   const muscular=overlap(a.muscles,b.muscles),movement=overlap(a.patterns,b.patterns);
   const axial=Math.max(0,Math.min(a.axial,b.axial)-4)/2;
-  const cost=Math.max(muscular,movement,axial)*(gap===1?1:.35);
-  if(cost>0)pairs.push({from:a.day,to:b.day,gap,muscular:round(muscular),movement:round(movement),axial:round(axial),cost:round(cost)});
+  const shared=Math.max(Math.max(0,Math.min(a.shared.hinge,b.shared.hinge)-2),Math.max(0,Math.min(a.shared.press,b.shared.press)-2),.5*Math.max(0,Math.min(a.shared.grip,b.shared.grip)-2));
+  const cost=Math.max(muscular,movement,axial,shared)*(gap<=1?1:.35);
+  if(cost>0)pairs.push({from:a.day,to:b.day,gap,muscular:round(muscular),movement:round(movement),axial:round(axial),shared:round(shared),cost:round(cost)});
   penalty+=cost;
  }
  return {mode:planned?'planned':'completed',days,pairs,penalty:round(penalty),scheduleKnown:known,unknown,missingEffort,heuristic:true,advisory:true};
@@ -370,6 +429,12 @@ function phaseDecision(model,options={}){
  const muscles=[...new Set(flags.map(x=>x.muscle).filter(Boolean))];
  const reason=flags.length? 'Repeated high effort or missed repetitions in comparable exposures across two completed weeks.':'No repeated difficulty across the last two comparable weeks.';
  if(goal==='powerlifting')return {...base,action:flags.length?'review-strength-phase':'maintain',flags:flags.map(x=>x.name),muscles,reason:reason+' Preserve classic loading and review readiness before the next phase.'};
+ if(goal==='powerbuilding'&&flags.length){
+  // Hybrid training must protect primary strength work before changing
+  // assistance. A phase recommendation remains advisory.
+  if(flags.some(x=>x.role==='primary'||x.role==='secondary'))return {...base,action:'review-strength-phase',flags:flags.map(x=>x.name),muscles,reason:reason+' Review compound readiness and assistance overlap before changing strength progression.'};
+  return {...base,action:muscles.length?'local-recovery':'maintain',muscles,flags:flags.map(x=>x.name),reason:reason+' Review local assistance dose; protect primary lift prescriptions.'};
+ }
  if(goal==='bodybuilding'&&flags.length){
   const broad=muscles.length>=3&&flags.length>=3&&flags.length/current.length>=.4;
   return {...base,action:broad?'recovery-week':muscles.length?'local-recovery':'maintain',muscles,flags:flags.map(x=>x.name),reason};
@@ -396,6 +461,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- methodology,responseProfile,phaseDecision,fatigueAudit,restAdvice,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ methodology,responseProfile,phaseDecision,fatigueAudit,compoundSupportAudit,restAdvice,restTrend,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

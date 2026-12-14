@@ -120,6 +120,25 @@ function register(profile){
  const key=normal(profile.name);if(registry.has(key))throw Error('Profile already exists.');
  registry.set(key,Object.freeze(JSON.parse(JSON.stringify(profile))));return get(profile.name);
 }
+
+// Complementary variants share a movement objective, but are not identical
+// performance measures. These rationales are anatomy/coaching heuristics.
+const complementaryPairs=Object.freeze([
+ ['Seated Leg Curl','Lying Leg Curl','Different hip position during knee flexion'],
+ ['Dumbbell Curl','Preacher Curl','Different upper-arm support and position'],
+ ['Dumbbell Curl','Hammer Curl','Neutral versus supinated elbow flexion'],
+ ['Preacher Curl','Hammer Curl','Neutral versus supinated elbow flexion'],
+ ['Cable Curl','Hammer Curl','Neutral versus supinated elbow flexion'],
+ ['Lat Pulldown','Neutral-Grip Lat Pulldown','Different grip during vertical pulling']
+]);
+function complementaryVariant(name,alternative){
+ const x=get(name),y=get(alternative);
+ if(!x||!y||x.pattern!==y.pattern)return null;
+ const pair=complementaryPairs.find(([a,b])=>normal(a)===normal(x.name)&&normal(b)===normal(y.name)||normal(b)===normal(x.name)&&normal(a)===normal(y.name));
+ if(!pair)return null;
+ return {from:x.name,to:y.name,reason:pair[2],samePattern:true,independentProgression:true,heuristic:true};
+}
+
 function relationship(a,b){
  const x=get(a),y=get(b);if(!x||!y)return {known:false};
  const shared=x.primary.filter(m=>y.primary.includes(m));
@@ -145,6 +164,6 @@ function audit(sessions=[],options={}){
  if(known&&!options.recovery)for(let i=0;i<demand.length;i++)for(let j=0;j<demand.length;j++)if((dow[days[j]]-dow[days[i]]+7)%7===1&&demand[i].axial>=15&&demand[j].axial>=15)issues.push({code:'adjacent-axial',day:demand[i].day+' / '+demand[j].day,message:'Review adjacent demanding trunk workloads.',advisory:true});
  return {version:VERSION,goal:options.goal||'unspecified',issues,unknown:[...unknown],demand,scheduleKnown:known,heuristic:true};
 }
-const api=Object.freeze({VERSION,EVIDENCE,coachingPrinciples:Object.freeze(['rp','nippard','wolf','teo']),BAND:Object.freeze(BAND),get,isBand,register,relationship,audit,list:()=>[...registry.values()],coverage:names=>({missing:names.filter(n=>!get(n)),covered:names.filter(n=>!!get(n)).length})});
+const api=Object.freeze({VERSION,EVIDENCE,coachingPrinciples:Object.freeze(['rp','nippard','wolf','teo']),BAND:Object.freeze(BAND),get,isBand,register,relationship,complementaryVariant,audit,list:()=>[...registry.values()],coverage:names=>({missing:names.filter(n=>!get(n)),covered:names.filter(n=>!!get(n)).length})});
 root.SXExerciseIntelligence=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

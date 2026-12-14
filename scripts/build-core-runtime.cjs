@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const sources=[
   ["intelligence/muscle-library.js","SXMuscleLibrary"],
@@ -63,4 +63,6 @@ const sources=[
 const banner="/* CORE 0.4.0 browser runtime. Generated from authoritative source modules; do not edit. */\n";
 const out=path.join(root,'assets/core/core-runtime-0.4.0.js');
 const body=banner+sources.map(([p,g])=>'/* '+p+' */\nif(!window.'+g+'){\n'+fs.readFileSync(path.join(root,p),'utf8').trimEnd()+'\n}\n').join('');
+// Reject malformed JavaScript before browser tests or release.
+new vm.Script(body,{filename:out});
 if(process.argv.includes('--check')){if(fs.readFileSync(out,'utf8')!==body)throw Error('CORE runtime drift: regenerate before release');console.log('CORE runtime matches original source files');}else fs.writeFileSync(out,body);

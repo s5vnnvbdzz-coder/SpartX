@@ -49,13 +49,17 @@ function create(o){
 }
 const valid=s=>s?.done===true&&s.weight!==''&&Number(s.weight)>0&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0&&!/^warm[\s-]*up$/i.test(s.type||'');
 const same=(e,p,slot)=>{const l=e?.programmeLink;return l?.system==='adaptive-block'&&l.programmeId===p.id&&Number(l.slot)===slot;};
+function decisionLink(value,slot){
+ if(!value||!['recovery','volume','hold','plateau','phase-recovery'].includes(value.kind)||!Number.isInteger(value.anchor)||value.anchor<0||value.anchor>=slot)return null;
+ return {kind:value.kind,anchor:value.anchor,reason:String(value.reason||'').slice(0,300)};
+}
 function record(p,slot,session){
  const linked=(session.exercises||[]).filter(e=>same(e,p,slot));
  const expected=linked[0]?.programmeLink?.expected;
  if(!Array.isArray(expected)||!expected.length||!expected.every(x=>linked.some(e=>e.name===x.name&&e.programmeLink.exerciseName===x.name&&(e.sets||[]).filter(valid).length>=x.count)))return null;
- return {id:slot,week:Math.floor(slot/p.days)+1,completedAt:session.date,exercises:expected.map(x=>{
+ return {id:slot,week:Math.floor(slot/p.days)+1,day:slot%p.days+1,completedAt:session.date,exercises:expected.map(x=>{
   const e=linked.find(e=>e.name===x.name&&e.programmeLink.exerciseName===x.name&&(e.sets||[]).filter(valid).length>=x.count),l=e.programmeLink;
-  return {name:l.coreName,compound:l.role!=='assistance',secondary:l.role==='secondary',sets:l.plannedSets,reps:String(l.repsMin)+'–'+String(l.repsMax),targetReps:l.prescribedReps||l.repsMin,targetRpe:l.targetRpe,weight:l.prescribedKg||null,phase:l.phase,recovery:l.recovery===true,experience:p.config.experience,equipmentId:e.equipmentId||'',actual:e.sets.filter(valid).map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe===''||s.rpe==null?null:Number(s.rpe)}))};
+  return {name:l.coreName,compound:l.role!=='assistance',secondary:l.role==='secondary',sets:l.plannedSets,reps:String(l.repsMin)+'–'+String(l.repsMax),targetReps:l.prescribedReps||l.repsMin,targetRpe:l.targetRpe,weight:l.prescribedKg||null,phase:l.phase,recovery:l.recovery===true,experience:p.config.experience,equipmentId:e.equipmentId||'',coreDecision:decisionLink(l.coreDecision,slot),actual:e.sets.filter(valid).map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe===''||s.rpe==null?null:Number(s.rpe)}))};
  })};
 }
 function records(p,history=[]){
@@ -77,6 +81,10 @@ function plan(p,history=[]){
  // Reduced-demand exposures advance the programme but never drive normal overload.
  const trainingLogs=p.config.adaptivePeriodisation==='1.1'?logs.map(l=>({...l,exercises:l.exercises.filter(e=>!e.recovery)})).filter(l=>l.exercises.length):logs;
  const rows=P.generate(P.clone(p.config),trainingLogs,start,p.baseline);
+ // Shared evidence is derived from saved history only; never write to an active
+ // cycle or infer outcomes from a planned exercise. Keep shadow-only for now.
+ const layer=root.SXAthleteIntelligence;
+ if(layer&&core.responseProfile){const snapshot=layer.build({core,programmes:[{id:p.id,goal:p.config.goal,logs:trainingLogs}],sessions:history,beforeMs:Date.now(),goal:p.config.goal});const summary=layer.summary(snapshot);for(const row of rows)if(row.id>=start&&row.sharedCore)row.sharedCore={...row.sharedCore,athleteEvidence:summary};}
  if(p.mode!=='aesthetic'||p.config.adaptivePeriodisation!=='1.1'||g.finished||!core.responseProfile)return rows;
  const w=g.next.week,first=(w-1)*p.days;
  const completeWeeks=w>=3&&Array.from({length:2*p.days},(_,i)=>first-2*p.days+i).every(id=>saved.has(id));
@@ -110,7 +118,7 @@ function logger(p,day){
  return day.exercises.map((e,i)=>{
   const name=canonical(e.name),role=expected[i].role,range=String(e.reps).split(/[–-]/).map(Number),min=range[0],max=range[1]||min,reps=Number(e.targetReps)||min,weight=Number(e.weight)>0?Number(e.weight):'';
   const warm=e.compound&&weight>=40?core.warmup(name,weight,{effortWeek:Math.min(5,day.week),recovery:day.recovery,step:2.5,oneRM:p.config.lifts[e.name]?.max}).filter(s=>s.weight>=20&&s.weight<weight).map(s=>({weight:String(s.weight),reps:String(s.reps),rpe:'',type:'Warm-up',done:false})):[];
-  return {name,rest:e.compound?180:120,notes:label(p.mode)+' · '+day.phase+' · Week '+day.week+' · '+e.reps+' reps · Target RPE '+e.targetRpe+' · '+(e.adaptiveReason||'Select a suitable load at target effort.'),programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,slot:day.slot,dayId:day.id,week:day.week,exerciseName:name,coreName:e.name,role,lift:e.compound?name:null,expected,plannedSets:e.sets,repsMin:min,repsMax:max,targetRpe:e.targetRpe,prescribedKg:weight,prescribedReps:reps,phase:e.phase,recovery:day.recovery||e.adaptiveRecovery===true,adaptive:role==='assistance'&&!day.recovery&&!e.adaptiveRecovery},sets:[...warm,...Array.from({length:e.sets},()=>({weight:String(weight),reps:String(reps),rpe:'',type:'Working Set',done:false}))]};
+  return {name,rest:e.compound?180:120,notes:label(p.mode)+' · '+day.phase+' · Week '+day.week+' · '+e.reps+' reps · Target RPE '+e.targetRpe+' · '+(e.adaptiveReason||'Select a suitable load at target effort.'),programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,slot:day.slot,dayId:day.id,week:day.week,exerciseName:name,coreName:e.name,role,lift:e.compound?name:null,expected,plannedSets:e.sets,repsMin:min,repsMax:max,targetRpe:e.targetRpe,prescribedKg:weight,prescribedReps:reps,phase:e.phase,coreDecision:decisionLink(e.coreDecision,day.slot),recovery:day.recovery||e.adaptiveRecovery===true,adaptive:role==='assistance'&&!day.recovery&&!e.adaptiveRecovery},sets:[...warm,...Array.from({length:e.sets},()=>({weight:String(weight),reps:String(reps),rpe:'',type:'Working Set',done:false}))]};
  });
 }
 root.SXPhysiqueProgrammes=Object.freeze({KEY,label,read,save,active,find,create,progress,plan,prescribe,logger,records,canonical,priorArchitecture});

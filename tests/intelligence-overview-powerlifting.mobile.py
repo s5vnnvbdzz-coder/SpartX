@@ -156,5 +156,36 @@ try:
  run("document.querySelector('.bottom-nav [data-tab=intelligence]').click()")
  assert run("return !document.getElementById('sxInsightsEmpty').hidden && document.getElementById('sxRecommendationsDetails').hidden")
  print('PASS empty history filters and preserved access to analysis',flush=True)
+ # Use real canonical programme-linked fixtures and ensure predictive
+ # output is isolated when switching between connected, demo and import.
+ run("""
+  const sessions=Array.from({length:9},(_,i)=>({id:'predictive-536-'+i,
+    date:new Date(Date.now()-(64-i*7)*86400000).toISOString(),name:'Matched strength',
+    exercises:[{name:'Bench Press',equipmentId:'fixture-barbell-536',
+      programmeLink:{system:'adaptive-block',programmeId:i<5?'predictive-a':'predictive-b',
+      week:i<5?i+1:i-4,dayId:'day-1',exerciseName:'Bench Press',role:'primary',
+      mode:'hybrid',plannedSets:3,repsMin:5,prescribedReps:5,targetRpe:8},
+      sets:Array.from({length:3},()=>({type:'Working Set',weight:100+i,reps:5,rpe:8,done:true}))}]}));
+  localStorage.setItem('spartx_db',JSON.stringify({sessions}));
+  localStorage.setItem('spartx_draft_v1',JSON.stringify({version:1,sessionActive:false,marker:'protected-536'}));
+ """)
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=intelligence')
+ wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').textContent.includes('fixture-barbell-536')"))
+ saved=run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")
+ assert run("return !document.getElementById('sxPredictiveIntelligence').hidden && document.getElementById('sxPredictiveIntelligence').textContent.includes('historical-error band')")
+ run("document.getElementById('openSource').click();document.getElementById('applyDemo').click()")
+ wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').hidden && !document.getElementById('sxPredictiveIntelligence').textContent"))
+ run("""
+  document.getElementById('openSource').click();
+  const data=[{id:'import-only',date:new Date(Date.now()-86400000).toISOString(),name:'Imported workout',exercises:[{name:'Bench Press',sets:[{type:'Working Set',weight:65,reps:8,rpe:8,done:true}]}]}];
+  const input=document.getElementById('importInput'),transfer=new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(data)],'import.json',{type:'application/json'}));input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+ """)
+ wait.until(lambda _:run("return document.getElementById('modePill').textContent.includes('LOCAL IMPORT')"))
+ assert run("return document.getElementById('sxPredictiveIntelligence').hidden && !document.getElementById('sxPredictiveIntelligence').textContent")
+ run("document.getElementById('openSource').click();document.getElementById('connectSpartanX').click();document.querySelector('.bottom-nav [data-tab=intelligence]').click()")
+ wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').textContent.includes('fixture-barbell-536')"))
+ assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
+ print('PASS predictive connected evidence, demo/import isolation and unchanged saved history/draft',flush=True)
 finally:
  driver.quit()

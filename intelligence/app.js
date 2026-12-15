@@ -491,6 +491,25 @@
      '<h3>Validation</h3>'+(report.issues.length?report.issues.map(x=>'<p>'+escapeHtml(x)+'</p>').join(''):'<p>No issues in the dedicated coverage and compound-count checks.</p>')+
      '<p>Scores are provisional coaching heuristics, not measured recovery or expected strength gains.</p>';
   }
+  function renderPredictive(){
+    const host=$('sxPredictiveIntelligence');if(!host)return;
+    // Use canonical, locally stored history only for the connected athlete;
+    // never mix imported/demo records with the saved athlete's evidence.
+    if(state.source!=='spartanx'){host.hidden=true;host.textContent='';return;}
+    host.hidden=false;
+    try{
+      const source=Bridge.read();
+      const model=window.SXAthleteIntelligence?.build({core:window.SXCore,sessions:source.canonicalHistory||[],beforeMs:Date.now()});
+      if(!model)throw Error('Predictive layer unavailable');
+      const p=model.predictive,esc=escapeHtml;
+      const row=(title,copy)=>'<p><strong>'+esc(title)+'</strong><br>'+esc(copy)+'</p>';
+      host.innerHTML='<h3>Predictive athlete intelligence</h3><p class="small-copy">Matched completed exposures only. Estimates are not tested 1RMs, measured readiness or muscle growth.</p>'+
+        '<h4>Strength &amp; plateau</h4>'+(p.strength.slice(0,6).map(x=>row(x.name+' · '+x.equipment,fmtKg(x.next)+' next comparable e1RM · historical-error band '+fmtKg(x.low)+'–'+fmtKg(x.high)+' · '+x.recommendation)).join('')||'<p>Collect at least six matched strength exposures over three weeks with recorded effort and equipment.</p>')+
+        '<h4>Fatigue &amp; recovery review</h4>'+(p.fatigue.filter(x=>x.recentHard>=2).slice(0,6).map(x=>row(x.name+' · '+x.recentHard+'/3 high-effort exposures',x.recommendation)).join('')||'<p>No qualified repeated high-effort signal; recovery remains unmeasured.</p>')+
+        '<h4>Recovery spacing &amp; overlap</h4>'+(p.recovery.slice(0,4).map(x=>row(x.name+' · '+x.shortPairs+' short / '+x.longPairs+' longer matched intervals',x.recommendation)).join('')||'<p>Not enough matched intervals for a spacing comparison.</p>')+p.overlap.slice(0,4).map(x=>row(x.muscle+' · '+x.linkedSets+' linked sets across '+x.days+' days',x.recommendation)).join('')+
+        '<h4>Exercise effectiveness</h4>'+(p.effectiveness.slice(0,6).map(x=>row(x.name+' · '+x.status,x.observations+' matched exposures · '+formatPct(x.loadChangePct)+' load change · '+x.recommendation)).join('')||'<p>Collect comparable assistance history across at least two programmes.</p>');
+    }catch(_){host.textContent='Predictive evidence unavailable; saved workouts are unchanged.';}
+  }
   function renderIntelligence(){
     const stats=state.analysis.strength;
     const names=core.filter(name=>stats[name].records.length>0);
@@ -522,6 +541,7 @@
      window.SXScientificPanels?.render?.('sxScientificVolume',{demo:state.source==='demo',experience:'intermediate'});
     window.SXDecisionPanels?.intelligence?.('sxDecisionIntelligence',{mode:state.source});
     renderCoreArchitecture();
+    renderPredictive();
   }
   function renderAll(){
     if(!state.profile)return;

@@ -15,7 +15,7 @@
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=530" defer></script>
   <script src="./engine.js?v=512" defer></script>
-  <script src="./bridge.js?v=491" defer></script>
+  <script src="./bridge.js?v=536" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
   <script src="../assets/bodybuilding/programme-model.js?v=5" defer></script>
@@ -28,7 +28,7 @@
   <script src="../assets/science/volume-intelligence.js?v=514" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="../assets/core/core-runtime-0.4.0.js?v=531" defer></script>
+  <script src="../assets/core/core-runtime-0.4.0.js?v=534" defer></script>
   <script>
   // A missing or incompatible script must not leave the dashboard stuck
   // on its initial loading text. This does not read or write workout data.
@@ -42,7 +42,8 @@
     },3500);
   });
   </script>
-  <script src="./app.js?v=530" defer></script>
+  <script src="./athlete-intelligence-layer.js?v=536" defer></script>
+  <script src="./app.js?v=536" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -205,7 +206,7 @@
 
       <section class="page" id="intelligencePage" data-page="intelligence" hidden>
         <p id="sxInsightsEmpty" class="sx-intel-empty" hidden>No saved workouts in this range. Programme analysis remains available below.</p>
-        <div id="sxInsightsSummary" class="sx-intel-insight-summary" aria-live="polite"></div>
+        <div id="sxInsightsSummary" class="sx-intel-insight-summary" aria-live="polite"></div><article class="panel" id="sxPredictiveIntelligence" hidden></article>
         <details class="sx-intel-compact-details"><summary>Athlete response &amp; RPE</summary><div class="sx-intel-deep-body"><article class="panel" id="sxAdaptiveIntelligence" aria-label="Athlete response, live RPE and weekly scheduling intelligence"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Fatigue &amp; workload</summary><div class="sx-intel-deep-body"><article class="panel" id="sxScientificVolume" aria-label="Unified programme workload and science-informed working sets"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Programme decisions</summary><div class="sx-intel-deep-body"><article class="panel sx-decision-intelligence-host" id="sxDecisionIntelligence" aria-label="AscensionX and Bodybuilding programme decision analysis"></article></div></details>

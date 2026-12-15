@@ -67,6 +67,75 @@ const trendRows=rows.map((x,i)=>({...x,date:origin+i*4*dayMs,estimate:100+i}));
 const trend=L.learn(trendRows,origin+30*dayMs).findings[0].strengthTrend;
 assert.equal(trend.observations,6);assert.ok(trend.changePct>0);assert.equal(trend.descriptiveOnly,true);
 assert.equal(L.learn(rows,cutoff).findings[0].strengthTrend,null);
+// Predictive evidence is deterministic, chronological and equipment-specific.
+const predRows=Array.from({length:9},(_,i)=>({...rows[i%6],programmeId:i<5?'a':'b',week:i<5?i+1:i-4,date:origin+i*7*dayMs,estimate:100+i,meanKg:90+i,meanRpe:8,controlled:true,hard:false}));
+const predictCutoff=origin+65*dayMs,prior=JSON.stringify(predRows);
+const pred=L.predictive(predRows,predictCutoff);
+assert.equal(pred.strength.length,1);assert.equal(pred.strength[0].method,'bounded-trend');
+assert.ok(pred.strength[0].low<=pred.strength[0].next&&pred.strength[0].high>=pred.strength[0].next);
+assert.equal(JSON.stringify(predRows),prior);
+assert.equal(JSON.stringify(L.predictive([...predRows].reverse(),predictCutoff)),JSON.stringify(pred));
+assert.equal(L.predictive(predRows.map(x=>({...x,equipment:''})),predictCutoff).strength.length,0);
+assert.equal(L.predictive(predRows,predRows[4].date).strength.length,0);
+assert.equal(L.predictive(predRows.map(x=>({...x,estimate:100})),predictCutoff).strength[0].plateau,true);
+assert.equal(L.predictive(predRows.map(x=>({...x,hard:true,controlled:false})),predictCutoff).fatigue[0].recentHard,3);
+const eff=L.predictive(predRows.map(x=>({...x,role:'assistance'})),predictCutoff);
+assert.equal(eff.effectiveness[0].status,'improving-at-comparable-effort');
+assert.equal(eff.strength.length,0);
+assert.equal(L.predictive(predRows.map(x=>({...x,role:'assistance',programmeId:'one',week:Math.round((x.date-origin)/dayMs)+1})),predictCutoff).effectiveness.length,0);
+assert.throws(()=>L.predictive(predRows),/cutoff/);
+const gaps=[0,1,5,6,10,11,15,16,20],recoveryRows=predRows.map((x,i)=>({...x,date:origin+gaps[i]*dayMs,meanKg:100,meanReps:5,hard:i%2===1,muscle:'Quads'}));
+const recover=L.predictive(recoveryRows,origin+21*dayMs);
+assert.equal(recover.recovery[0].shortPairs,4);assert.equal(recover.recovery[0].longPairs,4);
+assert.equal(recover.recovery[0].shortHardPct,100);assert.equal(recover.recovery[0].longHardPct,0);
+const hybrid=M.create({mode:'hybrid',days:3,experience:'intermediate',lifts:{'Bench Press':{active:true,max:160}}});
+assert.equal(hybrid.config.corePolicyVersion,'1.0');assert.equal(P.validatePlan(M.plan(hybrid,[]),hybrid.config,0).length,0);
+// Exercise the actual native recovery policy on a generated, valid HybridX
+// week with two complete synthetic prior weeks of matched prescriptions.
+let trial=null;
+for(const days of [3,4,5]){
+ if(trial)break;
+ const hp=M.create({mode:'hybrid',days,experience:'advanced',lifts:{'Bench Press':{active:true,max:160}}});
+ const upcoming=hp.baseline.filter(d=>d.week===3);
+ for(const session of upcoming){
+  if(trial)break;
+  for(const e of session.exercises){
+   if(e.compound||e.protectedPrescription||e.calibration||e.sets<3)continue;
+   const logs=[1,2].flatMap(week=>upcoming.map(d=>({id:(week-1)*days+d.day-1,day:d.day,week,completedAt:new Date(origin+((week-1)*7+d.day)*dayMs).toISOString(),exercises:d.exercises.map(x=>({...P.clone(x),actual:Array.from({length:x.sets},()=>({weight:Number(x.weight)>0?Number(x.weight):40,reps:Number(x.targetReps)||parseInt(x.reps,10),rpe:d.day===session.day&&x.name===e.name?9.5:Math.min(8,Number(x.targetRpe)),done:true}))}))})));
+   const next=P.clone(upcoming),before=JSON.stringify(upcoming),savedLogs=JSON.stringify(logs);
+   const decision=P.phaseAdjustment(next,hp.config,logs,2*days,null,3);
+   if(!decision.changes.length)continue;
+   assert.equal(decision.action,'local-recovery');
+   assert.equal(JSON.stringify(upcoming),before);assert.equal(JSON.stringify(logs),savedLogs);
+   assert(decision.changes.length<=2);
+   for(let i=0;i<next.length;i++)for(let j=0;j<next[i].exercises.length;j++){
+    const old=upcoming[i].exercises[j],now=next[i].exercises[j];
+    if(old.compound||old.protectedPrescription)assert.equal(JSON.stringify(now),JSON.stringify(old));
+    if(JSON.stringify(old)!==JSON.stringify(now)){assert.equal(now.sets,old.sets-1);assert.equal(now.coreDecision.kind,'phase-recovery');assert.equal(now.weight,old.weight);assert.equal(now.targetRpe,old.targetRpe);}
+   }
+   const plan=hp.baseline.map(d=>next.find(x=>x.id===d.id)||d);
+   assert.equal(P.validatePlan(plan,hp.config,0).length,0);
+   for(const [history,start,locked] of [[logs.slice(1),2*days,null],[logs,2*days+1,null],[logs,2*days,upcoming[0]]]){
+    const protectedWeek=P.clone(upcoming);
+    assert.equal(P.phaseAdjustment(protectedWeek,hp.config,history,start,locked,3).changes.length,0);
+    assert.equal(JSON.stringify(protectedWeek),before);
+   }
+   // The standard generator must preserve completed and explicitly locked slots.
+   const lock=P.clone(hp.baseline[2*days]);
+   const regenerated=P.generate(P.clone(hp.config),logs,2*days,hp.baseline,lock);
+   assert.equal(JSON.stringify(regenerated.slice(0,2*days)),JSON.stringify(hp.baseline.slice(0,2*days)));
+   assert.equal(JSON.stringify(regenerated[2*days]),JSON.stringify(lock));
+   trial={exercise:e.name,days,changes:decision.changes.length};break;
+  }
+ }
+}
+assert.ok(trial,'At least one generated HybridX configuration must apply native bounded assistance recovery');
+console.log('Native HybridX recovery and protected slots:',JSON.stringify(trial));
+// Verify root and Intelligence entry points are version-aligned.
+const rootHtml=fs.readFileSync(path.join(root,'index.html'),'utf8'),intelHtml=fs.readFileSync(path.join(root,'intelligence/index.html'),'utf8'),worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+assert(rootHtml.includes('const BUILD=536;')&&rootHtml.includes('sw.js?v=536')&&worker.includes('spartanx-v536'));
+for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
+assert(intelHtml.includes('app.js?v=536')&&intelHtml.includes('bridge.js?v=536'));
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

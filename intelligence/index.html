@@ -43,7 +43,8 @@
   });
   </script>
   <script src="./athlete-intelligence-layer.js?v=536" defer></script>
-  <script src="./app.js?v=536" defer></script>
+  <script src="../assets/core/goal-intelligence.js?v=537" defer></script>
+  <script src="./app.js?v=537" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -166,6 +167,7 @@
             <div class="goal-progress"><div id="goalBar"></div></div>
             <p id="goalExplanation" class="small-copy"></p>
             <form id="goalForm" class="goal-form"><label for="goalInput">EDIT YOUR TARGET (KG)</label><div class="inline-form"><input type="text" id="goalInput" required inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="goalStatus" aria-label="Strength target in kilograms"><button type="submit">SAVE GOAL</button></div><div id="goalStatus" class="goal-status" role="status" aria-live="polite"></div></form>
+            <details class="sx-intel-method-note" id="sxGoalMilestones"><summary>CORE · Strength goal milestones</summary><div id="sxGoalMilestonesContent"></div></details>
             <details class="sx-intel-method-note"><summary>About estimated strength</summary><p>Estimated from saved top sets, not a verified competition lift.</p></details>
           </article>
         </div>

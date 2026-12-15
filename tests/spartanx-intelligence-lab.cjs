@@ -136,6 +136,22 @@ const rootHtml=fs.readFileSync(path.join(root,'index.html'),'utf8'),intelHtml=fs
 assert(rootHtml.includes('const BUILD=536;')&&rootHtml.includes('sw.js?v=536')&&worker.includes('spartanx-v536'));
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
 assert(intelHtml.includes('app.js?v=536')&&intelHtml.includes('bridge.js?v=536'));
+// Goal bridge: explicit saved goal, correct lift alias, read-only programme,
+ // conservative rounding and immutable native prescriptions.
+const G=require('../assets/core/goal-intelligence.js');
+const fixture={'sx_intelligence_linked_goals_v1':JSON.stringify({Squat:200,'Deadlift':240,'Bench Press':160}),'ascensionx_strength_v1':JSON.stringify({cycle:{created:'2026-11-01T00:00:00Z',exercises:['Deadlift','Back Squat']},profile:{max:{Deadlift:215,'Back Squat':185}}})};
+const storage={getItem:k=>fixture[k]||null,setItem(){throw Error('Goal preview must not write');}};
+const native={exercise:'Deadlift',week:2,tm:205,targetRpe:7,sets:[{weight:160,reps:5},{weight:150,reps:5}]},unchangedNative=JSON.stringify(native);
+const goal=G.fromStorage('Deadlift',storage,native);
+assert.equal(goal.current,215);assert.equal(goal.goal,240);assert.equal(goal.gap,25);assert.equal(goal.autoApply,false);
+assert.equal(JSON.stringify(goal.session.sets),JSON.stringify(native.sets));assert.equal(JSON.stringify(native),unchangedNative);
+assert.equal(G.fromStorage('Squat',storage).current,185);assert.equal(G.fromStorage('Bench Press',storage).current,null);
+assert.equal(G.fromStorage('Overhead Press',storage),null);
+assert.equal(G.equivalent(215,1,10),215);assert.equal(G.equivalent(215,5,8),170);
+assert.equal(G.equivalent(215,5,11),null);assert.equal(G.equivalent(215,9,8),null);
+assert.equal(G.preview({lift:'Deadlift',goal:200,current:215}).status,'target-met-or-below-baseline');
+assert.equal(G.preview({lift:'Deadlift',goal:-1,current:215}),null);
+assert.equal(G.preview({lift:'Deadlift',goal:240,current:215,workout:{...native,week:6}}).session.recovery,true);
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

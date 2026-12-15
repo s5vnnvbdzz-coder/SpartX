@@ -43,7 +43,7 @@
       });
       const profile=parsed.profile&&typeof parsed.profile==='object'?parsed.profile:{};
       const name=typeof profile.name==='string'?profile.name.trim().slice(0,80):'';
-      return {status:'connected',reason:'',sessions,rawCount,profile:{name},lastSession:sessions.at(-1)?.date||null};
+      return {status:'connected',reason:'',sessions,canonicalHistory:parsed.sessions,rawCount,profile:{name},lastSession:sessions.at(-1)?.date||null};
     }catch(e){
       return {status:'unavailable',reason:'This browser blocked access to SpartanX workout storage.',sessions:[],rawCount:0};
     }

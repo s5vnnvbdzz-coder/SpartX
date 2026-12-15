@@ -33,6 +33,7 @@ function create(o){
  if(!modes.includes(o.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a programme and 3–5 days.');
  if(!['beginner','intermediate','experienced','advanced'].includes(o.experience))throw Error('Choose your training experience.');
  const config=P.makeConfig();config.days=Number(o.days);config.experience=o.experience;config.goal=o.mode==='aesthetic'?'bodybuilding':'powerbuilding';config.coreOptimisation='0.5.0';
+ if(o.mode==='hybrid')config.corePolicyVersion='1.0'; // Existing validated native future-assistance recovery policy; new programmes only.
  if(o.mode==='aesthetic'){config.corePolicyVersion='1.0';config.adaptivePeriodisation='1.1';config.musclePriority=MUSCLE_PRIORITIES.includes(o.priority)?o.priority:'Balanced';}
  for(const n of P.LIFTS){
   const enabled=o.mode==='hybrid'&&!!o.lifts?.[n]?.active;
@@ -81,6 +82,7 @@ function plan(p,history=[]){
  // Reduced-demand exposures advance the programme but never drive normal overload.
  const trainingLogs=p.config.adaptivePeriodisation==='1.1'?logs.map(l=>({...l,exercises:l.exercises.filter(e=>!e.recovery)})).filter(l=>l.exercises.length):logs;
  const rows=P.generate(P.clone(p.config),trainingLogs,start,p.baseline);
+ if(p.mode==='hybrid'&&p.config.corePolicyVersion==='1.0'&&P.validatePlan(rows,p.config,start).length)return P.generate({...P.clone(p.config),corePolicyVersion:undefined},trainingLogs,start,p.baseline);
  // Shared evidence is derived from saved history only; never write to an active
  // cycle or infer outcomes from a planned exercise. Keep shadow-only for now.
  const layer=root.SXAthleteIntelligence;

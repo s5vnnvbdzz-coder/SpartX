@@ -133,9 +133,13 @@ assert.ok(trial,'At least one generated HybridX configuration must apply native 
 console.log('Native HybridX recovery and protected slots:',JSON.stringify(trial));
 // Verify root and Intelligence entry points are version-aligned.
 const rootHtml=fs.readFileSync(path.join(root,'index.html'),'utf8'),intelHtml=fs.readFileSync(path.join(root,'intelligence/index.html'),'utf8'),worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
-assert(rootHtml.includes('const BUILD=536;')&&rootHtml.includes('sw.js?v=536')&&worker.includes('spartanx-v536'));
+const releaseBuild=Number(rootHtml.match(/const BUILD=(\d+);/)?.[1]);
+assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
+assert(rootHtml.includes('sw.js?v='+releaseBuild+'"')&&worker.includes("spartanx-v"+releaseBuild+"'"));
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
-assert(intelHtml.includes('app.js?v=536')&&intelHtml.includes('bridge.js?v=536'));
+assert(intelHtml.includes('app.js?v=537')&&intelHtml.includes('bridge.js?v=536'));
+for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=537'));
+assert(rootHtml.includes('quick-access.js?v=537'));
 // Goal bridge: explicit saved goal, correct lift alias, read-only programme,
  // conservative rounding and immutable native prescriptions.
 const G=require('../assets/core/goal-intelligence.js');

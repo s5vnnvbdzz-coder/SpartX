@@ -202,7 +202,14 @@ try:
  assert run("return document.getElementById('sxGoalMilestonesContent').textContent.includes('NOT weights to attempt today')")
  cycle=run("return localStorage.getItem('ascensionx_strength_v1')")
  run("document.getElementById('openSource').click();document.getElementById('applyDemo').click()")
- assert run("return document.getElementById('sxGoalMilestonesContent').textContent.includes('Preview only') && !document.getElementById('sxGoalMilestonesContent').textContent.includes('140 kg')")
+ # A legitimate demo target-capacity row may itself equal 140 kg.
+ # Verify the actual current-capacity column and explicit source, not an
+ # incidental number anywhere in the table.
+ assert run("""const h=document.getElementById('sxGoalMilestonesContent');
+  const rows=[...h.querySelectorAll('tbody tr')].slice(1);
+  return h.textContent.includes('Preview only') && !h.textContent.includes('Current AscensionX 1RM:') &&
+   rows.length===6 && rows.every(r=>r.cells[1].textContent==='—');""")
+ assert run("return JSON.parse(localStorage.getItem('sx_intelligence_linked_goals_v1'))['Bench Press']")==160
  assert run("return localStorage.getItem('ascensionx_strength_v1')")==cycle
  assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
  print('PASS linked strength target save, current 1RM, advisory milestones and demo isolation',flush=True)

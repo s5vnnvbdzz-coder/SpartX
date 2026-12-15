@@ -187,5 +187,24 @@ try:
  wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').textContent.includes('fixture-barbell-536')"))
  assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
  print('PASS predictive connected evidence, demo/import isolation and unchanged saved history/draft',flush=True)
+ # Goal source is the same linked store on both pages; only the explicit
+ # selected target is saved. Demo goals must not leak into native coaching.
+ run("""
+  localStorage.setItem('ascensionx_strength_v1',JSON.stringify({cycle:{created:'2026-11-01T00:00:00Z',exercises:['Bench Press','Deadlift'],weeks:{'Bench Press':2,Deadlift:2}},profile:{max:{'Bench Press':140,Deadlift:215}},logs:[]}));
+  localStorage.removeItem('sx_intelligence_linked_goals_v1');
+ """)
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=performance')
+ wait.until(lambda _:run("return document.getElementById('sxGoalMilestonesContent')?.textContent.includes('Save this target')"))
+ run("document.getElementById('goalInput').value='160';document.getElementById('goalForm').requestSubmit()")
+ wait.until(lambda _:run("return document.getElementById('sxGoalMilestonesContent').textContent.includes('Current AscensionX 1RM: 140 kg')"))
+ assert run("return JSON.parse(localStorage.getItem('sx_intelligence_linked_goals_v1'))['Bench Press']")==160
+ assert run("return Object.keys(JSON.parse(localStorage.getItem('sx_intelligence_linked_goals_v1'))).length")==1
+ assert run("return document.getElementById('sxGoalMilestonesContent').textContent.includes('NOT weights to attempt today')")
+ cycle=run("return localStorage.getItem('ascensionx_strength_v1')")
+ run("document.getElementById('openSource').click();document.getElementById('applyDemo').click()")
+ assert run("return document.getElementById('sxGoalMilestonesContent').textContent.includes('Preview only') && !document.getElementById('sxGoalMilestonesContent').textContent.includes('140 kg')")
+ assert run("return localStorage.getItem('ascensionx_strength_v1')")==cycle
+ assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
+ print('PASS linked strength target save, current 1RM, advisory milestones and demo isolation',flush=True)
 finally:
  driver.quit()

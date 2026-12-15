@@ -72,17 +72,30 @@ function learn(exposures,beforeMs){
    if(!x||!x.known||x.recovery||!finite(x.date)||x.date>=beforeMs||!x.programmeId||!Number.isInteger(x.week)||!x.name||!x.day||typeof x.equipment!=='string'||!x.equipment.trim()||!finite(x.meanRpe)||x.meanRpe<6||x.meanRpe>10||!finite(x.meanKg)||x.meanKg<=0||!finite(x.meanReps)||x.meanReps<=0||!Number.isInteger(x.count)||x.count<1||!Number.isInteger(x.min)||x.min<1||!finite(x.target)||x.target<6||x.target>10||!['powerlifting','bodybuilding','powerbuilding'].includes(x.goal)||!['primary','secondary','assistance'].includes(x.role))continue;
    const k=key({...x,name:x.name.trim().toLowerCase()});if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);
   }
-  const strength=[],fatigue=[],effectiveness=[];
+  const strength=[],fatigue=[],effectiveness=[],recovery=[],accepted=[];
   for(const [cohort,raw] of groups){
    const dates=new Map(),slots=new Map(),slot=x=>JSON.stringify([x.programmeId,x.week]);
    for(const x of raw){dates.set(x.date,(dates.get(x.date)||0)+1);slots.set(slot(x),(slots.get(slot(x))||0)+1);}
    const rows=raw.filter(x=>dates.get(x.date)===1&&slots.get(slot(x))===1).sort((a,b)=>a.date-b.date);
+   accepted.push(...rows);
    if(rows.length<3)continue;
    const last=rows.at(-1),recent=rows.slice(-3),age=(beforeMs-last.date)/day;
    const identity={cohort,name:last.name,equipment:last.equipment,goal:last.goal,role:last.role,day:last.day,sets:last.count,reps:last.min,targetRpe:last.target,observations:rows.length,lastDate:last.date};
    const hard=recent.filter(x=>x.hard===true).length;
    // Recovery evidence is a workload/effort signal, not readiness measured by a sensor.
    if(age<=21)fatigue.push({...identity,muscle:last.muscle||null,recentHard:hard,recentMeanRpe:round(recent.reduce((s,x)=>s+x.meanRpe,0)/recent.length),daysSinceExposure:round(age),status:hard>=2?'repeated-high-effort':'no-repeated-high-effort-signal',recommendation:hard>=2?'Review recovery, overlapping assistance and dose before the next exposure.':'Continue monitoring logged effort; readiness is not measured.'});
+   // Only compare consecutive same-dose exposures; dates are day-scale
+   // estimates of spacing, not proof of exact rest or recovery.
+   const short=[],long=[];
+   for(let i=1;i<rows.length;i++){
+    const p=rows[i-1],q=rows[i],gap=(q.date-p.date)/day;
+    if(gap<=0||gap>14||Math.abs(p.meanKg-q.meanKg)>.01||Math.abs(p.meanReps-q.meanReps)>.01)continue;
+    if(gap<2)short.push(q);else if(gap>=3)long.push(q);
+   }
+   if(age<=21&&short.length>=3&&long.length>=3){
+    const rate=r=>round(100*r.filter(x=>x.hard===true).length/r.length);
+    recovery.push({...identity,shortPairs:short.length,longPairs:long.length,shortHardPct:rate(short),longHardPct:rate(long),recommendation:rate(short)-rate(long)>=25?'Shorter logged spacing was associated with more high-effort exposures; review scheduling and overlap.':'No clear disadvantage in shorter matched spacing; recovery remains unmeasured.',causal:false});
+   }
    if(last.role==='assistance'&&rows.length>=6&&new Set(rows.map(x=>x.programmeId)).size>=2&&(last.date-rows[0].date)>=14*day){
     const first=rows.slice(0,3),controlled=recent.every(x=>x.controlled===true&&x.hard!==true),kg=median(recent.map(x=>x.meanKg))/median(first.map(x=>x.meanKg))-1,reps=median(recent.map(x=>x.meanReps))-median(first.map(x=>x.meanReps)),effort=median(recent.map(x=>x.meanRpe))-median(first.map(x=>x.meanRpe));
     const status=hard>=2?'review-tolerance':controlled&&((kg>=.02&&reps>=-.01&&effort<=.25)||(kg>=-.01&&reps>=.5&&effort<=.25)||(kg>=-.01&&reps>=-.01&&effort<=-.5))?'improving-at-comparable-effort':'mixed-or-stable';
@@ -103,7 +116,13 @@ function learn(exposures,beforeMs){
    strength.push({...identity,latest:round(last.estimate),next:round(estimate),low:round(Math.max(0,estimate-width)),high:round(estimate+width),method:useTrend?'bounded-trend':'last-observation',replayCount:b.length,baselineMAE:round(mae(b)),trendMAE:round(mae(t)),plateau,status:plateau?'possible-plateau':'monitor',recommendation:plateau?'Review progression, recovery and specificity; do not force an increase.':'Compare with the next matched exposure.',interval:'historical-error band, not calibrated confidence interval'});
   }
   const byRecent=(a,b)=>b.lastDate-a.lastDate||a.cohort.localeCompare(b.cohort);
-  return {version:'1.0-candidate',strength:strength.sort(byRecent),fatigue:fatigue.sort(byRecent),effectiveness:effectiveness.sort(byRecent),readOnly:true,causal:false,physiologicalReadiness:false};
+  const muscles=new Map();
+  for(const x of accepted)if(x.muscle&&beforeMs-x.date<=3*day){
+   const m=muscles.get(x.muscle)||{muscle:x.muscle,linkedSets:0,hardExposureSets:0,dates:new Set(),exercises:new Set()};
+   m.linkedSets+=x.count;if(x.hard)m.hardExposureSets+=x.count;m.dates.add(Math.floor(x.date/day));m.exercises.add(x.name);muscles.set(x.muscle,m);
+  }
+  const overlap=[...muscles.values()].filter(x=>x.dates.size>=2&&x.exercises.size>=2).map(x=>({muscle:x.muscle,linkedSets:x.linkedSets,hardExposureSets:x.hardExposureSets,days:x.dates.size,exercises:[...x.exercises].sort(),recommendation:'Review overlapping direct work before adding more dose; only linked primary-muscle assignments are counted.'})).sort((a,b)=>b.hardExposureSets-a.hardExposureSets||a.muscle.localeCompare(b.muscle));
+  return {version:'1.0-candidate',strength:strength.sort(byRecent),fatigue:fatigue.sort(byRecent),recovery:recovery.sort(byRecent),overlap,effectiveness:effectiveness.sort(byRecent),readOnly:true,causal:false,physiologicalReadiness:false};
  }
 
 function build({core,programmes=[],sessions=[],beforeMs,goal}={}){

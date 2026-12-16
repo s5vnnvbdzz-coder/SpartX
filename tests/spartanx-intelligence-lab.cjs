@@ -135,7 +135,9 @@ console.log('Native HybridX recovery and protected slots:',JSON.stringify(trial)
 const rootHtml=fs.readFileSync(path.join(root,'index.html'),'utf8'),intelHtml=fs.readFileSync(path.join(root,'intelligence/index.html'),'utf8'),worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const releaseBuild=Number(rootHtml.match(/const BUILD=(\d+);/)?.[1]);
 assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
-assert(rootHtml.includes('sw.js?v='+releaseBuild+'"')&&worker.includes("spartanx-v"+releaseBuild+"'"));
+// Registration uses a single-quoted URL; check the actual register call and cache declaration.
+assert.equal(Number(rootHtml.match(/navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js\?v=(\d+)['"]/)?.[1]),releaseBuild);
+assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[1]),releaseBuild);
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
 assert(intelHtml.includes('app.js?v=537')&&intelHtml.includes('bridge.js?v=536'));
 for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=537'));

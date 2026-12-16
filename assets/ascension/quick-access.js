@@ -171,6 +171,7 @@ function sxAscModalRender(){
   if(decision){
    sxAscModalLine(box,'CORE · NEXT SESSION REVIEW',true);
    sxAscModalLine(box,decision.reason+' · '+decision.observations+' eligible completed exposures.');
+   if(decision.reviewedOutcomes?.length){const last=decision.reviewedOutcomes.at(-1);sxAscModalLine(box,'Previous reviewed adaptation · W'+last.week+' · '+last.status.replaceAll('-',' ')+'.');}
    if(workout.goalAdaptation){
     sxAscModalLine(box,'Reviewed option selected: '+weight(workout.goalAdaptation.baselineTop)+' → '+weight(workout.goalAdaptation.reviewedTop)+'. Same repetitions, back-downs, RPE target and TM.');
     const undo=document.createElement('button');undo.type='button';undo.className='secondary';undo.textContent='USE STANDARD PRESCRIPTION';undo.onclick=()=>{sxGoalReviewed=null;sxAscModalRender()};box.appendChild(undo);

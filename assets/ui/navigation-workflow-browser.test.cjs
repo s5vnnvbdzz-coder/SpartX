@@ -100,6 +100,36 @@ async function main(){
   await page.evaluate(()=>window.spartanxNavigateScreen('profile',{instant:true}));
   await page.locator('#editProfile').click();
   await page.screenshot({path:'uniform-navigation-edit-profile-mobile.png'});
+  // RPE geometry and actual native selection at phone widths. New fixture page
+  // avoids altering the existing navigation scenario and uses real logger state.
+  const rp=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});
+  try{
+   await rp.goto('http://127.0.0.1:4173/index.html',{waitUntil:'load'});
+   await rp.evaluate(()=>{startSession();window.pickExercise('Machine Hip Adduction');work[0].sets[0].rpe='6.5';renderWork();window.openRpeSheet(0,0);});
+   assert.equal(await rp.locator('#rpeSheetValue').textContent(),'6.5');
+   for(const width of [320,390,430]){
+    await rp.setViewportSize({width,height:844});
+    await rp.waitForTimeout(100);
+    const geo=await rp.evaluate(()=>{
+     const r=document.getElementById('rpeSheetSlider').getBoundingClientRect();
+     return {left:r.left,right:r.right,y:r.top+r.height/2,ticks:[...document.querySelectorAll('.rpe-sheet-ticks span')].map(e=>{const b=e.getBoundingClientRect();return b.left+b.width/2;})};
+    });
+    for(let k=0;k<9;k++){
+     const x=geo.left+9+(geo.right-geo.left-18)*k/8;
+     assert.ok(Math.abs(x-geo.ticks[k])<=1.5,'RPE tick '+k+' at '+width);
+     await rp.touchscreen.tap(x,geo.y);
+     assert.equal(Number(await rp.locator('#rpeSheetSlider').inputValue()),6+k*.5);
+     assert.equal(Number(await rp.locator('#rpeSheetValue').textContent()),6+k*.5);
+    }
+   }
+   await rp.locator('#applyRpeSheet').click();
+   assert.equal(await rp.evaluate(()=>Number(work[0].sets[0].rpe)),10);
+   await rp.evaluate(()=>window.openRpeSheet(0,0));
+   await rp.locator('#rpeSheetSlider').fill('6.5');
+   await rp.locator('#rpeSheet .set-type-sheet-cancel').click();
+   assert.equal(await rp.evaluate(()=>Number(work[0].sets[0].rpe)),10);
+   console.log('PASS RPE tick geometry, nine touch positions, apply and cancel at 320/390/430');
+  }finally{await rp.close();}
   console.log('Build 317 UI acceptance passed — navigable Profile pages, Rank +/−, routines, Athlete Search, draggable Workout.');
   if(errors.length)console.warn('Nonfatal browser errors',errors.slice(0,8));
  }catch(e){

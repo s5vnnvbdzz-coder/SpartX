@@ -894,7 +894,7 @@ body.sx-review-page-active > :is(header,main,nav){display:none!important}
 <nav aria-label="Main navigation"><button class="active" data-screen="home"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-7h6v7"/></svg></b>HOME</button><button data-screen="workout"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6M6 7v10M9 10v4M15 10v4M18 7v10M21 9v6M6 12h12"/></svg></b>HUB</button><button data-screen="profile"><b class="sx-nav-icon"><svg class="sx-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg><img id="navRankEmblem" src="../ranks/mortal.svg" alt="" hidden style="display:none!important"></b>PROFILE</button></nav>
 <div id="toast" class="toast"></div>
 <script src="../assets/ascension/load-guard.js?v=480"></script>
-<script src="../assets/ascension/workout-prescription.js?v=531"></script>
+<script src="../assets/ascension/workout-prescription.js?v=542"></script>
 <script src="../assets/ascension/cycle-progression.js?v=513"></script>
 <script src="../assets/ascension/cycle-intelligence.js?v=473"></script>
 <script>
@@ -1903,6 +1903,12 @@ function processAscensionSpartanCompletionQueue(){
   const existing=activeCycleLogs().find(x=>x.lift===packet.lift&&x.week===packet.week);
   if(existing?.setsComplete===true){processed.add(packet.id);continue}
   if(packet.week<window.SXAscensionPrescription.liftStartWeek(state.cycle,packet.lift)){processed.add(packet.id);continue;}
+  // Structured sessions must be verified from the immutable linked workout,
+  // not a packet count or the old fixed plan. The shared reconciler is authoritative.
+  if(packet.adaptiveStructure===true){
+   if(syncCompletedLiftProgress()){changed=true;advanced.push(packet.lift+' · adaptive session reconciled');}
+   processed.add(packet.id);continue;
+  }
   const plan=window.SXAscensionPrescription.planFor(state.cycle,packet.lift)[packet.week-1],requiredCount=plan.deload?3:1+plan.backSets;
   const sets=packet.sets.map((x,i)=>({
    label:plan.deload?'Deload '+(i+1):i===0?'Top set':'Back-off '+i,

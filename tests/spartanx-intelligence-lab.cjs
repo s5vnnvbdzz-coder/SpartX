@@ -166,7 +166,9 @@ for(const [name,alias,region,pattern] of [
  ['Machine Hip Abduction','seated hip abduction','glutes','hip-abduction'],
  ['Machine Hip Adduction','seated hip adduction','adductors','hip-adduction']
 ]){
- assert.equal(rootHtml.split("'"+name+"'").length-1,2,'Listed once in catalogue and Legs');
+ const catalogue=rootHtml.match(/const exerciseNames=\[([\s\S]*?)\]/)?.[1]||'';
+ const legs=rootHtml.match(/'Legs':\[([^\]]+)\]/)?.[1]||'';
+ for(const list of [catalogue,legs])assert.equal(list.split("'"+name+"'").length-1,1,'Listed once in catalogue and Legs');
  assert.deepEqual(hipLibrary.muscles(name).primary,[region]);
  assert.deepEqual(hipLibrary.muscles(alias).primary,[region]);
  assert.equal(hipCORE.get(name).pattern,pattern);

@@ -159,6 +159,25 @@ assert.equal(G.equivalent(215,5,11),null);assert.equal(G.equivalent(215,9,8),nul
 assert.equal(G.preview({lift:'Deadlift',goal:200,current:215}).status,'target-met-or-below-baseline');
 assert.equal(G.preview({lift:'Deadlift',goal:-1,current:215}),null);
 assert.equal(G.preview({lift:'Deadlift',goal:240,current:215,workout:{...native,week:6}}).session.recovery,true);
+// Machine hip abduction/adduction: catalogue, alias and shared anatomy
+// agree across workout logging and CORE. Do not alter programme selection.
+const hipLibrary=require('../intelligence/muscle-library.js'),hipCORE=require('../assets/core/exercise-intelligence.js');
+for(const [name,alias,region,pattern] of [
+ ['Machine Hip Abduction','seated hip abduction','glutes','hip-abduction'],
+ ['Machine Hip Adduction','seated hip adduction','adductors','hip-adduction']
+]){
+ const catalogue=rootHtml.match(/const exerciseNames=\[([\s\S]*?)\]/)?.[1]||'';
+ const legs=rootHtml.match(/'Legs':\[([^\]]+)\]/)?.[1]||'';
+ for(const list of [catalogue,legs])assert.equal(list.split("'"+name+"'").length-1,1,'Listed once in catalogue and Legs');
+ assert.deepEqual(hipLibrary.muscles(name).primary,[region]);
+ assert.deepEqual(hipLibrary.muscles(alias).primary,[region]);
+ assert.equal(hipCORE.get(name).pattern,pattern);
+ assert.equal(hipCORE.get(alias).name,name);
+ assert.equal(hipCORE.get(name).equipment,'machine');
+ const exp=hipLibrary.exposure([{exercises:[{name,sets:[{done:true,type:'Working Set'},{done:true,type:'Working Set'},{done:true,type:'Warm-up'},{done:false,type:'Working Set'}]}]}]);
+ assert.equal(exp.rows.length,1);assert.equal(exp.rows[0].sets,2);assert.equal(exp.rows[0].primary,2);assert.equal(exp.unknown.length,0);
+}
+assert(rootHtml.includes('muscle-library.js?v=539')&&intelHtml.includes('muscle-library.js?v=539'));
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

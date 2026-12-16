@@ -691,6 +691,42 @@ async function run(type,device){
   await gp.locator('#sxAscContinueCancel').click();
   await goalContext.close();
   console.log('PASS reviewed goal adaptation, native import, undo and active-draft protection '+device);
+  {
+  const ac=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await ac.addInitScript(({cycle,history})=>{
+   if(localStorage.getItem('ascensionx_strength_v1'))return;
+   localStorage.setItem('ascensionx_strength_v1',cycle);
+   localStorage.setItem('spartx_db',history);
+   localStorage.setItem('sx_intelligence_linked_goals_v1',JSON.stringify({Squat:215}));
+  },initial);
+  const ap=await ac.newPage();await ap.goto(BASE,{waitUntil:'load'});
+  await ap.waitForFunction(()=>!!window.SXGoalIntelligence?.autonomousPrescription&&!!window.spartanxOpenAscensionWorkoutPopup);
+  await ap.evaluate(()=>window.spartanxOpenAscensionWorkoutPopup('Back Squat'));
+  ap.once('dialog',d=>d.accept());
+  await ap.getByRole('button',{name:'ENABLE AUTONOMOUS GOAL PROGRAMMING',exact:true}).click();
+  const ready=ap.getByRole('button',{name:'CHECK READINESS',exact:true});
+  ap.once('dialog',d=>d.accept());await ready.click();
+  assert.match(await ap.locator('#sxAscContinuePreview').innerText(),/Autonomous option selected/);
+  await ap.getByRole('button',{name:'USE STANDARD PRESCRIPTION',exact:true}).click();
+  assert.doesNotMatch(await ap.locator('#sxAscContinuePreview').innerText(),/Autonomous option selected/);
+  ap.once('dialog',d=>d.accept());await ready.click();
+  await ap.locator('#sxAscContinueLoad').click();
+  await ap.waitForFunction(()=>document.querySelector('.screen.active')?.id==='activeWorkout');
+  const autoImported=await ap.evaluate(()=>{
+   const e=work.find(x=>x.ascensionLink?.lift==='Back Squat');
+   return {link:e?.ascensionLink,sets:e?.sets.filter(x=>x.type==='Working Set'),cycle:localStorage.getItem('ascensionx_strength_v1'),history:localStorage.getItem('spartx_db')};
+  });
+  assert.equal(autoImported.link.goalAdaptation.kind,'autonomous-top-increase');
+  assert.equal(autoImported.link.goalAdaptation.autoApply,true);
+  assert.equal(Number(autoImported.sets[0].weight),initial.top+5);
+  assert.deepEqual(autoImported.link.plannedSets.slice(1),initial.sets.slice(1));
+  assert.equal(autoImported.cycle,initial.cycle);assert.equal(autoImported.history,initial.history);
+  await ap.evaluate(()=>window.spartanxOpenAscensionWorkoutPopup('Back Squat'));
+  assert.equal(await ready.count(),0);
+  await ap.locator('#sxAscContinueCancel').click();await ac.close();
+  console.log('PASS autonomous cycle opt-in, readiness, override and native import '+device);
+  }
+
 
  }finally{await browser.close();}
 }

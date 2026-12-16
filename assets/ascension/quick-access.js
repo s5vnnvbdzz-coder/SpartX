@@ -42,6 +42,7 @@ const byId=id=>document.getElementById(id);
  * No iframe, second workout logger or navigation on Cancel/Load.
  */
 let sxAscModal=null,sxAscOrigin=null;
+let sxGoalReviewed=null;
 function sxAscModalGet(){
  if(sxAscModal)return sxAscModal;
  const css=document.createElement('style');
@@ -81,7 +82,7 @@ function sxAscModalGet(){
  document.body.appendChild(overlay);
  overlay.addEventListener('click',event=>{if(event.target===overlay)sxAscModalClose()});
  overlay.querySelector('#sxAscContinueCancel').addEventListener('click',sxAscModalClose);
- overlay.querySelector('#sxAscContinueLift').addEventListener('change',sxAscModalRender);
+ overlay.querySelector('#sxAscContinueLift').addEventListener('change',()=>{sxGoalReviewed=null;sxAscModalRender()});
  overlay.querySelector('#sxAscContinueLoad').addEventListener('click',sxAscModalLoad);
  overlay.querySelector('#sxAscCalendarRepair').addEventListener('click',()=>{sxAscModalClose();refresh();byId('sxWeekOneExtension').scrollIntoView({block:'center'});byId('sxWeekOneSession').focus({preventScroll:true});});
  overlay.addEventListener('keydown',event=>{
@@ -96,7 +97,7 @@ function sxAscModalGet(){
 }
 function sxAscModalClose(){
  if(!sxAscModal||sxAscModal.hidden)return;
- sxAscModal.hidden=true;sxAscModal.setAttribute('aria-hidden','true');window.SXModalViewport?.refresh();
+ sxGoalReviewed=null;sxAscModal.hidden=true;sxAscModal.setAttribute('aria-hidden','true');window.SXModalViewport?.refresh();
  if(sxAscOrigin?.isConnected)sxAscOrigin.focus({preventScroll:true});
  sxAscOrigin=null;
 }
@@ -141,8 +142,16 @@ function sxAscModalRender(){
   }
   return;
  }
- const workout=window.SXAscensionPrescription?.build?.(state,select.value);
- if(!workout){sxAscModalMessage('Could not calculate this workout. Check your programme.');return}
+ const baseline=window.SXAscensionPrescription?.build?.(state,select.value);
+ if(!baseline){sxAscModalMessage('Could not calculate this workout. Check your programme.');return}
+ const G=window.SXGoalIntelligence, P=window.SXAscensionPrescription;
+ const fresh=window.spartanxCanReviewGoalSession?.()===true;
+ let workout=baseline;
+ if(sxGoalReviewed){
+  const updated=fresh&&G?.reviewedPrescription?.(select.value,localStorage,baseline,{ready:true,warmupPlan:P.warmupPlan});
+  if(updated&&G.sameReviewedPrescription(sxGoalReviewed,updated))workout=updated;
+  else{sxGoalReviewed=null;sxAscModalMessage('The reviewed option is no longer eligible. Standard prescription shown.');}
+ }
  sxAscModalLine(box,'WEEK '+workout.week+' · '+workout.weekLabel,true);
  if(workout.recoveryBridge)sxAscModalLine(box,'RECOVERY BRIDGE · Adjusted top set '+weight(workout.recoveryBridge.adjustedTop));
  sxAscModalLine(box,'WARM-UP · '+workout.warmupSets.length+' SETS',true);
@@ -158,7 +167,25 @@ function sxAscModalRender(){
   sxAscModalLine(box,'Target RPE '+workout.targetRpe+' · '+goal.guidance);
   const milestone=goal.rows.find(x=>x.reps===workout.sets[0]?.reps);
   if(milestone?.target!=null)sxAscModalLine(box,'Goal-capacity milestone: '+weight(milestone.target)+' × '+milestone.reps+' @ RPE 8 (illustrative, not today’s prescription).');
-  sxAscModalLine(box,'Goal is advisory. Exact working sets above remain unchanged.');
+  const decision=G?.nextFromStorage?.(select.value,localStorage,baseline);
+  if(decision){
+   sxAscModalLine(box,'CORE · NEXT SESSION REVIEW',true);
+   sxAscModalLine(box,decision.reason+' · '+decision.observations+' eligible completed exposures.');
+   if(decision.reviewedOutcomes?.length){const last=decision.reviewedOutcomes.at(-1);sxAscModalLine(box,'Previous reviewed adaptation · W'+last.week+' · '+last.status.replaceAll('-',' ')+'.');}
+   if(workout.goalAdaptation){
+    sxAscModalLine(box,'Reviewed option selected: '+weight(workout.goalAdaptation.baselineTop)+' → '+weight(workout.goalAdaptation.reviewedTop)+'. Same repetitions, back-downs, RPE target and TM.');
+    const undo=document.createElement('button');undo.type='button';undo.className='secondary';undo.textContent='USE STANDARD PRESCRIPTION';undo.onclick=()=>{sxGoalReviewed=null;sxAscModalRender()};box.appendChild(undo);
+   }else if(fresh&&decision.status==='readiness-review'){
+    const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='REVIEW ADAPTIVE OPTION';
+    button.onclick=()=>{
+     if(!confirm('For this session only: are you recovered, pain-free for this lift, and ready to review a small load increase?'))return;
+     const candidate=G.reviewedPrescription(select.value,localStorage,baseline,{ready:true,warmupPlan:P.warmupPlan});
+     if(!candidate){sxAscModalMessage('No eligible increase within current capacity and rounding limits. Standard prescription retained.');return;}
+     sxGoalReviewed=candidate;sxAscModalRender();
+    };box.appendChild(button);
+   }
+  }
+  sxAscModalLine(box,workout.goalAdaptation?'The working sets above are the reviewed prescription for this session only.':'Goal review does not change the standard working sets.');
  }
  if(window.SXAscensionAdaptive?.enabled?.(workout.cycleId)){
   // Use the EXACT importer that builds the active workout, not a generic
@@ -174,6 +201,7 @@ function sxAscModalRender(){
  }
 }
 function sxAscModalOpen(preferred){
+ sxGoalReviewed=null;
  const cycle=readCycle(),state=window.SXAscensionPrescription?.read?.();
  if(!cycle||!state)return false;
  const modal=sxAscModalGet(),select=modal.querySelector('#sxAscContinueLift');
@@ -212,7 +240,13 @@ function sxAscModalLoad(){
    cycleId:state.cycle.created,week:slot.week,day:slot.day,name:slot.title,allowEarly:!slot.ready
   })===true;
  }else{
-  const workout=window.SXAscensionPrescription?.build?.(state,select.value);
+  let workout=window.SXAscensionPrescription?.build?.(state,select.value);
+  if(sxGoalReviewed){
+   const G=window.SXGoalIntelligence,P=window.SXAscensionPrescription;
+   const updated=window.spartanxCanReviewGoalSession?.()===true&&G?.reviewedPrescription?.(select.value,localStorage,workout,{ready:true,warmupPlan:P.warmupPlan});
+   if(!updated||!G.sameReviewedPrescription(sxGoalReviewed,updated)){sxGoalReviewed=null;sxAscModalRender();sxAscModalMessage('Training data changed. Review the refreshed prescription before loading.');return;}
+   workout=updated;
+  }
   loaded=!!workout&&window.spartanxImport531?.(workout)===true;
  }
  if(loaded){sxAscModalClose();return}

@@ -139,7 +139,7 @@ assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
 assert.equal(Number(rootHtml.match(/navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js\?v=(\d+)['"]/)?.[1]),releaseBuild);
 assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[1]),releaseBuild);
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
-assert(intelHtml.includes('app.js?v=538')&&intelHtml.includes('bridge.js?v=536'));
+assert(intelHtml.includes('app.js?v=541')&&intelHtml.includes('bridge.js?v=536'));
 assert(intelHtml.includes('powerlifting-obsidian.css?v=538'));
 for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=541'));
 assert(rootHtml.includes('quick-access.js?v=541'));

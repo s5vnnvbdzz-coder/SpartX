@@ -182,9 +182,12 @@ function autonomousDecision(lift,storage,workout,readiness='unknown'){
  const step=Number(readCycle(storage)?.profile?.rounding)||2.5;
  const recoveredRecently=history.some(s=>(s.exercises||[]).some(e=>e.ascensionLink?.cycleId===workout.cycleId&&e.ascensionLink?.lift===workout.exercise&&Number(e.ascensionLink.week)===workout.week-1&&e.ascensionLink.goalAdaptation?.kind==='autonomous-phase-recovery'));
  if(consecutive&&!recoveredRecently&&(recent.every(x=>x.hard)||(recent[1].hard&&profile.status==='repeated-phase-difficulty'))){
-  const lower=d.baseline.map(s=>({weight:kg(s.weight-step),reps:s.reps}));
+  const lower=d.baseline.map(s=>({weight:kg(s.weight-step),reps:Math.max(2,s.reps-1)}));
+  // Remove one back-down only where at least three are prescribed. Preserve
+  // a top set plus at least two back-downs. Never add volume on uncertain data.
+  if(lower.length>=4)lower.pop();
   if(lower.every((s,i)=>s.weight>0&&s.weight<d.baseline[i].weight&&Math.abs(s.weight/step-Math.round(s.weight/step))<.001))
-   return {...result,status:'phase-recovery',action:'reduce-load',candidate:lower,autoApply:true,reason:'Repeated difficulty supports one lighter strength-phase exposure. Preserve set count, reps, RPE target, training max and scheduled deload.'};
+   return {...result,status:'phase-recovery',action:'restructure-recovery',candidate:lower,autoApply:true,reason:'Repeated difficulty supports an early recovery exposure: reduce working loads, reps and one back-down where eligible. Preserve training max and scheduled deload.'};
  }
  if(profile.status==='repeated-phase-difficulty'&&['candidate-increase','readiness-review'].includes(d.status))return {...result,status:'cross-cycle-hold',reason:'Repeated difficulty in comparable phases of earlier cycles: keep the planned load rather than add progression.'};
  if(d.status==='candidate-increase')return {...result,action:'increase-top',autoApply:true,reason:'Current evidence and session readiness support one bounded top-set increase; historical phase response does not veto it.'};
@@ -196,8 +199,8 @@ function autonomousPrescription(lift,storage,workout,{ready=false,warmupPlan}={}
  if(d.action==='increase-top'&&ready!==true)return null;
  const top=d.candidate[0].weight,warmupSets=warmupPlan(workout.exercise,workout.week,top,workout.warmupStep,workout.warmupOneRM);
  if(!Array.isArray(warmupSets)||!warmupSets.length||!warmupSets.every(x=>valid(Number(x.weight))&&Number(x.weight)<top&&Number.isInteger(Number(x.reps))&&Number(x.reps)>0))return null;
- const goalAdaptation={version:AUTO_VERSION,kind:d.action==='reduce-load'?'autonomous-phase-recovery':'autonomous-top-increase',cycleId:workout.cycleId,week:workout.week,lift:workout.exercise,goal:d.goal,baselineTop:d.baseline[0].weight,reviewedTop:top,evidenceSessionId:d.latest.sessionId,readinessConfirmed:ready===true,autoApply:true,phase:d.phase,priorCycles:d.crossCycle.cycles};
- return {...workout,sets:d.candidate,warmupSets,goalAdaptation};
+ const goalAdaptation={version:AUTO_VERSION,kind:d.action==='restructure-recovery'?'autonomous-phase-recovery':'autonomous-top-increase',cycleId:workout.cycleId,week:workout.week,lift:workout.exercise,goal:d.goal,baselineTop:d.baseline[0].weight,reviewedTop:top,evidenceSessionId:d.latest.sessionId,readinessConfirmed:ready===true,autoApply:true,phase:d.phase,priorCycles:d.crossCycle.cycles,...(d.action==='restructure-recovery'?{structureVersion:1,baselineSets:d.baseline,rounding:Number(readCycle(storage)?.profile?.rounding)||2.5}:{})};
+ return {...workout,sets:d.candidate,warmupSets,goalAdaptation,...(d.action==='restructure-recovery'?{weekLabel:workout.weekLabel+' · CORE recovery'}:{})};
 }
 function revalidatePrescription(lift,storage,baseline,payload,warmupPlan){
  const a=payload?.goalAdaptation;if(!a)return null;

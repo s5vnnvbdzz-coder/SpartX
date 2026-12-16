@@ -428,7 +428,19 @@
           const tr=document.createElement('tr');for(const v of values){const td=document.createElement(values[0]==='Reps'?'th':'td');td.textContent=v;tr.appendChild(td);}body.appendChild(tr);
         }
         table.appendChild(body);host.appendChild(table);line('p',p.guidance);
-        line('p','Your existing training max, prescriptions and completed workouts are unchanged.');
+        if(linked&&saved&&p.current!=null){
+          const P=window.SXAscensionPrescription,cycle=G.readCycle(localStorage);
+          const workout=cycle&&P?.build?.(cycle,p.lift,localStorage);
+          const decision=workout&&G.nextFromStorage?.(p.lift,localStorage,workout);
+          if(decision){
+            line('h4','CORE · Next-session review');
+            line('p',decision.reason+' · '+decision.observations+' eligible completed exposures.');
+            const previous=decision.reviewedOutcomes?.at(-1);
+            if(previous)line('p','Previous reviewed adaptation · Week '+previous.week+' · '+previous.status.replaceAll('-',' ')+'.');
+            line('p','Open AscensionX Continue to review any eligible session adjustment. No automatic increase is applied here.');
+          }
+        }
+        line('p','Your existing training max, prescriptions and completed workouts are unchanged until you explicitly select an eligible session adjustment. Completed records are always preserved.');
       }
     }
     $('strengthTable').innerHTML=core.map(name=>{

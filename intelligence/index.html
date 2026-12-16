@@ -44,7 +44,7 @@
   </script>
   <script src="./athlete-intelligence-layer.js?v=536" defer></script>
   <script src="../assets/core/goal-intelligence.js?v=537" defer></script>
-  <script src="./app.js?v=537" defer></script>
+  <script src="./app.js?v=538" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -52,7 +52,7 @@
 <script defer src="../assets/themes/shared-theme.js?v=462"></script>
 <link rel="stylesheet" href="../assets/ui/page-navigation.css?v=318">
 <link rel="stylesheet" href="../assets/themes/uniform-surfaces.css?v=464">
-<link rel="stylesheet" href="./powerlifting-obsidian.css?v=506-intel">
+<link rel="stylesheet" href="./powerlifting-obsidian.css?v=538">
 <script defer src="../assets/charts/touch-scrub.js?v=344"></script>
 
 <link rel="stylesheet" href="../assets/ui/compact-layout.css?v=441">
@@ -91,12 +91,12 @@
       </div>
       <div class="sx-strength-toolbar" aria-label="Training connection and history range">
         <div class="sx-strength-connection"><span class="mode-pill" id="modePill">● CHECKING CONNECTION</span><a id="sxIntelResume" href="../?sxReturn=intelligence&amp;sxFrom=activeWorkout&amp;sxResume=1#activeWorkout" hidden>Resume workout ↗</a></div>
-        <div class="select-row">
+        <div class="select-row" id="sxHistoryRange">
           <label for="rangeSelect">TIME RANGE</label>
           <select id="rangeSelect" aria-label="Analysis time range"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All time</option></select>
         </div>
       </div>
-      <div class="sx-goal-picker" role="group" aria-label="Choose your training goal">
+      <div id="sxTrainingFocus" class="sx-goal-picker" role="group" aria-label="Choose your training goal">
         <div><div class="sx-goal-label">YOUR TRAINING GOAL</div><p id="sxGoalDescription">Choose how Intelligence analyses your workouts.</p></div>
         <label class="sx-goal-select-label" for="sxGoalSelect">TRAINING FOCUS
           <select id="sxGoalSelect" aria-label="Training goal"><option value="powerlifting">Powerlifting</option><option value="bodybuilding">Bodybuilding</option><option value="weight-loss">Weight Loss</option></select>
@@ -107,14 +107,14 @@
       
 
       <section class="sx-live-section" id="liveSessionSection" aria-label="Live completed-set statistics" hidden>
-        <div class="sx-live-top">
+        <details id="sxLiveDisclosure"><summary class="sx-live-summary"><div class="sx-live-top">
           <div>
             <div class="sx-live-kicker"><span class="sx-live-beacon" aria-hidden="true"></span> LIVE SESSION · UNSAVED</div>
             <h2 id="liveWorkoutTitle">Active Workout</h2>
             <p id="liveWorkoutStatus">Only checked, valid sets are included.</p>
           </div>
-          <span class="sx-live-provisional">PROVISIONAL DATA</span>
-        </div>
+          <span class="sx-live-disclosure-label">Details</span>
+        </div><div id="sxLiveCompactMetrics" class="sx-live-compact-metrics" aria-live="polite"></div></summary>
         <div class="sx-live-metrics" id="liveSessionMetrics" aria-live="polite"></div>
         <div class="sx-live-workout-details" id="liveWorkoutDetails">
           <div class="sx-live-lift-heading">
@@ -127,7 +127,7 @@
           <div class="sx-live-set-list" id="liveExerciseSets"></div>
           <div class="sx-live-advice" id="liveExerciseAdvice"></div>
         </div>
-        <p class="sx-live-footnote">Live metrics use completed sets from your active workout draft. Warm-ups count towards total volume but not working-set strength estimates. The historical charts and goals change only after Finish &amp; Save. RPE-based fatigue signals and estimated 1RM are approximations.</p>
+        <p class="sx-live-footnote">Live metrics use completed sets from your active workout draft. Warm-ups count towards total volume but not working-set strength estimates. The historical charts and goals change only after Finish &amp; Save. RPE-based fatigue signals and estimated 1RM are approximations.</p></details>
       </section>
 
       <section class="page active" id="overviewPage" data-page="overview" aria-labelledby="pageTitle">
@@ -171,6 +171,7 @@
             <details class="sx-intel-method-note"><summary>About estimated strength</summary><p>Estimated from saved top sets, not a verified competition lift.</p></details>
           </article>
         </div>
+        <details class="sx-intel-compact-details" id="sxPredictiveStrengthDetails" hidden><summary>Strength projections</summary><div class="sx-intel-deep-body"><article class="panel" id="sxPredictiveStrength"></article></div></details>
         <details class="sx-intel-compact-details"><summary>All lift records</summary><div class="sx-intel-deep-body"><div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>EXERCISE</th><th>LATEST</th><th>BEST IN RANGE</th><th>TREND</th><th>SESSIONS</th></tr></thead><tbody id="strengthTable"></tbody></table></div></div></div></details><details class="sx-intel-compact-details"><summary>Programme &amp; cycle history</summary><div class="sx-intel-deep-body"><article class="panel" id="sxCycleTrendHost" aria-label="Five-week strength and support analysis"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Training volume &amp; consistency</summary><div class="sx-intel-deep-body"><div class="section-top"><div><h3 id="snapshotTitle">Exercise snapshot</h3><p id="snapshotSubtitle"></p></div></div><div class="kpi-grid" id="kpiGrid"></div><div class="section-top"><div><h3 id="consistencyTitle">Training consistency</h3><p id="consistencySubtitle"></p></div></div><div id="consistencyChart"></div></div></details>
         <details class="sx-overview-supporting-training" id="sxOverviewSupportingTraining">
@@ -200,7 +201,7 @@
 
       <section class="page" id="musclesPage" data-page="muscles" hidden>
         <div class="section-top"><div><h3>Muscle workload</h3><p>How your recent training is distributed</p></div><span class="micro-tag" id="sxMuscleRangeLabel">7 DAYS</span></div>
-        <label for="sxMuscleRange">Workload period</label><select id="sxMuscleRange"><option value="week">Last 7 days</option><option value="selected">Selected history range above</option></select><p class="small-copy" id="sxMuscleUnknown" hidden></p><div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary</span></div><div class="workload-hero-text"><h3>Weighted exposure</h3><p>Primary × 1 · secondary × 0.5 · stabilising × 0 (tracked separately)</p></div></div>
+        <label for="sxMuscleRange">Workload period</label><select id="sxMuscleRange"><option value="week">Last 7 days</option><option value="selected">Selected history range</option></select><p class="small-copy" id="sxMuscleUnknown" hidden></p><div class="workload-hero"><div class="sx-intel-anatomy-panel"><div id="sxIntelligenceBodyMap" class="sx-intel-anatomy-map" role="img" aria-label="Front and back anatomical muscle map highlighting muscles represented by recent working sets"></div><span class="sx-intel-anatomy-caption">Bright = primary · softer = secondary</span></div><div class="workload-hero-text"><h3>Weighted exposure</h3><p>Primary × 1 · secondary × 0.5 · stabilising × 0 (tracked separately)</p></div></div>
         <div class="muscle-grid" id="muscleGrid"></div>
         <details class="sx-intel-compact-details"><summary>Programme tools</summary><div class="sx-intel-deep-body"><div class="sx-programme-intelligence-actions"><a href="../?sxOpen=bodybuilding">OPEN STRENGTH BUILDER</a><a href="../?sxOpen=powerbuilding">OPEN POWERBUILDING</a></div></div></details>
         <details class="sx-intel-compact-details"><summary>About workload counts</summary><div class="sx-intel-deep-body"><p>Completed working sets receive provisional primary (1) or secondary (0.5) stimulus credit. Stabilising involvement is tracked separately with zero stimulus credit. These are coaching estimates, not measured hypertrophy or fatigue. Deliberately loaded isometric work can still qualify as primary or secondary. Multiple regions can receive credit from one set. Bars compare regions within the chosen period, not recommended volume. Warm-ups and unfinished sets do not count. Recovery depends on sleep, effort, nutrition and individual variation; SpartanX does not diagnose injury or determine whether a muscle is fully recovered.</p></div></details>
@@ -208,7 +209,7 @@
 
       <section class="page" id="intelligencePage" data-page="intelligence" hidden>
         <p id="sxInsightsEmpty" class="sx-intel-empty" hidden>No saved workouts in this range. Programme analysis remains available below.</p>
-        <div id="sxInsightsSummary" class="sx-intel-insight-summary" aria-live="polite"></div><article class="panel" id="sxPredictiveIntelligence" hidden></article>
+        <div id="sxInsightsSummary" class="sx-intel-insight-summary" aria-live="polite"></div><details class="sx-intel-compact-details" id="sxPredictiveReviewDetails" hidden><summary>Predictive fatigue, recovery &amp; exercise response</summary><div class="sx-intel-deep-body"><article class="panel" id="sxPredictiveIntelligence" hidden></article></div></details>
         <details class="sx-intel-compact-details"><summary>Athlete response &amp; RPE</summary><div class="sx-intel-deep-body"><article class="panel" id="sxAdaptiveIntelligence" aria-label="Athlete response, live RPE and weekly scheduling intelligence"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Fatigue &amp; workload</summary><div class="sx-intel-deep-body"><article class="panel" id="sxScientificVolume" aria-label="Unified programme workload and science-informed working sets"></article></div></details>
         <details class="sx-intel-compact-details"><summary>Programme decisions</summary><div class="sx-intel-deep-body"><article class="panel sx-decision-intelligence-host" id="sxDecisionIntelligence" aria-label="AscensionX and Bodybuilding programme decision analysis"></article></div></details>

@@ -106,6 +106,8 @@ function nextFromStorage(lift,storage=root.localStorage,workout=null,readiness='
  const p=fromStorage(lift,storage,workout);if(!p||p.current==null||!workout)return null;
  let sessions=[];try{const raw=storage.getItem('spartx_db');if(raw&&raw.length<=8000000)sessions=JSON.parse(raw)?.sessions||[];}catch(_){}
  const state=readCycle(storage),step=Number(state?.profile?.rounding)||2.5;
+ const activeWeek=Number(state?.cycle?.weeks?.[workout.exercise]||state?.cycle?.currentWeek||1);
+ if(state?.cycle?.created!==workout.cycleId||activeWeek!==workout.week)return null;
  // Readiness is explicitly supplied for this session, never inferred or persisted.
  return assessNext({lift,goal:p.goal,current:p.current,workout,sessions,step,readiness});
 }

@@ -167,6 +167,24 @@
   if(!changed&&prior===JSON.stringify(days))return state;
   return {...state,cycle:{...c,weeks,substitutedDays:days}};
  }
+ // Validate the exact bounded recovery structure recorded at import. This is
+ // independent of current consent: completed approved workouts remain valid
+ // after disabling autonomy, changing TM or switching the selected lift.
+ function recoveryStructure(link,plan){
+  const a=link?.goalAdaptation,p=link?.plannedSets;
+  if(!a||a.kind!=='autonomous-phase-recovery'||a.autoApply!==true||a.structureVersion!==1||
+    a.cycleId!==link.cycleId||a.lift!==link.lift||a.week!==link.week||![3,4].includes(link.week)||plan?.deload||link.recoveryBridge)return null;
+  const step=a.rounding,tm=Number(link.importedTm),base=a.baselineSets;
+  const count=1+plan.backSets;
+  if(!Number.isFinite(step)||step<=0||step>5||!Number.isFinite(tm)||tm<=0||!Array.isArray(base)||base.length!==count||!Array.isArray(p)||p.length!==(count>=4?count-1:count))return null;
+  for(let i=0;i<base.length;i++){
+   const reps=i===0?plan.topReps:plan.backReps,pct=i===0?plan.topPct:plan.backPct;
+   if(base[i]?.reps!==reps||reps<2||Math.abs(Number(base[i]?.weight)-round(tm*pct/100,step))>.001||!Number.isFinite(Number(base[i]?.weight)))return null;
+   if(i<p.length&&(!Number.isFinite(Number(p[i]?.weight))||p[i].weight<=0||Math.abs(p[i].weight-(base[i].weight-step))>.001||p[i].reps!==Math.max(2,reps-1)))return null;
+  }
+  if(a.baselineTop!==base[0].weight||a.reviewedTop!==p[0].weight)return null;
+  return p;
+ }
  function reconcileSavedSpartanSessions(state,storage=global.localStorage){
   const cycle=state?.cycle;
   if(!cycle?.created||!Array.isArray(state.logs))return state;
@@ -187,15 +205,16 @@
     const week=Number(link.week);
     if(!Number.isInteger(week)||week<1||week>PLAN.length)continue;
     if(week<liftStartWeek(cycle,link.lift))continue;
-    const plan=planFor(cycle,link.lift)[week-1],required=plan.deload?3:1+plan.backSets;
+    const plan=planFor(cycle,link.lift)[week-1],structure=recoveryStructure(link,plan),required=structure?.length??(plan.deload?3:1+plan.backSets);
     const prescribed=Array.isArray(link.plannedSets)?link.plannedSets:[];
+    if(link.goalAdaptation?.structureVersion&&!structure)continue;
     const completed=(Array.isArray(exercise.sets)?exercise.sets:[]).filter(x=>
      ['Working Set','Backdown Set','B'].includes(x?.type));
     if(prescribed.length!==required||completed.length!==required||
      completed.some((set,i)=>set.done!==true||
       !Number.isFinite(Number(set.weight))||Number(set.weight)<=0||
       !Number.isInteger(Number(set.reps))||
-      Number(set.reps)<(plan.deload?5:i===0?plan.topReps:plan.backReps)||
+      Number(set.reps)<(structure?structure[i].reps:plan.deload?5:i===0?plan.topReps:plan.backReps)||
       !Number.isFinite(Number(prescribed[i]?.weight))||Number(prescribed[i].weight)<=0||
       !Number.isFinite(Number(prescribed[i]?.reps))||
       Number(set.weight)+0.01<Number(prescribed[i].weight)||
@@ -366,5 +385,5 @@
     nominalTop:safe.nominalTop,adjustedTop:top
    }:null};
  }
- global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,substitutedDays,reconcileSubstitutedDays,weekOneExtensionCandidates,previewWeekOneExtension,applyWeekOneExtension,weekTwoAlignment,previewWeekTwoAlignment,applyWeekTwoAlignment});
+ global.SXAscensionPrescription=Object.freeze({PLAN,LIFTS,planFor,liftStartWeek,WARMUP_VERSION,warmupPlan,upgradeActiveWarmups,read,build,reconcileCompletedWeeks,reconcileSavedSpartanSessions,recoveryStructure,substitutedDays,reconcileSubstitutedDays,weekOneExtensionCandidates,previewWeekOneExtension,applyWeekOneExtension,weekTwoAlignment,previewWeekTwoAlignment,applyWeekTwoAlignment});
 })(typeof window!=='undefined'?window:globalThis);

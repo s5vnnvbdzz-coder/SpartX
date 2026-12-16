@@ -431,16 +431,18 @@
         if(linked&&saved&&p.current!=null){
           const P=window.SXAscensionPrescription,cycle=G.readCycle(localStorage);
           const workout=cycle&&P?.build?.(cycle,p.lift,localStorage);
-          const decision=workout&&G.nextFromStorage?.(p.lift,localStorage,workout);
+          const auto=workout&&G.autonomousDecision?.(p.lift,localStorage,workout);
+          const decision=auto||(workout&&G.nextFromStorage?.(p.lift,localStorage,workout));
           if(decision){
             line('h4','CORE · Next-session review');
             line('p',decision.reason+' · '+decision.observations+' eligible completed exposures.');
+            if(auto){const c=auto.crossCycle;line('h4','Autonomous policy · '+auto.phase);line('p',c.cycles+' prior cycles · '+c.exposures+' comparable exposures · '+c.status.replaceAll('-',' ')+'.');line('p',c.successfulAdaptations+' adaptations met intended effort · '+c.difficultAdaptations+' did not.');}
             const previous=decision.reviewedOutcomes?.at(-1);
             if(previous)line('p','Previous reviewed adaptation · Week '+previous.week+' · '+previous.status.replaceAll('-',' ')+'.');
-            line('p','Open AscensionX Continue to review any eligible session adjustment. No automatic increase is applied here.');
+            line('p','Open AscensionX Continue to manage autonomous mode and eligible session adjustments. Increases require a readiness check.');
           }
         }
-        line('p','Your existing training max, prescriptions and completed workouts are unchanged until you explicitly select an eligible session adjustment. Completed records are always preserved.');
+        line('p','Training max, baseline programme and completed records remain unchanged. Eligible adjustments affect the next session only.');
       }
     }
     $('strengthTable').innerHTML=core.map(name=>{

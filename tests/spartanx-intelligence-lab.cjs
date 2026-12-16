@@ -189,6 +189,28 @@ const shadowIncomplete=shadowSession(2);shadowIncomplete.exercises[0].sets[1].do
 assert.equal(G.assessNext({...shadowArgs,sessions:[shadowSession(1),shadowIncomplete]}).status,'insufficient-evidence');
 console.log('Goal-aware shadow decision and history safeguards passed.');
 
+const reviewedBase={...shadowWorkout,source:'AscensionX',warmupStep:5,warmupOneRM:185,warmupSets:[{weight:60,reps:5}]};
+const reviewStore={'sx_intelligence_linked_goals_v1':JSON.stringify({Squat:200}),'ascensionx_strength_v1':JSON.stringify({cycle:{created:shadowId,exercises:['Back Squat'],weeks:{'Back Squat':3}},profile:{max:{'Back Squat':185},rounding:5}}),'spartx_db':JSON.stringify({sessions:shadowLogs})};
+const reviewStorage={getItem:k=>reviewStore[k]||null,setItem(){throw Error('Must not write training history');}};
+const warmupPlan=(lift,week,top)=>[{weight:60,reps:5},{weight:top-10,reps:1}];
+const reviewOptions={ready:true,warmupPlan};
+assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,{...reviewOptions,ready:false}),null);
+const reviewed=G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,reviewOptions);
+assert(reviewed);assert.equal(reviewed.sets[0].weight,125);assert.equal(reviewed.sets[0].reps,4);
+assert.deepEqual(reviewed.sets.slice(1),reviewedBase.sets.slice(1));assert.equal(reviewed.targetRpe,8);
+assert.equal(reviewed.tm,175);assert.equal(reviewed.warmupSets.at(-1).weight,115);
+assert.equal(reviewed.goalAdaptation.readinessConfirmed,true);
+assert(G.sameReviewedPrescription(reviewed,G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,reviewOptions)));
+assert(!G.sameReviewedPrescription(reviewed,{...reviewed,sets:[{weight:130,reps:4},reviewed.sets[1]]}));
+assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,{...reviewedBase,week:4},reviewOptions),null);
+assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,{...reviewedBase,cycleId:'2026-10-01T00:00:00Z'},reviewOptions),null);
+assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,{ready:true,warmupPlan:()=>[{weight:125,reps:1}]}),null);
+const reviewedLog=shadowSession(3);reviewedLog.exercises[0].ascensionLink.plannedSets=reviewed.sets;reviewedLog.exercises[0].ascensionLink.goalAdaptation=reviewed.goalAdaptation;reviewedLog.exercises[0].sets[1].weight=125;reviewedLog.exercises[0].sets[2].type='B';
+assert.equal(G.observations([...shadowLogs,reviewedLog],{lift:'Back Squat',cycleId:shadowId,week:4}).at(-1).reviewedOutcome,'target-met-at-intended-effort');
+assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+console.log('Reviewed goal prescription, provenance and outcome feedback safeguards passed.');
+
+
 // Machine hip abduction/adduction: catalogue, alias and shared anatomy
 // agree across workout logging and CORE. Do not alter programme selection.
 const hipLibrary=require('../intelligence/muscle-library.js'),hipCORE=require('../assets/core/exercise-intelligence.js');

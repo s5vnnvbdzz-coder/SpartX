@@ -158,6 +158,12 @@ function sxAscModalRender(){
   sxAscModalLine(box,'Target RPE '+workout.targetRpe+' · '+goal.guidance);
   const milestone=goal.rows.find(x=>x.reps===workout.sets[0]?.reps);
   if(milestone?.target!=null)sxAscModalLine(box,'Goal-capacity milestone: '+weight(milestone.target)+' × '+milestone.reps+' @ RPE 8 (illustrative, not today’s prescription).');
+  const decision=window.SXGoalIntelligence?.nextFromStorage?.(select.value,localStorage,workout);
+  if(decision){
+   sxAscModalLine(box,'CORE · NEXT SESSION REVIEW',true);
+   sxAscModalLine(box,decision.reason+' · '+decision.observations+' eligible completed exposures.');
+   if(decision.status==='candidate-increase')sxAscModalLine(box,'Shadow candidate: '+weight(decision.candidate[0].weight)+' × '+decision.candidate[0].reps+' · not applied.');
+  }
   sxAscModalLine(box,'Goal is advisory. Exact working sets above remain unchanged.');
  }
  if(window.SXAscensionAdaptive?.enabled?.(workout.cycleId)){

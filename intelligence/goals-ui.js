@@ -52,6 +52,7 @@
     if(!['overview','performance','muscles','intelligence'].includes(next))return;
     state.tab=next;
     document.querySelectorAll('.gx-nav-page').forEach(n=>{n.hidden=n.dataset.tabPage!==next});
+    const focus=$('sxTrainingFocus');if(focus)focus.hidden=next!=='overview';
     document.querySelectorAll('.sidebar-nav [data-tab], .bottom-nav [data-tab]').forEach(n=>{
       const active=n.dataset.tab===next;
       n.classList.toggle('active',active);

@@ -194,3 +194,25 @@ body.sx-intel-obsidian .sx-intel-method-note summary{cursor:pointer}
 body.sx-intel-obsidian .sx-intel-method-note p{margin:6px 0 0}
 body.sx-intel-obsidian .recommend-card .recommend-label{display:none}
 body.sx-intel-obsidian .recommend-card .recommend-foot{gap:8px;flex-wrap:wrap}
+
+/* Build 538: one compact shared live panel; preserve every detailed metric. */
+html body.sx-intel-obsidian #sxTrainingFocus[hidden],
+html body.sx-intel-obsidian #sxHistoryRange[hidden],
+html body.sx-intel-obsidian #dataBanner[hidden],
+html body.sx-intel-obsidian #sxPredictiveStrengthDetails[hidden],
+html body.sx-intel-obsidian #sxPredictiveReviewDetails[hidden]{display:none!important}
+html body.sx-intel-obsidian #liveSessionSection{padding:10px 12px;margin:0 0 12px}
+#sxLiveDisclosure>.sx-live-summary{display:block;cursor:pointer;min-height:44px;list-style:none}
+#sxLiveDisclosure>.sx-live-summary::-webkit-details-marker{display:none}
+#sxLiveDisclosure .sx-live-top{align-items:center;gap:8px}
+#sxLiveDisclosure .sx-live-top>div{min-width:0}
+#sxLiveDisclosure .sx-live-top h2{font-size:16px;margin:3px 0;overflow-wrap:anywhere}
+#sxLiveDisclosure .sx-live-kicker{font-size:10px;letter-spacing:.5px}
+#sxLiveDisclosure .sx-live-top p{font-size:11px}
+.sx-live-disclosure-label{flex:none;font-size:12px;color:var(--muted);padding:8px 0}
+.sx-live-disclosure-label::after{content:" ▾"}
+#sxLiveDisclosure[open] .sx-live-disclosure-label::after{content:" ▴"}
+.sx-live-compact-metrics{font-size:12px;color:var(--txt);margin-top:6px;line-height:1.45;overflow-wrap:anywhere}
+#sxLiveDisclosure[open] .sx-live-compact-metrics{display:none}
+#sxPredictiveStrength p,#sxPredictiveIntelligence p{overflow-wrap:anywhere}
+#sxPredictiveStrengthDetails,#sxPredictiveReviewDetails{margin-block:8px}

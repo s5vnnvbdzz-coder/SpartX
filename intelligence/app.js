@@ -81,12 +81,14 @@
     const live=state.live,summary=state.liveSummary;
     const active=state.source.startsWith('spartanx')&&['live','waiting'].includes(live?.status);
     section.hidden=!active;
-    if(!active)return;
+    if(!active){const d=$('sxLiveDisclosure');if(d)d.open=false;return;}
     $('liveWorkoutTitle').textContent=live.name||'Active workout';
     const elapsed=Math.floor(Math.max(0,Number(live.elapsed)||0)/60);
     $('liveWorkoutStatus').textContent=(live.paused?'Paused · ':'')+
       (elapsed>=60?Math.floor(elapsed/60)+' h '+elapsed%60+' min':elapsed+' min')+
-      ' · '+summary.sets+' completed sets · not saved yet';
+      ' · Not saved';
+    const compact=$('sxLiveCompactMetrics');
+    if(compact)compact.textContent=format(summary.sets)+' sets · '+fmtKg(summary.workingVolumeKg)+' working volume · RPE '+(summary.avgRpe==null?'—':format(summary.avgRpe,1));
     const metric=(label,value,sub)=>
       '<div class="sx-live-metric"><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(String(value))+
       '</strong><span>'+escapeHtml(sub)+'</span></div>';
@@ -164,7 +166,7 @@
       console.error('Intelligence startup failed',error);
       const pill=$('modePill'),banner=$('dataBanner');
       if(pill)pill.textContent='● LOAD ERROR';
-      if(banner){banner.textContent='Intelligence could not finish loading. Your saved workouts are unchanged. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());banner.append(retry);}
+      if(banner){banner.hidden=false;banner.textContent='Intelligence could not finish loading. Your saved workouts are unchanged. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());banner.append(retry);}
       return false;
     }
   }
@@ -218,8 +220,15 @@
     renderAll();
     return sessions.length;
   }
+  function updatePageChrome(){
+    const focus=$('sxTrainingFocus'),range=$('sxHistoryRange'),banner=$('dataBanner');
+    if(focus)focus.hidden=state.tab!=='overview';
+    if(range)range.hidden=state.tab==='muscles'&&state.muscleRange==='week';
+    if(banner)banner.hidden=state.tab!=='overview'&&state.source==='spartanx'&&!String($('modePill')?.textContent||'').includes('ERROR');
+  }
   function setTab(tab){
     if(!titles[tab])return;
+    if(state.tab!==tab){const d=$('sxLiveDisclosure');if(d)d.open=false;}
     state.tab=tab;
     try{localStorage.setItem(SECTION_KEY,tab)}catch(_){}
     try{
@@ -512,23 +521,26 @@
      '<p>Scores are provisional coaching heuristics, not measured recovery or expected strength gains.</p>';
   }
   function renderPredictive(){
-    const host=$('sxPredictiveIntelligence');if(!host)return;
+    const host=$('sxPredictiveIntelligence'),strength=$('sxPredictiveStrength'),sd=$('sxPredictiveStrengthDetails'),rd=$('sxPredictiveReviewDetails');if(!host||!strength)return;
     // Use canonical, locally stored history only for the connected athlete;
     // never mix imported/demo records with the saved athlete's evidence.
-    if(state.source!=='spartanx'){host.hidden=true;host.textContent='';return;}
-    host.hidden=false;
+    if(state.source!=='spartanx'){host.hidden=true;host.textContent='';strength.textContent='';sd.hidden=true;rd.hidden=true;return;}
+    host.hidden=false;sd.hidden=false;rd.hidden=false;
     try{
       const source=Bridge.read();
       const model=window.SXAthleteIntelligence?.build({core:window.SXCore,sessions:source.canonicalHistory||[],beforeMs:Date.now()});
       if(!model)throw Error('Predictive layer unavailable');
       const p=model.predictive,esc=escapeHtml;
       const row=(title,copy)=>'<p><strong>'+esc(title)+'</strong><br>'+esc(copy)+'</p>';
-      host.innerHTML='<h3>Predictive athlete intelligence</h3><p class="small-copy">Matched completed exposures only. Estimates are not tested 1RMs, measured readiness or muscle growth.</p>'+
-        '<h4>Strength &amp; plateau</h4>'+(p.strength.slice(0,6).map(x=>row(x.name+' · '+x.equipment,fmtKg(x.next)+' next comparable e1RM · historical-error band '+fmtKg(x.low)+'–'+fmtKg(x.high)+' · '+x.recommendation)).join('')||'<p>Collect at least six matched strength exposures over three weeks with recorded effort and equipment.</p>')+
+      strength.innerHTML='<p class="small-copy">Next comparable exposure · not a tested 1RM. Historical error ranges are not guaranteed outcomes.</p>'+
+        (p.strength.slice(0,6).map(x=>row(x.name+' · '+x.equipment,fmtKg(x.next)+' next comparable e1RM · historical-error band '+fmtKg(x.low)+'–'+fmtKg(x.high)+' · '+x.recommendation)).join('')||'<p>Collect at least six matched strength exposures over three weeks with recorded effort and equipment.</p>');
+      const plateaus=p.strength.filter(x=>x.plateau);
+      host.innerHTML='<p class="small-copy">Matched completed exposures only. Recovery and muscle growth are not measured.</p>'+
+        (plateaus.length?'<h4>Possible plateaus</h4>'+plateaus.slice(0,6).map(x=>row(x.name,x.recommendation)).join(''):'')+
         '<h4>Fatigue &amp; recovery review</h4>'+(p.fatigue.filter(x=>x.recentHard>=2).slice(0,6).map(x=>row(x.name+' · '+x.recentHard+'/3 high-effort exposures',x.recommendation)).join('')||'<p>No qualified repeated high-effort signal; recovery remains unmeasured.</p>')+
         '<h4>Recovery spacing &amp; overlap</h4>'+(p.recovery.slice(0,4).map(x=>row(x.name+' · '+x.shortPairs+' short / '+x.longPairs+' longer matched intervals',x.recommendation)).join('')||'<p>Not enough matched intervals for a spacing comparison.</p>')+p.overlap.slice(0,4).map(x=>row(x.muscle+' · '+x.linkedSets+' linked sets across '+x.days+' days',x.recommendation)).join('')+
         '<h4>Exercise effectiveness</h4>'+(p.effectiveness.slice(0,6).map(x=>row(x.name+' · '+x.status,x.observations+' matched exposures · '+formatPct(x.loadChangePct)+' load change · '+x.recommendation)).join('')||'<p>Collect comparable assistance history across at least two programmes.</p>');
-    }catch(_){host.textContent='Predictive evidence unavailable; saved workouts are unchanged.';}
+    }catch(_){host.textContent='Predictive evidence unavailable; saved workouts are unchanged.';strength.textContent='Strength projections unavailable.';}
   }
   function renderIntelligence(){
     const stats=state.analysis.strength;
@@ -565,6 +577,7 @@
   }
   function renderAll(){
     if(!state.profile)return;
+    updatePageChrome();
     state.analysis=E.analyse(state.profile.sessions,state.range,Date.now(),state.profile.ascensionHistory||[]);
     const snapshot=window.SXDecisionPanels?.load?.();
     renderOverview(snapshot);renderPerformance();renderMuscles();renderIntelligence();renderLivePanel();
@@ -577,7 +590,7 @@
   document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.tab)));
   document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.go)));
   $('rangeSelect').addEventListener('change',e=>{state.range=Number(e.target.value);renderAll()});
-  $('sxMuscleRange')?.addEventListener('change',e=>{state.muscleRange=e.target.value;if(state.analysis)renderMuscles()});
+  $('sxMuscleRange')?.addEventListener('change',e=>{state.muscleRange=e.target.value;updatePageChrome();if(state.analysis)renderMuscles()});
   $('liveExerciseSelect').addEventListener('change',e=>{
     state.liveLift=e.target.value;
     state.liveSummary=window.SXLive.summarise(state.live,state.profile?.sessions||[],state.liveLift);

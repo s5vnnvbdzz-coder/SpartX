@@ -170,9 +170,9 @@ try:
   localStorage.setItem('spartx_draft_v1',JSON.stringify({version:1,sessionActive:false,marker:'protected-536'}));
  """)
  driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=intelligence')
- wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').textContent.includes('fixture-barbell-536')"))
+ wait.until(lambda _:run("return document.getElementById('sxPredictiveStrength').textContent.includes('fixture-barbell-536')"))
  saved=run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")
- assert run("return !document.getElementById('sxPredictiveIntelligence').hidden && document.getElementById('sxPredictiveIntelligence').textContent.includes('historical-error band')")
+ assert run("return !document.getElementById('sxPredictiveStrengthDetails').hidden && document.getElementById('sxPredictiveStrength').textContent.includes('historical-error band')")
  run("document.getElementById('openSource').click();document.getElementById('applyDemo').click()")
  wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').hidden && !document.getElementById('sxPredictiveIntelligence').textContent"))
  run("""
@@ -184,7 +184,7 @@ try:
  wait.until(lambda _:run("return document.getElementById('modePill').textContent.includes('LOCAL IMPORT')"))
  assert run("return document.getElementById('sxPredictiveIntelligence').hidden && !document.getElementById('sxPredictiveIntelligence').textContent")
  run("document.getElementById('openSource').click();document.getElementById('connectSpartanX').click();document.querySelector('.bottom-nav [data-tab=intelligence]').click()")
- wait.until(lambda _:run("return document.getElementById('sxPredictiveIntelligence').textContent.includes('fixture-barbell-536')"))
+ wait.until(lambda _:run("return document.getElementById('sxPredictiveStrength').textContent.includes('fixture-barbell-536')"))
  assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
  print('PASS predictive connected evidence, demo/import isolation and unchanged saved history/draft',flush=True)
  # Goal source is the same linked store on both pages; only the explicit
@@ -213,5 +213,33 @@ try:
  assert run("return localStorage.getItem('ascensionx_strength_v1')")==cycle
  assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1')]")==saved
  print('PASS linked strength target save, current 1RM, advisory milestones and demo isolation',flush=True)
+ # Shared live panel is compact, expandable, and collapses on tab navigation.
+ run("""
+  localStorage.setItem('spartx_draft_v1',JSON.stringify({version:1,sessionActive:true,activeWorkoutName:'Deadlift fixture',elapsed:600,work:[{name:'Deadlift',sets:[{type:'Working Set',done:true,weight:150,reps:5,rpe:8}]}]}));
+ """)
+ driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=overview&goal=powerlifting')
+ wait.until(lambda _:run("return !document.getElementById('liveSessionSection').hidden && document.getElementById('sxLiveCompactMetrics').textContent.includes('750 kg')"))
+ data_before=run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1'),localStorage.getItem('ascensionx_strength_v1')]")
+ for width in [320,390,430,768]:
+  driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
+  for tab in ['overview','performance','muscles','intelligence']:
+   run("document.querySelector('.bottom-nav [data-tab='+arguments[0]+']').click()",tab)
+   assert run("""const section=document.getElementById('liveSessionSection'),d=document.getElementById('sxLiveDisclosure');
+    return !section.hidden && !d.open && section.getBoundingClientRect().height<=155 &&
+      document.querySelectorAll('#liveWorkoutDetails').length===1 &&
+      document.getElementById('sxTrainingFocus').hidden===(arguments[0]!=='overview') &&
+      document.documentElement.scrollWidth<=document.documentElement.clientWidth+2;""",tab), (width,tab)
+   assert run("return !document.getElementById('sxIntelResume').hidden")
+  run("document.querySelector('#sxLiveDisclosure summary').click()")
+  assert run("return document.getElementById('sxLiveDisclosure').open && document.getElementById('liveExerciseSets').textContent.includes('150 kg')")
+  run("document.querySelector('.bottom-nav [data-tab=overview]').click()")
+  assert run("return !document.getElementById('sxLiveDisclosure').open")
+ assert run("return document.getElementById('sxPredictiveStrength').closest('[data-page]').dataset.page==='performance' && document.getElementById('sxPredictiveIntelligence').closest('[data-page]').dataset.page==='intelligence'")
+ run("document.querySelector('.bottom-nav [data-tab=muscles]').click()")
+ assert run("return document.getElementById('sxHistoryRange').hidden")
+ run("const s=document.getElementById('sxMuscleRange');s.value='selected';s.dispatchEvent(new Event('change'))")
+ assert run("return !document.getElementById('sxHistoryRange').hidden")
+ assert run("return [localStorage.getItem('spartx_db'),localStorage.getItem('spartx_draft_v1'),localStorage.getItem('ascensionx_strength_v1')]")==data_before
+ print('PASS compact live panel across tabs, expand/collapse, range and focus ownership, forecast placement and unchanged workout records',flush=True)
 finally:
  driver.quit()

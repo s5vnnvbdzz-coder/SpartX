@@ -159,6 +159,36 @@ assert.equal(G.equivalent(215,5,11),null);assert.equal(G.equivalent(215,9,8),nul
 assert.equal(G.preview({lift:'Deadlift',goal:200,current:215}).status,'target-met-or-below-baseline');
 assert.equal(G.preview({lift:'Deadlift',goal:-1,current:215}),null);
 assert.equal(G.preview({lift:'Deadlift',goal:240,current:215,workout:{...native,week:6}}).session.recovery,true);
+
+ // Goal-aware shadow candidate. Never mutates a prescription or the saved history.
+const shadowId='2026-11-01T00:00:00Z';
+const shadowWorkout={exercise:'Back Squat',cycleId:shadowId,week:3,tm:175,targetRpe:8,sets:[{weight:120,reps:4},{weight:110,reps:4}]};
+const shadowSession=(w,rpe=6.5)=>({id:'shadow-'+w,date:'2026-11-'+String(1+7*w).padStart(2,'0')+'T12:00:00Z',exercises:[{name:'Back Squat',ascensionLink:{cycleId:shadowId,lift:'Back Squat',week:w,targetRpe:8,plannedSets:[{weight:120,reps:4},{weight:110,reps:4}]},sets:[{type:'Warm-up',weight:60,reps:6,done:true},{type:'Working Set',weight:120,reps:4,rpe,done:true},{type:'Working Set',weight:110,reps:4,rpe,done:true}]}]});
+const shadowLogs=[shadowSession(1),shadowSession(2)],shadowBefore=JSON.stringify([shadowWorkout,shadowLogs]);
+const shadowArgs={lift:'Back Squat',goal:200,current:185,workout:shadowWorkout,sessions:shadowLogs,step:5,readiness:'good'};
+const shadowDecision=G.assessNext(shadowArgs);
+assert.equal(shadowDecision.status,'candidate-increase');
+assert.equal(shadowDecision.candidate[0].weight,125);
+assert.deepEqual(shadowDecision.candidate[1],shadowWorkout.sets[1]);
+assert.equal(shadowDecision.autoApply,false);assert.equal(shadowDecision.shadowOnly,true);
+assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+assert.equal(G.assessNext({...shadowArgs,readiness:'unknown'}).status,'readiness-review');
+assert.equal(G.assessNext({...shadowArgs,readiness:'poor'}).status,'hold-review');
+assert.equal(G.assessNext({...shadowArgs,sessions:[shadowSession(1),shadowSession(2,9.5)]}).status,'hold-review');
+assert.equal(G.assessNext({...shadowArgs,sessions:[shadowSession(2)]}).status,'insufficient-evidence');
+assert.equal(G.assessNext({...shadowArgs,sessions:[...shadowLogs,shadowSession(2)]}).status,'insufficient-evidence');
+assert.equal(G.assessNext({...shadowArgs,goal:185}).status,'goal-review');
+assert.equal(G.assessNext({...shadowArgs,workout:{...shadowWorkout,week:6}}).status,'protected-recovery');
+assert.equal(G.assessNext({...shadowArgs,workout:{...shadowWorkout,recoveryBridge:{adjustedTop:120}}}).status,'protected-recovery');
+assert.equal(G.assessNext({...shadowArgs,goal:1000}).candidate[0].weight,shadowDecision.candidate[0].weight);
+assert.equal(G.assessNext({...shadowArgs,workout:{...shadowWorkout,sets:[{weight:150,reps:4},{weight:110,reps:4}]}}).status,'capacity-hold');
+assert.equal(G.observations(shadowLogs,{lift:'Back Squat',cycleId:'2026-10-01T00:00:00Z',week:3}).length,0);
+const shadowBad=shadowSession(2);shadowBad.exercises[0].sets[1].rpe='';
+assert.equal(G.assessNext({...shadowArgs,sessions:[shadowSession(1),shadowBad]}).status,'insufficient-evidence');
+const shadowIncomplete=shadowSession(2);shadowIncomplete.exercises[0].sets[1].done=false;
+assert.equal(G.assessNext({...shadowArgs,sessions:[shadowSession(1),shadowIncomplete]}).status,'insufficient-evidence');
+console.log('Goal-aware shadow decision and history safeguards passed.');
+
 // Machine hip abduction/adduction: catalogue, alias and shared anatomy
 // agree across workout logging and CORE. Do not alter programme selection.
 const hipLibrary=require('../intelligence/muscle-library.js'),hipCORE=require('../assets/core/exercise-intelligence.js');

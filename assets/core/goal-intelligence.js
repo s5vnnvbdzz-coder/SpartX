@@ -73,8 +73,9 @@ function observations(sessions,{lift,cycleId,week}={}){
   const met=sets.every((s,i)=>Number(s.weight)>=Number(planned[i].weight)-.01&&Number(s.reps)>=Number(planned[i].reps));
   const delta=Math.max(...sets.map(s=>Number(s.rpe)-target));
   const estimate=reps<=8?kg(weight*(1+(reps+10-rpe)/30)):null;
+  const reviewed=link.goalAdaptation,reviewedMatch=reviewed?.kind==='reviewed-top-increase'&&reviewed.cycleId===cycleId&&reviewed.week===w&&reviewed.lift===aliases[lift]&&reviewed.reviewedTop===Number(planned[0].weight);
   rows.push({week:w,sessionId:String(session.id),date,weight,reps,rpe,target,estimate,met,delta,
-   easy:met&&delta<=-1,hard:!met||delta>=1});
+   easy:met&&delta<=-1,hard:!met||delta>=1,reviewedOutcome:reviewedMatch?(met&&delta<=0?'target-met-at-intended-effort':met?'target-met-higher-effort':'prescription-not-met'):null});
  }
  return rows.sort((a,b)=>a.week-b.week);
 }
@@ -84,7 +85,7 @@ function assessNext({lift,goal,current,workout,sessions=[],step=5,readiness='unk
  const baseline=base.map(s=>({weight:Number(s.weight),reps:Number(s.reps)}));
  const evidence=observations(sessions,{lift:name,cycleId:workout.cycleId,week}),last=evidence.slice(-2);
  const gap=kg(goal-current),targetRpe=Number(workout.targetRpe);
- const result={version:DECISION_VERSION,status:'maintain',reason:'Retain the validated phase prescription.',goal,current,gap,week,observations:evidence.length,latest:last.at(-1)||null,baseline,candidate:baseline.map(s=>({...s})),targetRpe,autoApply:false,shadowOnly:true};
+ const result={version:DECISION_VERSION,status:'maintain',reason:'Retain the validated phase prescription.',goal,current,gap,week,observations:evidence.length,reviewedOutcomes:evidence.filter(x=>x.reviewedOutcome).map(x=>({week:x.week,status:x.reviewedOutcome})),latest:last.at(-1)||null,baseline,candidate:baseline.map(s=>({...s})),targetRpe,autoApply:false,shadowOnly:true};
  if(week===6||workout.recoveryBridge)return {...result,status:'protected-recovery',reason:'Deload and recovery bridge take priority over the strength target.'};
  if(!Number.isFinite(targetRpe)||targetRpe<6||targetRpe>8.5)return {...result,status:'protected-effort',reason:'No eligible target effort for additional progression.'};
  if(gap<=0)return {...result,status:'goal-review',reason:'Current entered capacity meets the goal. Review the target before adding goal-driven load.'};

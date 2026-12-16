@@ -66,7 +66,7 @@ function observations(sessions,{lift,cycleId,week}={}){
  for(const [w,list] of byWeek){
   if(list.length!==1)continue;
   const {session,ex,link,date}=list[0],target=Number(link.targetRpe);
-  const sets=(ex.sets||[]).filter(x=>x?.type==='Working Set'),planned=link.plannedSets;
+  const sets=(ex.sets||[]).filter(x=>['Working Set','Backdown Set','B'].includes(x?.type)),planned=link.plannedSets;
   if(!Number.isFinite(target)||target<6||target>9||!Array.isArray(planned)||!planned.length||sets.length!==planned.length)continue;
   if(!sets.every((s,i)=>s.done===true&&valid(Number(s.weight))&&Number.isInteger(Number(s.reps))&&Number(s.reps)>=1&&Number(s.reps)<=12&&s.rpe!==''&&s.rpe!=null&&Number(s.rpe)>=6&&Number(s.rpe)<=10&&valid(Number(planned[i]?.weight))&&Number.isInteger(Number(planned[i]?.reps))&&Number(planned[i].reps)>0))continue;
   const top=sets[0],rpe=Number(top.rpe),reps=Number(top.reps),weight=Number(top.weight);
@@ -102,13 +102,31 @@ function assessNext({lift,goal,current,workout,sessions=[],step=5,readiness='unk
  result.candidate[0]={...baseline[0],weight:top};
  return {...result,status:'candidate-increase',reason:'Two consecutive easier completed exposures plus confirmed recovery support testing one top-set increment. Back-downs and phase are unchanged.'};
 }
-function nextFromStorage(lift,storage=root.localStorage,workout=null){
+function nextFromStorage(lift,storage=root.localStorage,workout=null,readiness='unknown'){
  const p=fromStorage(lift,storage,workout);if(!p||p.current==null||!workout)return null;
  let sessions=[];try{const raw=storage.getItem('spartx_db');if(raw&&raw.length<=8000000)sessions=JSON.parse(raw)?.sessions||[];}catch(_){}
  const state=readCycle(storage),step=Number(state?.profile?.rounding)||2.5;
- // No verified readiness input is wired in this release. Fail closed.
- return assessNext({lift,goal:p.goal,current:p.current,workout,sessions,step,readiness:'unknown'});
+ // Readiness is explicitly supplied for this session, never inferred or persisted.
+ return assessNext({lift,goal:p.goal,current:p.current,workout,sessions,step,readiness});
 }
-const api=Object.freeze({VERSION,DECISION_VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage,observations,assessNext,nextFromStorage});
+
+// An explicitly reviewed alternative for a fresh session. No training-max,
+// phase, count, reps, or back-down changes; no storage writes.
+function reviewedPrescription(lift,storage,workout,{ready=false,warmupPlan}={}){
+ if(ready!==true||typeof warmupPlan!=='function')return null;
+ const decision=nextFromStorage(lift,storage,workout,'good');
+ if(decision?.status!=='candidate-increase')return null;
+ const top=decision.candidate[0].weight;
+ const warmupSets=warmupPlan(workout.exercise,workout.week,top,workout.warmupStep,workout.warmupOneRM);
+ if(!Array.isArray(warmupSets)||!warmupSets.length||!warmupSets.every(x=>valid(Number(x.weight))&&Number(x.weight)<top&&Number.isInteger(Number(x.reps))&&Number(x.reps)>0))return null;
+ const goalAdaptation={version:DECISION_VERSION,kind:'reviewed-top-increase',cycleId:workout.cycleId,week:workout.week,lift:workout.exercise,goal:decision.goal,baselineTop:decision.baseline[0].weight,reviewedTop:top,evidenceSessionId:decision.latest.sessionId,readinessConfirmed:true,autoApply:false};
+ return {...workout,sets:decision.candidate,warmupSets,goalAdaptation};
+}
+function sameReviewedPrescription(a,b){
+ if(!a?.goalAdaptation||!b?.goalAdaptation)return false;
+ const fields=x=>[x.source,x.cycleId,x.exercise,x.week,x.tm,x.targetRpe,x.warmupStep,x.warmupOneRM,x.sets,x.warmupSets,x.goalAdaptation];
+ return JSON.stringify(fields(a))===JSON.stringify(fields(b));
+}
+const api=Object.freeze({VERSION,DECISION_VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage,observations,assessNext,nextFromStorage,reviewedPrescription,sameReviewedPrescription});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXGoalIntelligence=api;
 })(typeof window!=='undefined'?window:globalThis);

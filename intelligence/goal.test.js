@@ -12,6 +12,7 @@ const engine=read('engine.js');
 const bridge=read('bridge.js');
 const live=read('live.js');
 const app=read('app.js');
+const goalModule=read('../assets/core/goal-intelligence.js');
 assert.match(html,/<input type="text" id="goalInput"[^>]*inputmode="decimal"/,'Goal field must support select-on-focus on iOS');
 assert.doesNotMatch(html,/<input type="number" id="goalInput"/,'No invalid native number step constraints');
 
@@ -23,18 +24,21 @@ const elements={};
 let doc;
 function element(id){
   return elements[id]??(elements[id]={
-    id,style:{},dataset:{},value:'',innerHTML:'',textContent:'',listeners:{},selected:false,
+    id,style:{},dataset:{},value:'',innerHTML:'',textContent:'',listeners:{},selected:false,children:[],
+    appendChild(child){this.children.push(child);return child},replaceChildren(...children){this.children=children},
     classList:{add(){},remove(){},toggle(){}},
     addEventListener(type,fn){this.listeners[type]=fn},
     setAttribute(){},removeAttribute(){},select(){this.selected=true},
     blur(){doc.activeElement=null},showModal(){},close(){}
   });
 }
-doc={activeElement:null,getElementById:element,querySelectorAll:()=>[],querySelector:()=>({scrollIntoView(){}}),addEventListener(){}};
+let nodeId=0;
+doc={activeElement:null,createElement:tag=>element(tag+'-'+(++nodeId)),getElementById:element,querySelectorAll:()=>[],querySelector:()=>({scrollIntoView(){}}),addEventListener(){}};
 const win={localStorage:storage,location:{search:''},addEventListener(){}};
 new Function('window',engine)(win);
 new Function('window',bridge)(win);
 new Function('window',live)(win);
+new Function('window',goalModule)(win);
 new Function('window','document','localStorage','setTimeout','clearTimeout',app)(win,doc,storage,()=>0,()=>{});
 
 const field=element('goalInput'),form=element('goalForm');
@@ -50,6 +54,9 @@ assert.equal(element('goalBar').style.width,'58%','Save updates progress bar');
 assert.match(element('goalStatus').textContent,/Saved Bench Press target: 200 kg/,'Success message');
 assert.equal(JSON.parse(store.get('sx_intelligence_linked_goals_v1'))['Bench Press'],200,'Persists in Intelligence-owned key');
 assert.equal(store.get('spartx_db'),original,'Never writes to SpartanX workout history');
+assert.deepEqual(Object.keys(JSON.parse(store.get('sx_intelligence_linked_goals_v1'))),['Bench Press'],'Only the explicitly saved target is persisted');
+assert.match(element('sxGoalMilestonesContent').children[0].textContent,/Saved strength target/);
+assert.match(element('sxGoalMilestonesContent').children[1].textContent,/No active AscensionX 1RM/);
 
 field.value='160';
 form.listeners.submit({preventDefault(){}});

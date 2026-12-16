@@ -151,6 +151,15 @@ function sxAscModalRender(){
  workout.sets.forEach((set,i)=>sxAscModalLine(box,
   (workout.week===6?'Deload Set '+(i+1):i===0?'Top Set':'Back Down '+i)+
   ' · '+weight(set.weight)+' × '+set.reps));
+ const goal=window.SXGoalIntelligence?.fromStorage?.(select.value,localStorage,workout);
+ if(goal){
+  sxAscModalLine(box,'CORE · STRENGTH GOAL',true);
+  sxAscModalLine(box,'Target '+weight(goal.goal)+(goal.current==null?'':' · Current entered 1RM '+weight(goal.current))+' · Session TM '+weight(workout.tm));
+  sxAscModalLine(box,'Target RPE '+workout.targetRpe+' · '+goal.guidance);
+  const milestone=goal.rows.find(x=>x.reps===workout.sets[0]?.reps);
+  if(milestone?.target!=null)sxAscModalLine(box,'Goal-capacity milestone: '+weight(milestone.target)+' × '+milestone.reps+' @ RPE 8 (illustrative, not today’s prescription).');
+  sxAscModalLine(box,'Goal is advisory. Exact working sets above remain unchanged.');
+ }
  if(window.SXAscensionAdaptive?.enabled?.(workout.cycleId)){
   // Use the EXACT importer that builds the active workout, not a generic
   // preview. For example, Deadlift RDL is 45% of the approved deadlift TM.

@@ -50,7 +50,7 @@
         return true;
       }
       if(state.source.startsWith('spartanx')){
-        localStorage.setItem(linkedGoalsKey,JSON.stringify(state.goals));
+        localStorage.setItem(linkedGoalsKey,JSON.stringify({...readLinkedGoals(),[state.selectedLift]:state.goals[state.selectedLift]}));
         return true;
       }
       // Manually imported workout previews are held in memory, by design.
@@ -402,6 +402,26 @@
     const pct=s.latest?Math.round(100*s.latest.max/goal):0;
     $('goalBar').style.width=Math.min(100,pct)+'%';
     $('goalExplanation').textContent=s.latest?format(pct)+'% of target · '+(s.hasPrimary?'programmed loading sessions':'independent workouts'):'No comparable '+(s.hasPrimary?'programmed loading':'independent')+' sets in this range.';
+    const host=$('sxGoalMilestonesContent');
+    if(host){
+      const G=window.SXGoalIntelligence;
+      const linked=state.source.startsWith('spartanx'),saved=linked&&G?.readGoals()?.[G.goalKey(state.selectedLift)];
+      const p=linked&&saved?G.fromStorage(state.selectedLift):G?.preview({lift:state.selectedLift,goal:Number(goal),current:null});
+      host.replaceChildren();
+      const line=(tag,copy)=>{const el=document.createElement(tag);el.textContent=copy;host.appendChild(el);};
+      if(!p)line('p','Goal milestones unavailable.');
+      else{
+        line('p',linked&&saved?'Saved strength target · shared with AscensionX Continue.':linked?'Save this target to link it to AscensionX.':'Preview only · not linked to the saved athlete.');
+        line('p',p.current==null?'No active AscensionX 1RM for this lift.':'Current AscensionX 1RM: '+fmtKg(p.current)+' · Target: '+fmtKg(p.goal)+' · Gap: '+fmtKg(p.gap));
+        line('p','Estimated loads at RPE 8 (5 kg increments, rounded down). Target-capacity milestones are NOT weights to attempt today.');
+        const table=document.createElement('table'),body=document.createElement('tbody');
+        for(const values of [['Reps','Current','Goal'],...p.rows.map(x=>[x.reps,fmtKg(x.current),fmtKg(x.target)])]){
+          const tr=document.createElement('tr');for(const v of values){const td=document.createElement(values[0]==='Reps'?'th':'td');td.textContent=v;tr.appendChild(td);}body.appendChild(tr);
+        }
+        table.appendChild(body);host.appendChild(table);line('p',p.guidance);
+        line('p','Your existing training max, prescriptions and completed workouts are unchanged.');
+      }
+    }
     $('strengthTable').innerHTML=core.map(name=>{
       const row=stats[name];
       const sign=row.delta==null?'':row.delta>0?'trend-positive':row.delta<0?'trend-negative':'';

@@ -229,7 +229,7 @@ assert(G.setAutonomous(autoStorage,shadowId,true));
 autoStore.spartx_db=JSON.stringify({sessions:[shadowSession(1,9.5),shadowSession(2,9.5)]});
 const recovery=G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,{ready:false,warmupPlan});
 assert.equal(recovery.goalAdaptation.kind,'autonomous-phase-recovery');
-assert.deepEqual(recovery.sets,[{weight:115,reps:4},{weight:105,reps:4}]);
+assert.deepEqual(recovery.sets,[{weight:115,reps:3},{weight:105,reps:3}]);
 assert.equal(recovery.tm,reviewedBase.tm);
 assert.equal(recovery.targetRpe,reviewedBase.targetRpe);
 assert.deepEqual(G.revalidatePrescription('Back Squat',autoStorage,reviewedBase,recovery,warmupPlan),recovery);
@@ -248,6 +248,29 @@ assert.equal(G.autonomousDecision('Back Squat',autoStorage,reviewedBase).status,
 const peakState=JSON.parse(autoStore.ascensionx_strength_v1);peakState.cycle.weeks['Back Squat']=5;autoStore.ascensionx_strength_v1=JSON.stringify(peakState);
 assert.equal(G.autonomousPrescription('Back Squat',autoStorage,{...reviewedBase,week:5},reviewOptions),null);
 assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+// Verify a real classic week-three prescription, not the synthetic two-row
+// test fixture used above. The same validator is used by both completion paths.
+const rt={};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/ascension/workout-prescription.js'),'utf8'),{window:rt});
+const P=rt.SXAscensionPrescription;
+const realState=JSON.parse(reviewStore.ascensionx_strength_v1);realState.cycle.trainingMaxes={'Back Squat':175};realState.logs=[];
+autoStore.ascensionx_strength_v1=JSON.stringify(realState);
+autoStore.spartx_db=JSON.stringify({sessions:[shadowSession(1,9.5),shadowSession(2,9.5)]});
+const realBase=P.build(realState,'Back Squat',autoStorage);
+const reduced=G.autonomousPrescription('Back Squat',autoStorage,realBase,{ready:false,warmupPlan:P.warmupPlan});
+assert(reduced);assert.equal(reduced.sets.length,realBase.sets.length-1);
+assert.equal(reduced.sets[0].reps,realBase.sets[0].reps-1);
+const link={cycleId:shadowId,lift:'Back Squat',week:3,importedTm:reduced.tm,plannedSets:reduced.sets,goalAdaptation:reduced.goalAdaptation};
+assert(P.recoveryStructure(link,P.PLAN[2]));
+assert.equal(P.recoveryStructure({...link,plannedSets:link.plannedSets.slice(1)},P.PLAN[2]),null);
+const complete={id:'recovery3',date:'2026-11-23T12:00:00Z',exercises:[{name:'Back Squat',ascensionLink:link,sets:reduced.sets.map(x=>({...x,type:'Working Set',done:true,rpe:7}))}]};
+const evidenceStore={getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[complete]}):null};
+const recoveredState=P.reconcileSavedSpartanSessions(realState,evidenceStore);
+assert.equal(recoveredState.cycle.weeks['Back Squat'],4);
+assert.equal(recoveredState.logs[0].setsComplete,true);
+const partial=JSON.parse(JSON.stringify(complete));partial.exercises[0].sets.pop();
+assert.equal(P.reconcileSavedSpartanSessions(realState,{getItem:k=>k==='spartx_db'?JSON.stringify({sessions:[partial]}):null}).cycle.weeks['Back Squat'],3);
+assert.equal(realState.cycle.weeks['Back Squat'],3);
+console.log('PASS autonomous rep/set restructuring and durable cycle advancement; reject incomplete and malformed structures.');
 console.log('Autonomous consent, progression, phase recovery, cross-cycle learning and stale-payload checks passed.');
 }
 

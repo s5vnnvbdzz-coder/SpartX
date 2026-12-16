@@ -43,6 +43,72 @@ function fromStorage(lift,storage=root.localStorage,workout=null){
  const current=active?Number(state.profile.max[name]):null;
  return preview({lift,goal:goals[key],current:valid(current)?current:null,workout});
 }
-const api=Object.freeze({VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage});
+
+// Shadow decisions for the next unstarted classic primary session. The existing
+// prescription remains authoritative. One exposure per cycle week; ambiguous
+// duplicates, warmups, substitutions and incomplete or unlinked work are excluded.
+const DECISION_VERSION='2.0-shadow';
+function observations(sessions,{lift,cycleId,week}={}){
+ if(!aliases[lift]||typeof cycleId!=='string'||!Number.isInteger(week))return [];
+ const start=Date.parse(cycleId);if(!Number.isFinite(start))return [];
+ const byWeek=new Map();
+ for(const session of Array.isArray(sessions)?sessions:[]){
+  const date=Date.parse(session?.date||'');
+  if(session?.id==null||!Number.isFinite(date)||date<start)continue;
+  for(const ex of Array.isArray(session.exercises)?session.exercises:[]){
+   const link=ex?.ascensionLink,w=Number(link?.week);
+   if(ex.name!==aliases[lift]||ex.sxPrimarySubstitution||link?.cycleId!==cycleId||link.lift!==aliases[lift]||!Number.isInteger(w)||w<1||w>=Math.min(week,6))continue;
+   // Record all competing linked exposures, even if one is incomplete.
+   const list=byWeek.get(w)||[];list.push({session,ex,link,date});byWeek.set(w,list);
+  }
+ }
+ const rows=[];
+ for(const [w,list] of byWeek){
+  if(list.length!==1)continue;
+  const {session,ex,link,date}=list[0],target=Number(link.targetRpe);
+  const sets=(ex.sets||[]).filter(x=>x?.type==='Working Set'),planned=link.plannedSets;
+  if(!Number.isFinite(target)||target<6||target>9||!Array.isArray(planned)||!planned.length||sets.length!==planned.length)continue;
+  if(!sets.every((s,i)=>s.done===true&&valid(Number(s.weight))&&Number.isInteger(Number(s.reps))&&Number(s.reps)>=1&&Number(s.reps)<=12&&s.rpe!==''&&s.rpe!=null&&Number(s.rpe)>=6&&Number(s.rpe)<=10&&valid(Number(planned[i]?.weight))&&Number.isInteger(Number(planned[i]?.reps))&&Number(planned[i].reps)>0))continue;
+  const top=sets[0],rpe=Number(top.rpe),reps=Number(top.reps),weight=Number(top.weight);
+  const met=sets.every((s,i)=>Number(s.weight)>=Number(planned[i].weight)-.01&&Number(s.reps)>=Number(planned[i].reps));
+  const delta=Math.max(...sets.map(s=>Number(s.rpe)-target));
+  const estimate=reps<=8?kg(weight*(1+(reps+10-rpe)/30)):null;
+  rows.push({week:w,sessionId:String(session.id),date,weight,reps,rpe,target,estimate,met,delta,
+   easy:met&&delta<=-1,hard:!met||delta>=1});
+ }
+ return rows.sort((a,b)=>a.week-b.week);
+}
+function assessNext({lift,goal,current,workout,sessions=[],step=5,readiness='unknown'}={}){
+ const name=aliases[lift],week=workout?.week,base=workout?.sets;
+ if(!name||!valid(goal)||!valid(current)||workout?.exercise!==name||!Number.isInteger(week)||week<1||week>6||!Array.isArray(base)||!base.length||!base.every(s=>valid(Number(s.weight))&&Number.isInteger(Number(s.reps))&&Number(s.reps)>0)||!valid(Number(workout.tm))||!Number.isFinite(step)||step<=0||step>5)return null;
+ const baseline=base.map(s=>({weight:Number(s.weight),reps:Number(s.reps)}));
+ const evidence=observations(sessions,{lift:name,cycleId:workout.cycleId,week}),last=evidence.slice(-2);
+ const gap=kg(goal-current),targetRpe=Number(workout.targetRpe);
+ const result={version:DECISION_VERSION,status:'maintain',reason:'Retain the validated phase prescription.',goal,current,gap,week,observations:evidence.length,latest:last.at(-1)||null,baseline,candidate:baseline.map(s=>({...s})),targetRpe,autoApply:false,shadowOnly:true};
+ if(week===6||workout.recoveryBridge)return {...result,status:'protected-recovery',reason:'Deload and recovery bridge take priority over the strength target.'};
+ if(!Number.isFinite(targetRpe)||targetRpe<6||targetRpe>8.5)return {...result,status:'protected-effort',reason:'No eligible target effort for additional progression.'};
+ if(gap<=0)return {...result,status:'goal-review',reason:'Current entered capacity meets the goal. Review the target before adding goal-driven load.'};
+ if(last.length<2||last[1].week!==week-1||last[0].week!==week-2||last[0].date>=last[1].date||last[0].sessionId===last[1].sessionId)return {...result,status:'insufficient-evidence',reason:'Require two consecutive completed comparable primary exposures.'};
+ if(last.some(x=>x.hard)||readiness==='poor')return {...result,status:'hold-review',reason:'Recent difficulty or poor recovery: do not add progression. Review future volume and readiness.'};
+ if(!last.every(x=>x.easy))return result;
+ if(readiness!=='good')return {...result,status:'readiness-review',reason:'Repeated below-target effort supports reviewing progression; recovery is not confirmed.'};
+ // One increment at most, capped by the athlete's current entered capacity,
+ // approved TM and last observed load. Never use the goal max as load capacity.
+ const inc=Math.min(step,/^(Bench Press|Overhead Press)$/.test(name)?2.5:5);
+ if(inc<step)return {...result,status:'rounding-hold',reason:'The permitted increase is smaller than the approved weight increment.'};
+ const cap=equivalent(current,baseline[0].reps,targetRpe,step);
+ const top=baseline[0].weight+inc;
+ if(!cap||top>Math.min(cap,Number(workout.tm),last[1].weight+inc))return {...result,status:'capacity-hold',reason:'The baseline already uses the available progression allowance.'};
+ result.candidate[0]={...baseline[0],weight:top};
+ return {...result,status:'candidate-increase',reason:'Two consecutive easier completed exposures plus confirmed recovery support testing one top-set increment. Back-downs and phase are unchanged.'};
+}
+function nextFromStorage(lift,storage=root.localStorage,workout=null){
+ const p=fromStorage(lift,storage,workout);if(!p||p.current==null||!workout)return null;
+ let sessions=[];try{const raw=storage.getItem('spartx_db');if(raw&&raw.length<=8000000)sessions=JSON.parse(raw)?.sessions||[];}catch(_){}
+ const state=readCycle(storage),step=Number(state?.profile?.rounding)||2.5;
+ // No verified readiness input is wired in this release. Fail closed.
+ return assessNext({lift,goal:p.goal,current:p.current,workout,sessions,step,readiness:'unknown'});
+}
+const api=Object.freeze({VERSION,DECISION_VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage,observations,assessNext,nextFromStorage});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXGoalIntelligence=api;
 })(typeof window!=='undefined'?window:globalThis);

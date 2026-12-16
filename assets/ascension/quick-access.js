@@ -178,7 +178,7 @@ function sxAscModalRender(){
    const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';
    toggle.textContent=autonomous?'DISABLE AUTONOMOUS GOAL PROGRAMMING':'ENABLE AUTONOMOUS GOAL PROGRAMMING';
    toggle.onclick=()=>{
-    if(!autonomous&&!confirm('For this cycle only, allow CORE to select bounded load changes and lighter strength-phase exposures using logged evidence. Set count, reps, TM and scheduled deload remain unchanged. Increases require readiness. You can use the standard prescription at any time.'))return;
+    if(!autonomous&&!confirm('For this cycle only, allow CORE to select bounded load changes and restructure lighter strength-phase exposures using logged evidence. Working sets and reps may decrease; TM and scheduled deload remain unchanged. Increases require readiness. You can use the standard prescription at any time.'))return;
     if(!G.setAutonomous(localStorage,baseline.cycleId,!autonomous)){sxAscModalMessage('Unable to change autonomous mode.');return;}
     sxGoalReviewed=null;sxGoalAutoSkip=false;sxAscModalRender();
    };box.appendChild(toggle);
@@ -191,7 +191,7 @@ function sxAscModalRender(){
    if(decision.reviewedOutcomes?.length){const last=decision.reviewedOutcomes.at(-1);sxAscModalLine(box,'Previous reviewed adaptation · W'+last.week+' · '+last.status.replaceAll('-',' ')+'.');}
    if(workout.goalAdaptation){
     const a=workout.goalAdaptation;
-    sxAscModalLine(box,(a.autoApply?'Autonomous option selected: ':'Reviewed option selected: ')+weight(a.baselineTop)+' → '+weight(a.reviewedTop)+'. '+(a.kind==='autonomous-phase-recovery'?'Lighter strength-phase exposure; working loads reduced.':'Same back-downs.')+' Repetitions, RPE target and TM unchanged.');
+    sxAscModalLine(box,(a.autoApply?'Autonomous option selected: ':'Reviewed option selected: ')+weight(a.baselineTop)+' → '+weight(a.reviewedTop)+'. '+(a.kind==='autonomous-phase-recovery'?'Lighter strength-phase exposure; working loads and repetitions reduced, one back-down removed when eligible.':'Same repetitions and back-downs.')+' RPE target and TM unchanged.');
     const undo=document.createElement('button');undo.type='button';undo.className='secondary';undo.textContent='USE STANDARD PRESCRIPTION';undo.onclick=()=>{sxGoalReviewed=null;sxGoalAutoSkip=true;sxAscModalRender()};box.appendChild(undo);
    }else if(fresh&&decision.status==='readiness-review'){
     const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=autonomous?'CHECK READINESS':'REVIEW ADAPTIVE OPTION';

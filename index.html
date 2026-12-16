@@ -4547,8 +4547,19 @@ function ensureAscensionStrengthSizeCompanions(d){
  }
  return inserted.length;
 }
+window.spartanxCanReviewGoalSession=()=>!sessionActive&&editingSessionId===null;
 function import531IntoWorkout(d){
  if(!d||!Array.isArray(d.sets)||!d.sets.length||!d.exercise)return false;
+ // Reviewed goal adaptations are fresh-session only and must still match the
+ // current authoritative prescription, evidence and approved training max.
+ if(d.goalAdaptation){
+  if(d.source!=='AscensionX'||!window.spartanxCanReviewGoalSession())return false;
+  const G=window.SXGoalIntelligence,P=window.SXAscensionPrescription;
+  const state=P?.read?.(),baseline=state&&P.build(state,d.exercise);
+  const reviewed=baseline&&G?.reviewedPrescription?.(d.exercise,localStorage,baseline,{ready:d.goalAdaptation.readinessConfirmed===true,warmupPlan:P.warmupPlan});
+  if(!reviewed||!G.sameReviewedPrescription(d,reviewed))return false;
+  d=reviewed;
+ }
  const source=d.source==='AscensionX'?'AscensionX':'SpartanX Tools';
  const validSet=x=>Number.isFinite(Number(x?.weight))&&Number(x.weight)>=0&&Number.isInteger(Number(x?.reps))&&Number(x.reps)>0;
  const warmups=Array.isArray(d.warmupSets)?d.warmupSets:[];
@@ -4584,7 +4595,7 @@ function import531IntoWorkout(d){
  }
  const imported={name:d.exercise,rest:120,notes:'Imported from '+source+' · Training max '+d.tm+' kg · Week '+d.week+' ('+d.weekLabel+')'+(d.source==='AscensionX'?' · Target RPE '+d.targetRpe:''),sets:[...warmups.map(x=>({weight:String(x.weight),reps:String(x.reps),rpe:'',type:'Warm-up',done:false})),...d.sets.map(x=>({weight:String(x.weight),reps:String(x.reps),rpe:'',type:'Working Set',done:false}))]};
  if(source==='AscensionX'){
-  imported.ascensionLink={cycleId:d.cycleId,cycleTitle:String(d.cycleTitle||d.cycleName||'').trim().slice(0,75),lift:d.exercise,week:Number(d.week),plannedSets:d.sets.map(x=>({weight:Number(x.weight),reps:Number(x.reps)})),targetRpe:Number(d.targetRpe)||null,importedTm:Number(d.tm)||null,warmupVersion:Number(d.warmupVersion)||0,warmupStep:Number(d.warmupStep)||2.5,recoveryBridge:d.recoveryBridge||null};
+  imported.ascensionLink={cycleId:d.cycleId,cycleTitle:String(d.cycleTitle||d.cycleName||'').trim().slice(0,75),lift:d.exercise,week:Number(d.week),plannedSets:d.sets.map(x=>({weight:Number(x.weight),reps:Number(x.reps)})),targetRpe:Number(d.targetRpe)||null,importedTm:Number(d.tm)||null,warmupVersion:Number(d.warmupVersion)||0,warmupStep:Number(d.warmupStep)||2.5,recoveryBridge:d.recoveryBridge||null,...(d.goalAdaptation?{goalAdaptation:{...d.goalAdaptation}}:{})};
  }
  work.unshift(imported);
  if(source==='AscensionX')ensureAscensionStrengthSizeCompanions(d);

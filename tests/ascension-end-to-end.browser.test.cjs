@@ -643,6 +643,55 @@ async function run(type,device){
   assert.deepEqual(optimisedSuccessor.cycle.optimisation.stickingPoints['Back Squat'],['hips-first']);
   await context5.close();
   console.log('PASS unassessed successor routes to optimisation and retains cycle identity, TMs and logs '+device);
+  // Reviewed goal adaptation uses the real Continue, import and draft path.
+  const goalContext=await browser.newContext({...devices[device],serviceWorkers:'block'});
+  await goalContext.addInitScript(values=>{
+   if(localStorage.getItem('ascensionx_strength_v1'))return;
+   const s=JSON.parse(values.cycle),lift='Back Squat',id=values.id;
+   s.profile.rounding=5;s.cycle.trainingMaxes[lift]=175;
+   // Synthetic completed exposures deliberately have the same top load as
+   // the upcoming phase; the normal successful trajectory needs no extra load.
+   const history={sessions:[1,2].map(w=>({id:700+w,date:'2026-11-'+(10+w*7)+'T15:00:00Z',name:'Squat',exercises:[{name:lift,ascensionLink:{cycleId:id,lift,week:w,targetRpe:8,plannedSets:[{weight:145,reps:5},{weight:125,reps:5}]},sets:[{type:'Working Set',weight:145,reps:5,rpe:6.5,done:true},{type:'B',weight:125,reps:5,rpe:6.5,done:true}]}]}))};
+   // Set a realistic capacity cap above the candidate, not the target goal.
+   s.profile.max[lift]=200;
+   localStorage.setItem('ascensionx_strength_v1',JSON.stringify(s));
+   localStorage.setItem('spartx_db',JSON.stringify(history));
+   localStorage.setItem('sx_intelligence_linked_goals_v1',JSON.stringify({Squat:215}));
+  },cycleFixture());
+  const gp=await goalContext.newPage();
+  await gp.goto(BASE,{waitUntil:'load'});
+  await gp.waitForFunction(()=>!!window.SXGoalIntelligence?.reviewedPrescription&&!!window.spartanxOpenAscensionWorkoutPopup);
+  const initial=await gp.evaluate(()=>{
+   const P=window.SXAscensionPrescription,state=P.read(),w=P.build(state,'Back Squat');
+   const d=window.SXGoalIntelligence.nextFromStorage('Back Squat',localStorage,w);
+   return {top:w.sets[0].weight,sets:w.sets,tm:w.tm,decision:d?.status,cycle:localStorage.getItem('ascensionx_strength_v1'),history:localStorage.getItem('spartx_db')};
+  });
+  assert.equal(initial.decision,'readiness-review',JSON.stringify(initial));
+  await gp.evaluate(()=>window.spartanxOpenAscensionWorkoutPopup('Back Squat'));
+  const review=gp.getByRole('button',{name:'REVIEW ADAPTIVE OPTION',exact:true});
+  gp.once('dialog',d=>d.accept());await review.click();
+  const previewText=await gp.locator('#sxAscContinuePreview').innerText();
+  assert.match(previewText,/Reviewed option selected/);
+  await gp.getByRole('button',{name:'USE STANDARD PRESCRIPTION',exact:true}).click();
+  assert.doesNotMatch(await gp.locator('#sxAscContinuePreview').innerText(),/Reviewed option selected/);
+  gp.once('dialog',d=>d.accept());await review.click();
+  await gp.locator('#sxAscContinueLoad').click();
+  await gp.waitForFunction(()=>document.querySelector('.screen.active')?.id==='activeWorkout');
+  const applied=await gp.evaluate(()=>{
+   const e=work.find(x=>x.ascensionLink?.lift==='Back Squat');
+   return {link:e?.ascensionLink,sets:e?.sets.filter(x=>x.type==='Working Set'),cycle:localStorage.getItem('ascensionx_strength_v1'),history:localStorage.getItem('spartx_db')};
+  });
+  assert.equal(applied.link.goalAdaptation.kind,'reviewed-top-increase');
+  assert.equal(Number(applied.sets[0].weight),initial.top+5);
+  assert.deepEqual(applied.link.plannedSets.slice(1),initial.sets.slice(1));
+  assert.equal(applied.link.importedTm,initial.tm);
+  assert.equal(applied.cycle,initial.cycle);assert.equal(applied.history,initial.history);
+  await gp.evaluate(()=>window.spartanxOpenAscensionWorkoutPopup('Back Squat'));
+  assert.equal(await review.count(),0,'Existing active workout must not offer a second adaptation');
+  await gp.locator('#sxAscContinueCancel').click();
+  await goalContext.close();
+  console.log('PASS reviewed goal adaptation, native import, undo and active-draft protection '+device);
+
  }finally{await browser.close();}
 }
 (async()=>{await run(chromium,'Pixel 7');await run(webkit,'iPhone 13');console.log('PASS AscensionX end-to-end mobile browser audit');})()

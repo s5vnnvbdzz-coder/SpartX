@@ -139,10 +139,10 @@ assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
 assert.equal(Number(rootHtml.match(/navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js\?v=(\d+)['"]/)?.[1]),releaseBuild);
 assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[1]),releaseBuild);
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
-assert(intelHtml.includes('app.js?v=541')&&intelHtml.includes('bridge.js?v=536'));
+assert(intelHtml.includes('app.js?v=542')&&intelHtml.includes('bridge.js?v=536'));
 assert(intelHtml.includes('powerlifting-obsidian.css?v=538'));
-for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=541'));
-assert(rootHtml.includes('quick-access.js?v=541'));
+for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=542'));
+assert(rootHtml.includes('quick-access.js?v=542'));
 // Goal bridge: explicit saved goal, correct lift alias, read-only programme,
  // conservative rounding and immutable native prescriptions.
 const G=require('../assets/core/goal-intelligence.js');
@@ -208,6 +208,47 @@ assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,{rea
 const reviewedLog=shadowSession(3);reviewedLog.exercises[0].ascensionLink.plannedSets=reviewed.sets;reviewedLog.exercises[0].ascensionLink.goalAdaptation=reviewed.goalAdaptation;reviewedLog.exercises[0].sets[1].weight=125;reviewedLog.exercises[0].sets[2].type='B';
 assert.equal(G.observations([...shadowLogs,reviewedLog],{lift:'Back Squat',cycleId:shadowId,week:4}).at(-1).reviewedOutcome,'target-met-at-intended-effort');
 assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+const autoStore={...reviewStore};
+const autoStorage={getItem:k=>autoStore[k]||null,setItem:(k,v)=>{autoStore[k]=v;}};
+assert.equal(G.autonomousEnabled(autoStorage,shadowId),false);
+assert.equal(G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,reviewOptions),null);
+assert(G.setAutonomous(autoStorage,shadowId,true));
+assert.equal(G.autonomousEnabled(autoStorage,'2026-10-01T00:00:00Z'),false);
+assert.equal(G.autonomousDecision('Back Squat',autoStorage,reviewedBase).status,'readiness-review');
+assert.equal(G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,{...reviewOptions,ready:false}),null);
+const automatic=G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,reviewOptions);
+assert.equal(automatic.sets[0].weight,125);
+assert.equal(automatic.goalAdaptation.kind,'autonomous-top-increase');
+assert.deepEqual(automatic.sets.slice(1),reviewedBase.sets.slice(1));
+assert.deepEqual(G.revalidatePrescription('Back Squat',autoStorage,reviewedBase,automatic,warmupPlan),automatic);
+assert.equal(G.revalidatePrescription('Back Squat',autoStorage,reviewedBase,{...automatic,sets:[{weight:130,reps:4},automatic.sets[1]]},warmupPlan),null);
+assert(G.setAutonomous(autoStorage,shadowId,false));
+assert.equal(G.revalidatePrescription('Back Squat',autoStorage,reviewedBase,automatic,warmupPlan),null);
+assert(G.setAutonomous(autoStorage,shadowId,true));
+autoStore.spartx_db=JSON.stringify({sessions:[shadowSession(1,9.5),shadowSession(2,9.5)]});
+const recovery=G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,{ready:false,warmupPlan});
+assert.equal(recovery.goalAdaptation.kind,'autonomous-phase-recovery');
+assert.deepEqual(recovery.sets,[{weight:115,reps:4},{weight:105,reps:4}]);
+assert.equal(recovery.tm,reviewedBase.tm);
+assert.equal(recovery.targetRpe,reviewedBase.targetRpe);
+assert.deepEqual(G.revalidatePrescription('Back Squat',autoStorage,reviewedBase,recovery,warmupPlan),recovery);
+const oldSessions=['2026-09-01','2026-10-01'].flatMap(d=>[3,4].map(w=>{
+ const s=shadowSession(w,9.5);s.id=d+'-'+w;s.date=d.slice(0,8)+String(1+7*w).padStart(2,'0')+'T12:00:00Z';
+ s.exercises[0].ascensionLink.cycleId=d+'T00:00:00Z';return s;
+}));
+const prior=G.crossCycle([...oldSessions,...shadowLogs],{lift:'Back Squat',cycleId:shadowId,week:3});
+assert.equal(prior.cycles,2);assert.equal(prior.exposures,4);assert.equal(prior.status,'repeated-phase-difficulty');
+assert.equal(G.crossCycle([...oldSessions,oldSessions[0]],{lift:'Back Squat',cycleId:shadowId,week:3}).exposures,3);
+autoStore.spartx_db=JSON.stringify({sessions:[...oldSessions,...shadowLogs]});
+assert.equal(G.autonomousDecision('Back Squat',autoStorage,reviewedBase,'good').status,'cross-cycle-hold');
+assert.equal(G.autonomousPrescription('Back Squat',autoStorage,reviewedBase,reviewOptions),null);
+autoStore.spartx_db=JSON.stringify({sessions:[...oldSessions,shadowSession(1),shadowSession(2,9.5)]});
+assert.equal(G.autonomousDecision('Back Squat',autoStorage,reviewedBase).status,'phase-recovery');
+const peakState=JSON.parse(autoStore.ascensionx_strength_v1);peakState.cycle.weeks['Back Squat']=5;autoStore.ascensionx_strength_v1=JSON.stringify(peakState);
+assert.equal(G.autonomousPrescription('Back Squat',autoStorage,{...reviewedBase,week:5},reviewOptions),null);
+assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+console.log('Autonomous consent, progression, phase recovery, cross-cycle learning and stale-payload checks passed.');
+
 console.log('Reviewed goal prescription, provenance and outcome feedback safeguards passed.');
 
 

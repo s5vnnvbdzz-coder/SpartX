@@ -141,8 +141,8 @@ assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
 assert(intelHtml.includes('app.js?v=538')&&intelHtml.includes('bridge.js?v=536'));
 assert(intelHtml.includes('powerlifting-obsidian.css?v=538'));
-for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=537'));
-assert(rootHtml.includes('quick-access.js?v=537'));
+for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=541'));
+assert(rootHtml.includes('quick-access.js?v=541'));
 // Goal bridge: explicit saved goal, correct lift alias, read-only programme,
  // conservative rounding and immutable native prescriptions.
 const G=require('../assets/core/goal-intelligence.js');

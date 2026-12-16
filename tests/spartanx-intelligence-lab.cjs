@@ -208,6 +208,7 @@ assert.equal(G.reviewedPrescription('Back Squat',reviewStorage,reviewedBase,{rea
 const reviewedLog=shadowSession(3);reviewedLog.exercises[0].ascensionLink.plannedSets=reviewed.sets;reviewedLog.exercises[0].ascensionLink.goalAdaptation=reviewed.goalAdaptation;reviewedLog.exercises[0].sets[1].weight=125;reviewedLog.exercises[0].sets[2].type='B';
 assert.equal(G.observations([...shadowLogs,reviewedLog],{lift:'Back Squat',cycleId:shadowId,week:4}).at(-1).reviewedOutcome,'target-met-at-intended-effort');
 assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
+{
 const autoStore={...reviewStore};
 const autoStorage={getItem:k=>autoStore[k]||null,setItem:(k,v)=>{autoStore[k]=v;}};
 assert.equal(G.autonomousEnabled(autoStorage,shadowId),false);
@@ -248,6 +249,8 @@ const peakState=JSON.parse(autoStore.ascensionx_strength_v1);peakState.cycle.wee
 assert.equal(G.autonomousPrescription('Back Squat',autoStorage,{...reviewedBase,week:5},reviewOptions),null);
 assert.equal(JSON.stringify([shadowWorkout,shadowLogs]),shadowBefore);
 console.log('Autonomous consent, progression, phase recovery, cross-cycle learning and stale-payload checks passed.');
+}
+
 
 console.log('Reviewed goal prescription, provenance and outcome feedback safeguards passed.');
 

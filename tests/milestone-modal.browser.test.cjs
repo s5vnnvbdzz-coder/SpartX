@@ -54,7 +54,7 @@ const {chromium}=require('playwright');
    assert.equal(result.title,'Milestone Progression');
    assert.equal(result.entryCount,6,'Six lifetime paths are visible');
    assert.match(result.workouts,/15 \/ 50 workouts/);
-   assert.deepEqual(result.tierCounts,Array(11).fill(4));assert.match(result.awardCount,/1 \/ 55/);
+   assert.deepEqual(result.tierCounts,[...Array(6).fill(4),...Array(5).fill(0)],'Lifetime tiers retained; strength cards deliberately compact');assert.match(result.awardCount,/1 \/ 55/);
    assert.match(result.volume,/22\.5k \/ 500k kg lifted/);
    assert(result.overlay.w>=width-1,'Overlay covers available width '+width+': '+JSON.stringify(result));
    assert(result.overlay.h>=840,'Overlay covers full screen '+width+': '+JSON.stringify(result));
@@ -65,7 +65,24 @@ const {chromium}=require('playwright');
    assert(!(await overlay.isVisible()),'Close button dismisses the popup');
    assert(await page.locator('#trackerNav').isVisible(),'App navigation returns on close');
   }
+  await page.evaluate(()=>{
+   db.profile={...db.profile,standard:'male',bodyweight:75};
+   db.sessions=[{id:'ratio-fixture',date:'2026-12-01T12:00:00Z',achievementBodyweightKg:100,exercises:[
+    {name:'Deadlift',sets:[{weight:100,reps:1,type:'Working Set',done:true},{weight:200,reps:3,type:'Working Set',done:true}]},
+    {name:'Bench Press',sets:[{weight:163,reps:1,type:'Working Set',done:true}]}
+   ]}];
+  });
   await opener.click();
+  const dead=page.locator('[data-milestone-id="deadlift"]'),bench=page.locator('[data-milestone-id="bench"]');
+  assert.equal(await dead.locator('h3').innerText(),'Earth Shaker');
+  assert.equal(await dead.locator('.sx-milestone-title small').innerText(),'Deadlift - heaviest single');
+  assert.equal(await dead.locator('.sx-milestone-count').innerText(),'1.00 / 1.25× BW');
+  assert.equal(await dead.locator('.sx-strength-percent').innerText(),'80%');
+  assert.equal(await dead.getByRole('progressbar').getAttribute('aria-valuenow'),'80');
+  assert.equal(await dead.locator('.sx-milestone-progress > span').evaluate(el=>el.style.width),'80%');
+  assert.equal(await bench.locator('.sx-strength-percent').innerText(),'81.5%');
+  assert.equal(await page.locator('[data-milestone-id="ohp"] .sx-milestone-count').innerText(),'0.00 / 0.5× BW');
+  assert.equal(await dead.locator('.sx-milestone-levels,.sx-milestone-next,.sx-milestone-step').count(),0);
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#sxMilestoneOverlay').isVisible()),'Escape closes dialog');
   assert(await opener.evaluate(el=>el===document.activeElement),'Keyboard focus returns to the trigger');

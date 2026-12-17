@@ -114,7 +114,7 @@ function renaissance(rows,sessions){
 function card(id,name,icon,goals,unit,value,stored,group,available=true){
  const unlocked=Math.max(Math.min(4,Math.floor(positive(stored))),available?goals.filter(g=>value+1e-9>=g).length:0);
  const next=goals[unlocked]??null,prev=unlocked?goals[unlocked-1]:0;
- return {id,name,icon,tiers:goals,unit,value,unlocked,group,available,currentTier:medals[unlocked-1]||null,currentBadge:unlocked?name:null,nextGoal:next,progress:next===null?1:Math.max(0,Math.min(1,(value-prev)/(next-prev))),tierDetails:goals.map((goal,i)=>({name:medals[i],goal,unlocked:i<unlocked}))};
+ return {id,name,icon,tiers:goals,unit,value,unlocked,group,available,currentTier:medals[unlocked-1]||null,currentBadge:unlocked?name:null,nextGoal:next,progress:next===null?1:Math.max(0,Math.min(1,group==='strength'?value/next:(value-prev)/(next-prev))),tierDetails:goals.map((goal,i)=>({name:medals[i],goal,unlocked:i<unlocked}))};
 }
 function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCardio=()=>false}={}){
  const all=uniqueSessions(sessions),saved=all.filter(s=>completedTraining(s,isCardio)),rows=records(saved),week=weeklyCount(saved,ascension,prefs,isCardio);

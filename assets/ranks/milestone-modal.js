@@ -26,7 +26,20 @@
   }catch(_){}
   return model;
  }
+ function strengthCard(c){
+  const lift={squat:'Back squat',bench:'Bench press',deadlift:'Deadlift',ohp:'Overhead press',total:'Squat, bench & deadlift'}[c.id];
+  const subtitle=lift+(c.id==='total'?' - best logged singles':' - heaviest single');
+  const goal=c.nextGoal??c.tiers.at(-1);
+  const pct=Math.round(c.progress*1000)/10;
+  const current=Number(c.value).toFixed(2)+' / '+String(Number(goal))+'× BW';
+  return '<section class="sx-milestone-card sx-strength-card" data-milestone-id="'+esc(c.id)+'">'+
+   '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+root.SXAchievements.emblem(c.icon)+'</div>'+
+   '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+esc(subtitle)+'</small></div></div>'+
+   '<div class="sx-milestone-count">'+esc(current)+'</div>'+
+   '<div class="sx-strength-progress-row"><div class="sx-milestone-progress" role="progressbar" aria-label="'+esc(c.name)+' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><span class="sx-strength-percent">'+pct+'%</span></div></section>';
+ }
  function card(c){
+  if(c.group==='strength')return strengthCard(c);
   const fmt=v=>c.group==='strength'?Number(v.toFixed(2)).toString():c.id==='hours'?Number(v.toFixed(1)).toLocaleString('en-GB'):compact(v);
   const next=c.nextGoal===null?'ALL MILESTONES EARNED':'NEXT · '+fmt(c.nextGoal)+' '+c.unit;
   const num=c.group?fmt(c.value):c.id==='volume'?compact(c.value):number(c.value);
@@ -70,7 +83,7 @@
    '<p>Earn achievement badges through consistent training. Prestige never resets these milestones.</p></div>'+
    '<div class="sx-milestone-overview" id="sxMilestoneOverview"></div>'+
    '<h3 class="sx-achievement-heading">LIFETIME MILESTONES</h3><div class="sx-milestone-collection" id="sxMilestoneCollection"></div>'+
-   '<h3 class="sx-achievement-heading">STRENGTH ACHIEVEMENTS</h3><p class="sx-milestone-note">Actual logged singles, paired with bodyweight saved when the workout was recorded. Best individual ratios, not competition standards; female targets are provisional. No maximum attempt is required to train.</p><div class="sx-milestone-collection" id="sxStrengthAchievements"></div>'+
+   '<h3 class="sx-achievement-heading">STRENGTH ACHIEVEMENTS</h3><p class="sx-milestone-note">Logged singles only · bodyweight at the time of the lift. Best individual ratios; female targets are provisional.</p><div class="sx-milestone-collection" id="sxStrengthAchievements"></div>'+
    '<h3 class="sx-achievement-heading">SPECIAL ACHIEVEMENTS</h3><div class="sx-special-collection" id="sxSpecialAchievements"></div>'+
    '<p class="sx-milestone-note">Training time includes saved strength workouts. Consistency counts distinct qualifying weeks: three separate strength-training days for unlinked training, or verified prescribed AscensionX weeks with available schedule records. Verified week dates and unlocked achievements are retained on this device.</p>'+
    '<button type="button" class="sx-milestone-done" data-close-milestones>CLOSE</button></section>';

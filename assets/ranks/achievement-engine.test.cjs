@@ -16,6 +16,20 @@ const noBW={...single,achievementBodyweightKg:null};assert.equal(get(evalA([noBW
 assert.equal(get(evalA([noBW],{stored:s.highWater}),'squat').unlocked,3);
 assert.equal(get(evalA([single],{profile:{standard:'female',bodyweight:100}}),'bench').currentTier,'Platinum');
 assert.equal(get(evalA([single,single]),'hours').value,1);
+// Strength progress is the best verified ratio divided by the next target,
+// never the distance from the previous tier or an estimated one-rep maximum.
+const example=session('2026-03-02T12:00:00Z',[100,163,100]);
+const progress=evalA([example],{profile:{standard:'male',bodyweight:75}});
+assert.equal(get(progress,'deadlift').value,1);
+assert.equal(get(progress,'deadlift').nextGoal,1.25);
+assert.equal(get(progress,'deadlift').progress,.8);
+assert.equal(get(progress,'bench').unlocked,3);
+assert.equal(get(progress,'bench').progress,.815);
+assert.equal(get(evalA([before,after]),'deadlift').progress,0);
+assert.equal(get(evalA([{...example,achievementBodyweightKg:null}]),'deadlift').progress,0);
+const heavier={...session('2026-03-03T12:00:00Z',[100,163,110]),achievementBodyweightKg:120};
+assert.equal(get(evalA([example,heavier]),'deadlift').value,1,'Best ratio, not heaviest absolute weight');
+assert.equal(get(evalA([session('2026-03-04T12:00:00Z',[250,200,300])]),'deadlift').progress,1);
 const days=Array.from({length:4},(_,w)=>[0,2,4].map(d=>session(new Date(Date.UTC(2026,0,5+w*7+d,12)).toISOString(),[50,50,50],5))).flat();
 assert.equal(get(evalA(days),'weeks').value,4);assert.equal(get(evalA(days),'weeks').currentTier,'Bronze');
 assert.equal(get(evalA([days[0],{...days[0],id:'same-day-2'},{...days[0],id:'same-day-3'}]),'weeks').value,0);

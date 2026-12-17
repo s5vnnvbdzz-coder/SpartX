@@ -73,7 +73,7 @@ function observations(sessions,{lift,cycleId,week}={}){
   const met=sets.every((s,i)=>Number(s.weight)>=Number(planned[i].weight)-.01&&Number(s.reps)>=Number(planned[i].reps));
   const delta=Math.max(...sets.map(s=>Number(s.rpe)-target));
   const estimate=reps<=8?kg(weight*(1+(reps+10-rpe)/30)):null;
-  const reviewed=link.goalAdaptation,reviewedMatch=reviewed?.kind==='reviewed-top-increase'&&reviewed.cycleId===cycleId&&reviewed.week===w&&reviewed.lift===aliases[lift]&&reviewed.reviewedTop===Number(planned[0].weight);
+  const reviewed=link.goalAdaptation,reviewedMatch=['reviewed-top-increase','autonomous-top-increase','autonomous-phase-recovery'].includes(reviewed?.kind)&&reviewed.cycleId===cycleId&&reviewed.week===w&&reviewed.lift===aliases[lift]&&reviewed.reviewedTop===Number(planned[0].weight);
   rows.push({week:w,sessionId:String(session.id),date,weight,reps,rpe,target,estimate,met,delta,
    easy:met&&delta<=-1,hard:!met||delta>=1,reviewedOutcome:reviewedMatch?(met&&delta<=0?'target-met-at-intended-effort':met?'target-met-higher-effort':'prescription-not-met'):null});
  }
@@ -130,6 +130,84 @@ function sameReviewedPrescription(a,b){
  const fields=x=>[x.source,x.cycleId,x.exercise,x.week,x.tm,x.targetRpe,x.warmupStep,x.warmupOneRM,x.sets,x.warmupSets,x.goalAdaptation];
  return JSON.stringify(fields(a))===JSON.stringify(fields(b));
 }
-const api=Object.freeze({VERSION,DECISION_VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage,observations,assessNext,nextFromStorage,reviewedPrescription,sameReviewedPrescription});
+
+// Bounded autonomous policy: consent belongs to the current cycle, not to
+// every future cycle or another athlete. The saved history remains the source
+// of truth; the cross-cycle profile is recomputed from it, never fabricated.
+const AUTO_VERSION='3.0-bounded',AUTO_KEY='sx_core_goal_autonomy_v1';
+function autonomousEnabled(storage=root.localStorage,cycleId){
+ try{const active=readCycle(storage)?.cycle?.created,raw=storage.getItem(AUTO_KEY);
+  if(!active||active!==cycleId||!raw||raw.length>2000)return false;
+  const p=JSON.parse(raw);return p.version===1&&p.cycleId===cycleId&&p.enabled===true;
+ }catch(_){return false;}
+}
+function setAutonomous(storage,cycleId,enabled){
+ if(typeof enabled!=='boolean'||readCycle(storage)?.cycle?.created!==cycleId||!cycleId)return false;
+ try{storage.setItem(AUTO_KEY,JSON.stringify({version:1,cycleId,enabled}));return autonomousEnabled(storage,cycleId)===enabled;}catch(_){return false;}
+}
+function savedSessions(storage){
+ try{const raw=storage.getItem('spartx_db');if(raw&&raw.length<=8000000){const a=JSON.parse(raw)?.sessions;return Array.isArray(a)?a:[];}}catch(_){}
+ return [];
+}
+function phaseOf(week){return week<=2?'volume':week<=4?'strength':week===5?'peak':'deload';}
+function crossCycle(sessions,{lift,cycleId,week}={}){
+ const cutoff=Date.parse(cycleId),phase=phaseOf(week),empty={phase,cycles:0,exposures:0,hardCycles:0,successfulAdaptations:0,difficultAdaptations:0,status:'insufficient-evidence',heuristic:true};
+ if(!aliases[lift]||!Number.isInteger(week)||week<1||week>5||!Number.isFinite(cutoff)||!Array.isArray(sessions))return empty;
+ const ids=new Map();for(const s of sessions)if(s?.id!=null)ids.set(String(s.id),(ids.get(String(s.id))||0)+1);
+ const prior=sessions.filter(s=>s?.id!=null&&ids.get(String(s.id))===1&&Number.isFinite(Date.parse(s.date))&&Date.parse(s.date)<cutoff);
+ const cycles=new Set();
+ for(const s of prior)for(const e of s.exercises||[]){const l=e?.ascensionLink,c=Date.parse(l?.cycleId);if(e.name===aliases[lift]&&l?.lift===aliases[lift]&&Number.isFinite(c)&&c<cutoff)cycles.add(l.cycleId);}
+ const groups=[];
+ for(const id of cycles){
+  const rows=observations(prior,{lift,cycleId:id,week:6}).filter(x=>phaseOf(x.week)===phase);
+  if(rows.length)groups.push({id,rows});
+ }
+ const exposures=groups.flatMap(g=>g.rows),hardCycles=groups.filter(g=>g.rows.some(x=>x.hard)).length;
+ const successfulAdaptations=exposures.filter(x=>x.reviewedOutcome==='target-met-at-intended-effort').length;
+ const difficultAdaptations=exposures.filter(x=>x.reviewedOutcome&&x.reviewedOutcome!=='target-met-at-intended-effort').length;
+ return {...empty,cycles:groups.length,exposures:exposures.length,hardCycles,successfulAdaptations,difficultAdaptations,
+ status:groups.length<2||exposures.length<3?'insufficient-evidence':hardCycles>=2?'repeated-phase-difficulty':'observed-phase-response'};
+}
+function autonomousDecision(lift,storage,workout,readiness='unknown'){
+ if(!workout||!autonomousEnabled(storage,workout.cycleId))return null;
+ const d=nextFromStorage(lift,storage,workout,readiness);if(!d)return null;
+ const history=savedSessions(storage),profile=crossCycle(history,{lift,cycleId:workout.cycleId,week:workout.week});
+ const result={...d,policy:AUTO_VERSION,phase:phaseOf(workout.week),crossCycle:profile,action:'maintain',autoApply:false};
+ if(workout.week<3||workout.week>=5||workout.recoveryBridge||d.gap<=0||['protected-recovery','protected-effort','insufficient-evidence'].includes(d.status))return result;
+ const recent=observations(history,{lift,cycleId:workout.cycleId,week:workout.week}).slice(-2);
+ const consecutive=recent.length===2&&recent[0].week===workout.week-2&&recent[1].week===workout.week-1&&recent[0].date<recent[1].date&&recent[0].sessionId!==recent[1].sessionId;
+ // One lighter loading exposure when two consecutive sessions were hard,
+ // or recent difficulty is corroborated by at least two previous cycles.
+ // A preceding recovery exposure prevents repeated automatic reductions.
+ const step=Number(readCycle(storage)?.profile?.rounding)||2.5;
+ const recoveredRecently=history.some(s=>(s.exercises||[]).some(e=>e.ascensionLink?.cycleId===workout.cycleId&&e.ascensionLink?.lift===workout.exercise&&Number(e.ascensionLink.week)===workout.week-1&&e.ascensionLink.goalAdaptation?.kind==='autonomous-phase-recovery'));
+ if(consecutive&&!recoveredRecently&&(recent.every(x=>x.hard)||(recent[1].hard&&profile.status==='repeated-phase-difficulty'))){
+  const lower=d.baseline.map(s=>({weight:kg(s.weight-step),reps:Math.max(2,s.reps-1)}));
+  // Remove one back-down only where at least three are prescribed. Preserve
+  // a top set plus at least two back-downs. Never add volume on uncertain data.
+  if(lower.length>=4)lower.pop();
+  if(lower.every((s,i)=>s.weight>0&&s.weight<d.baseline[i].weight&&Math.abs(s.weight/step-Math.round(s.weight/step))<.001))
+   return {...result,status:'phase-recovery',action:'restructure-recovery',candidate:lower,autoApply:true,reason:'Repeated difficulty supports an early recovery exposure: reduce working loads, reps and one back-down where eligible. Preserve training max and scheduled deload.'};
+ }
+ if(profile.status==='repeated-phase-difficulty'&&['candidate-increase','readiness-review'].includes(d.status))return {...result,status:'cross-cycle-hold',reason:'Repeated difficulty in comparable phases of earlier cycles: keep the planned load rather than add progression.'};
+ if(d.status==='candidate-increase')return {...result,action:'increase-top',autoApply:true,reason:'Current evidence and session readiness support one bounded top-set increase; historical phase response does not veto it.'};
+ return result;
+}
+function autonomousPrescription(lift,storage,workout,{ready=false,warmupPlan}={}){
+ if(typeof warmupPlan!=='function')return null;
+ const d=autonomousDecision(lift,storage,workout,ready===true?'good':'unknown');if(!d?.autoApply)return null;
+ if(d.action==='increase-top'&&ready!==true)return null;
+ const top=d.candidate[0].weight,warmupSets=warmupPlan(workout.exercise,workout.week,top,workout.warmupStep,workout.warmupOneRM);
+ if(!Array.isArray(warmupSets)||!warmupSets.length||!warmupSets.every(x=>valid(Number(x.weight))&&Number(x.weight)<top&&Number.isInteger(Number(x.reps))&&Number(x.reps)>0))return null;
+ const goalAdaptation={version:AUTO_VERSION,kind:d.action==='restructure-recovery'?'autonomous-phase-recovery':'autonomous-top-increase',cycleId:workout.cycleId,week:workout.week,lift:workout.exercise,goal:d.goal,baselineTop:d.baseline[0].weight,reviewedTop:top,evidenceSessionId:d.latest.sessionId,readinessConfirmed:ready===true,autoApply:true,phase:d.phase,priorCycles:d.crossCycle.cycles,...(d.action==='restructure-recovery'?{structureVersion:1,baselineSets:d.baseline,rounding:Number(readCycle(storage)?.profile?.rounding)||2.5}:{})};
+ return {...workout,sets:d.candidate,warmupSets,goalAdaptation,...(d.action==='restructure-recovery'?{weekLabel:workout.weekLabel+' · CORE recovery'}:{})};
+}
+function revalidatePrescription(lift,storage,baseline,payload,warmupPlan){
+ const a=payload?.goalAdaptation;if(!a)return null;
+ const opts={ready:a.readinessConfirmed===true,warmupPlan};
+ const next=a.autoApply===true?autonomousPrescription(lift,storage,baseline,opts):reviewedPrescription(lift,storage,baseline,opts);
+ return sameReviewedPrescription(payload,next)?next:null;
+}
+const api=Object.freeze({VERSION,DECISION_VERSION,KEY,goalKey,readGoals,readCycle,equivalent,preview,fromStorage,observations,assessNext,nextFromStorage,reviewedPrescription,sameReviewedPrescription,AUTO_VERSION,AUTO_KEY,autonomousEnabled,setAutonomous,crossCycle,autonomousDecision,autonomousPrescription,revalidatePrescription});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXGoalIntelligence=api;
 })(typeof window!=='undefined'?window:globalThis);

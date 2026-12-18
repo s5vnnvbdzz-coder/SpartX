@@ -74,6 +74,7 @@
    cue:'Controlled deep knee bend with a stable torso; use the machine range that feels comfortable.'},
   'Hammer Curl':{name:'Hammer Curl',sets:3,min:10,max:15,rir:3,rest:75,muscles:'brachialis, biceps and forearms',cost:1},
   'Lying Leg Curl':{name:'Lying Leg Curl',sets:3,min:10,max:15,rir:3,rest:90,muscles:'hamstrings',cost:1},
+  'Iso-Lateral Pulldown':{name:'Iso-Lateral Pulldown',sets:3,min:8,max:12,rir:3,rest:105,muscles:'lats and elbow flexors',cost:1},
   'Neutral-Grip Lat Pulldown':{name:'Neutral-Grip Lat Pulldown',sets:3,min:8,max:12,rir:3,rest:105,muscles:'lats and elbow flexors',cost:1},
   'Chest-Supported Row':{name:'Chest-Supported Row',sets:3,min:8,max:12,rir:3,rest:105,muscles:'upper back',cost:1},
   'Smith Machine Shoulder Press':{name:'Smith Machine Shoulder Press',sets:3,min:8,max:12,rir:3,rest:120,muscles:'delts and triceps',cost:2},
@@ -1325,7 +1326,7 @@
   let saved,history;
   try{saved=JSON.parse(storage.getItem(CYCLE_KEY)||'null')?.cycle;history=JSON.parse(storage.getItem('spartx_db')||'{}').sessions||[];}catch(_){return slots;}
   if(saved?.created!==c.id||!saved.optimisation||!Array.isArray(history))return slots;
-  const pairs=[['Lat Pulldown','Neutral-Grip Lat Pulldown'],['Dumbbell Curl','Hammer Curl'],['Cable Curl','Hammer Curl'],['Barbell Curl','Hammer Curl']];
+  const pairs=[['Lat Pulldown','Iso-Lateral Pulldown'],['Neutral-Grip Lat Pulldown','Iso-Lateral Pulldown'],['Lat Pulldown','Neutral-Grip Lat Pulldown'],['Dumbbell Curl','Hammer Curl'],['Cable Curl','Hammer Curl'],['Barbell Curl','Hammer Curl']];
   const performed=(slot,name)=>history.some(s=>(s.exercises||[]).some(e=>{
    const link=e.sxStrengthSizeCompanion||e.sxPowerbuildingSupport;
    const parent=(s.exercises||[]).find(x=>x.ascensionLink)?.ascensionLink;
@@ -1334,6 +1335,8 @@
     (e.sets||[]).some(x=>x.done===true&&Number(x.reps)>0&&!/^(?:w|warm[\s-]*up)$/i.test(String(x.type||'')));
   }));
   for(const [name,alt] of pairs){
+   // Do not assume the athlete has access to this particular machine.
+   if(alt==='Iso-Lateral Pulldown'&&!history.some(s=>(s.exercises||[]).some(e=>global.SXExerciseIntelligence?.get(e.name)?.name===alt&&(e.sets||[]).some(x=>x.done===true&&Number(x.reps)>0&&!/^(?:w|warm[\\s-]*up)$/i.test(String(x.type||''))))))continue;
    const rel=global.SXExerciseIntelligence?.complementaryVariant?.(name,alt);
    if(!rel||slots.some(s=>s.exercises.some(e=>e.name===alt)))continue;
    const entries=slots.flatMap(slot=>slot.exercises.map((e,i)=>({slot,e,i})).filter(x=>x.e.name===name));

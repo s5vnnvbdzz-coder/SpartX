@@ -296,7 +296,27 @@ for(const [name,alias,region,pattern] of [
  const exp=hipLibrary.exposure([{exercises:[{name,sets:[{done:true,type:'Working Set'},{done:true,type:'Working Set'},{done:true,type:'Warm-up'},{done:false,type:'Working Set'}]}]}]);
  assert.equal(exp.rows.length,1);assert.equal(exp.rows[0].sets,2);assert.equal(exp.rows[0].primary,2);assert.equal(exp.unknown.length,0);
 }
-assert(rootHtml.includes('muscle-library.js?v=539')&&intelHtml.includes('muscle-library.js?v=539'));
+assert(rootHtml.includes('muscle-library.js?v=544')&&intelHtml.includes('muscle-library.js?v=544'));
+{
+ const name='Iso-Lateral Pulldown';
+ const catalogue=rootHtml.match(/const exerciseNames=\[([\s\S]*?)\]/)?.[1]||'';
+ const back=rootHtml.match(/'Back':\[([^\]]+)\]/)?.[1]||'';
+ for(const list of [catalogue,back])assert.equal(list.split("'"+name+"'").length-1,1);
+ for(const alias of [name,'iso lat pull down','Hammer Strength Iso-Lateral Pulldown','Hammer Strength Iso-Lateral Front Pulldown']){
+  assert.equal(hipCORE.get(alias).name,name);
+  assert.deepEqual(hipLibrary.muscles(alias).primary,['lats']);
+ }
+ assert.equal(hipCORE.get(name).pattern,'vertical-pull');
+ assert.equal(hipCORE.get(name).equipment,'machine');
+ assert.equal(hipCORE.get('Iso-Lateral Row').pattern,'row');
+ assert(hipLibrary.muscles(name).secondary.includes('biceps'));
+ assert(hipLibrary.muscles(name).secondary.includes('forearms'));
+ for(const from of ['Lat Pulldown','Neutral-Grip Lat Pulldown'])assert.equal(hipCORE.complementaryVariant(from,name).independentProgression,true);
+ const exp=hipLibrary.exposure([{exercises:[{name,sets:[{done:true,type:'Working Set'},{done:true,type:'Warm-up'},{done:false,type:'Working Set'}]}]}]);
+ assert.equal(exp.unknown.length,0);
+ assert.equal(exp.rows.find(x=>x.muscle==='lats'||x.id==='lats'||x.key==='lats')?.primary??exp.rows.find(x=>x.primary===1)?.primary,1);
+}
+console.log('PASS iso-lateral pulldown catalogue, aliases, separate progression and shared muscle mapping.');
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

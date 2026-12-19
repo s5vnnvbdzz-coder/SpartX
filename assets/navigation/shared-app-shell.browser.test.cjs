@@ -15,7 +15,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const [a,b,c,d]=tiles.rects;assert.ok(Math.abs(a.y-b.y)<2&&Math.abs(c.y-d.y)<2&&c.y>a.y&&b.x>a.x&&d.x>c.x);assert.ok(Math.abs(a.w-b.w)<2&&Math.abs(a.w-c.w)<2);
 
   const geometry=await page.evaluate(()=>[...document.querySelector('#toolsReplica').shadowRoot.querySelectorAll('.sx-apex-utility-card')].map(c=>{const s=getComputedStyle(c),i=getComputedStyle(c.querySelector('.tool-icon'));return {b:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],r:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius],bg:i.backgroundColor,h:c.getBoundingClientRect().height};}));
-  for(const g of geometry){assert.deepEqual(g.b,['1px','1px','1px','1px']);assert.deepEqual(g.r,['13px','13px','13px','13px']);assert.equal(g.bg,'rgba(0, 0, 0, 0)');assert.equal(g.h,geometry[0].h);}
+  for(const g of geometry){assert.deepEqual(g.b,['1px','1px','1px','1px']);assert.deepEqual(g.r,['13px','13px','13px','13px']);assert.equal(g.bg,'rgba(0, 0, 0, 0)');assert.equal(g.h,geometry[0].h);assert.ok(g.h>=96&&g.h<124,JSON.stringify({width,geometry}));}
+  const contained=await page.evaluate(()=>[...document.querySelector('#toolsReplica').shadowRoot.querySelectorAll('.sx-apex-utility-card')].every(c=>{const outer=c.getBoundingClientRect();return [...c.querySelectorAll('.tool-icon,.sx-apex-tool-copy,.card-collapse')].every(e=>{const r=e.getBoundingClientRect();return r.top>=outer.top-1&&r.bottom<=outer.bottom+1&&r.left>=outer.left-1&&r.right<=outer.right+1&&e.scrollWidth<=e.clientWidth+2;});}));
+  assert.ok(contained,'Tool labels, icons and chevrons stay inside compact cards');
   for(const [id,title] of [['ormTitle','1RM Calculator'],['plateTitle','Plate Calculator'],['531Title','5/3/1 Calculator']]){
    const tile=page.locator('#toolsReplica section[aria-labelledby="'+id+'"]');
    await tile.locator('.card-collapse').click();

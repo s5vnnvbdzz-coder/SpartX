@@ -45,6 +45,15 @@ const {chromium}=require('playwright');
    assert.equal(tools.section,'CALCULATORS');
    assert.match(tools.buttonBackground,/gradient/i);
    assert(tools.count>=4);
+   const buttonParity=await page.evaluate(()=>{
+    const root=document.querySelector('#toolsReplica').shadowRoot;
+    const intelligence=getComputedStyle(root.querySelector('.sx-intelligence-entry-link'));
+    const motion=getComputedStyle(document.querySelector('#sxMotionOpen'));
+    const fields=['minHeight','borderRadius','borderTopWidth','fontSize','fontWeight','letterSpacing','backgroundImage','color'];
+    return Object.fromEntries(fields.map(k=>[k,[intelligence[k],motion[k]]]));
+   });
+   for(const [property,[one,two]] of Object.entries(buttonParity))
+    assert.equal(one,two,'Intelligence and Motion Analysis match '+property+': '+JSON.stringify(buttonParity));
 
    await page.locator('#trackerNav [data-screen="workout"]').click();
    const hub=await page.evaluate(()=>{

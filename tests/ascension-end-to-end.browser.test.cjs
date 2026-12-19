@@ -192,6 +192,15 @@ async function run(type,device){
    const info=page2.locator('#'+slot+' .sx-programme-card:not([hidden]) .sx-po-info');
    await info.waitFor({state:'visible'});
    assert.equal(await info.count(),1);
+   // Real touch target must not spill into the separate options menu.
+   const placement=await info.evaluate(el=>{
+    const box=el.getBoundingClientRect(),head=el.closest('.sx-programme-head');
+    const first=el.closest('.sx-programme-kicker')?.parentElement?.getBoundingClientRect();
+    const menu=head?.querySelector('.sx-programme-menu-button')?.getBoundingClientRect();
+    const overlaps=menu&&box.left<menu.right&&box.right>menu.left&&box.top<menu.bottom&&box.bottom>menu.top;
+    return {inside:!!first&&box.left>=first.left-1&&box.right<=first.right+1,overlaps:!!overlaps,width:box.width,height:box.height};
+   });
+   assert(placement.inside&&!placement.overlaps&&placement.width>=26&&placement.height>=24,'Programme info has its own unobstructed touch target '+JSON.stringify(placement));
    await info.click();
    const modal=page2.locator('#sxProgrammeOverview');
    await modal.waitFor({state:'visible'});

@@ -13,6 +13,12 @@
    /^(?:hammer curl|cross-body hammer curl|lateral raise|concentration curl)$/i.test(n);
   const plates=/(?:plate[ -]?loaded)/i.test(n);
   const cardio=/(?:stairmaster|treadmill|rowing machine|bike|cross trainer|ski.?erg)/i.test(n);
+  if(/kettlebell|^kb\b/i.test(n)){
+   return {kind:'kettlebell',title:'Log the kettlebell load used',
+    description:'For one bell, enter its actual weight. For two bells used simultaneously, enter their combined weight. For single-arm or single-leg work, do not double a single bell.',
+    example:'One 12 '+u+' bell = 12 '+u+' logged. Two 12 '+u+' bells = 24 '+u+' logged.',
+    note:/counter.?balance/i.test(n)?'Use a light bell and controlled reps. Prioritise brace, balance and depth over heavier loads. Log it as a warm-up when used for squat preparation.':'Use the same load and rep-count convention each session; keep distinct movements and equipment history separate.'};
+  }
   if(iso&&!single){
    return {kind:'independent-sides',title:'Add both sides together',
     description:'Log the combined weight loaded onto both independent arms of the machine. Enter the total once for each set, not the weight of one side.',

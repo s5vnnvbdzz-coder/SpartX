@@ -2267,6 +2267,7 @@ html body main>#activeWorkout.screen.active>.spartanx-page-footer{display:none!i
  html:has(body>main>#activeWorkout.screen.active),html body:has(>main>#activeWorkout.screen.active){overscroll-behavior-y:none}
 }
 </style>
+<link rel="stylesheet" href="./assets/ui/ux-polish-548.css?v=548">
 </head>
 <body class="sx-main-header-layout">
 <script id="sx-theme-first-body">window.sxApplyInitialTheme?.();</script>
@@ -2317,14 +2318,13 @@ html body main>#activeWorkout.screen.active>.spartanx-page-footer{display:none!i
   <div class="row between rank-progress-labels rank-expanded-detail" id="rankProgressLabels"><span id="rankProgressFrom">Mortal</span><span id="rankProgressTo">Next: Spartan</span></div>
   <div class="rank-tier-strip" id="homeRankTiers"></div>
   <div class="rank-milestone-track" aria-label="Ranks achieved"><span id="rankMilestoneFill"></span></div>
-  <p class="rank-xp-note rank-expanded-detail" id="rankXpHelp">Standard workouts award 225 / 325 / 425 / 525 XP for days 1–4 each week (525 thereafter). Completed AscensionX days earn 450 XP, plus 350 XP for a complete prescribed programme week. Each rank requires 1,000 XP; Prestige unlocks after 6,000 XP.</p>
+  <details class="rank-xp-note rank-expanded-detail" id="rankXpHelp"><summary>Earn XP by training and completing programme weeks.</summary><p>Standard workouts: 225 / 325 / 425 / 525 XP for days 1–4 each week (525 thereafter). Completed AscensionX days: 450 XP, plus 350 XP for a full prescribed week. Every rank requires 1,000 XP; Prestige unlocks after 6,000 XP.</p></details>
 </div>
 
 <section class="card sx-intelligence-entry" id="sxIntelligenceEntry" aria-label="SpartanX Intelligence">
   <div class="row between" style="align-items:center;gap:12px">
     <div>
-      <div class="eyebrow">ATHLETE INTELLIGENCE · CONNECTED TRAINING</div>
-      <h2 style="margin:6px 0 5px">Your Athlete Dashboard</h2>
+      <h2 style="margin:0 0 5px">Your Athlete Dashboard</h2>
       <p class="tiny muted" style="margin:0;line-height:1.6">Live completed-set statistics, estimated strength, RPE insights and saved training trends. No duplicate logging.</p>
     </div>
     <span aria-hidden="true" style="font-size:30px;line-height:1;color:var(--lime)">✦</span>
@@ -6350,4 +6350,5 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  update();
 })();
 </script>
+<script src="./assets/ui/ux-polish-548.js?v=548"></script>
 </body></html>

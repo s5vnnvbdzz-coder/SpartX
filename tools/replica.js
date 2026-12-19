@@ -255,7 +255,7 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry>.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry>.row>span{flex:none}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card{margin:0!important;border:1px solid var(--line)!important;border-radius:13px!important;padding:8px!important;min-width:0!important}
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{grid-column:auto;min-height:80px!important;display:flex;flex-direction:column;justify-content:center}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{grid-column:auto;min-height:96px!important;display:flex;flex-direction:column;justify-content:center}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed[hidden]{display:none!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed>.card-head{display:grid!important;grid-template-columns:minmax(0,1fr) 28px;grid-template-rows:auto auto;gap:7px 3px!important;align-items:center;padding:0!important;min-height:60px;margin:0!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .tool-icon{grid-column:1;grid-row:1;width:34px!important;height:34px!important}
@@ -297,7 +297,7 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  new MutationObserver(restoreLanding).observe(detailScreen,{attributes:true,attributeFilter:['class']});
  const detailStyle=document.createElement('style');
  detailStyle.textContent=`
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{border:1px solid var(--line)!important;border-radius:13px!important;box-sizing:border-box!important;overflow:visible!important;min-height:80px!important;height:auto!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{border:1px solid var(--line)!important;border-radius:13px!important;box-sizing:border-box!important;overflow:visible!important;min-height:96px!important;height:auto!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .tool-icon{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;width:24px!important;height:24px!important;font-size:21px!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .card-collapse{border:0!important;background:transparent!important;box-shadow:none!important;outline-offset:1px!important}
  :host(:not(.sx-531-quick-mode)) .card-collapse svg{width:19px;height:19px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}

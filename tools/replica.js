@@ -246,18 +246,18 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  if(reorder){reorder.hidden=true;reorder.style.setProperty('display','none','important');}
  const gridStyle=document.createElement('style');
  gridStyle.textContent=`
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;align-items:start}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;align-items:stretch}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>*{grid-column:1/-1;min-width:0}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.eyebrow{margin:0!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.page-title-row{margin:0!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.intro{margin:0 0 2px!important}
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry{margin:0!important;padding:14px!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry{margin:0!important;padding:10px!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry>.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry>.row>span{flex:none}
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card{margin:0!important;border:1px solid var(--line)!important;border-radius:13px!important;padding:11px!important;min-width:0!important}
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{grid-column:auto;min-height:124px!important;display:flex;flex-direction:column;justify-content:center}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card{margin:0!important;border:1px solid var(--line)!important;border-radius:13px!important;padding:8px!important;min-width:0!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{grid-column:auto;min-height:80px!important;display:flex;flex-direction:column;justify-content:center}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed[hidden]{display:none!important}
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed>.card-head{display:grid!important;grid-template-columns:minmax(0,1fr) 28px;grid-template-rows:auto auto;gap:7px 3px!important;align-items:center;padding:0!important;min-height:100px;margin:0!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed>.card-head{display:grid!important;grid-template-columns:minmax(0,1fr) 28px;grid-template-rows:auto auto;gap:7px 3px!important;align-items:center;padding:0!important;min-height:60px;margin:0!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .tool-icon{grid-column:1;grid-row:1;width:34px!important;height:34px!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .sx-apex-tool-copy{grid-column:1;grid-row:2}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .card-collapse{grid-column:2;grid-row:1/3;width:28px!important;height:44px!important;min-width:0!important;justify-self:end}
@@ -297,7 +297,7 @@ window.spartanxOpenEmbeddedAscensionX=(mode='home',lift=null,context='auto')=>{
  new MutationObserver(restoreLanding).observe(detailScreen,{attributes:true,attributeFilter:['class']});
  const detailStyle=document.createElement('style');
  detailStyle.textContent=`
- :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{border:1px solid var(--line)!important;border-radius:13px!important;box-sizing:border-box!important;overflow:hidden!important;min-height:124px!important;height:124px!important}
+ :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed{border:1px solid var(--line)!important;border-radius:13px!important;box-sizing:border-box!important;overflow:visible!important;min-height:80px!important;height:auto!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .tool-icon{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;width:24px!important;height:24px!important;font-size:21px!important}
  :host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed .card-collapse{border:0!important;background:transparent!important;box-shadow:none!important;outline-offset:1px!important}
  :host(:not(.sx-531-quick-mode)) .card-collapse svg{width:19px;height:19px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -521,5 +521,9 @@ main .card h2{font-weight:650!important;letter-spacing:0!important}
 main .eyebrow{font-weight:650!important;letter-spacing:1px!important}
 @media(max-width:390px){main .sx-apex-utility-card .sx-apex-tool-row{grid-template-columns:22px minmax(0,1fr) 16px!important;gap:5px!important}main .sx-apex-utility-card .sx-apex-tool-row .tool-icon{width:22px!important;font-size:17px!important}main .sx-apex-utility-card .sx-apex-tool-row .card-collapse{width:16px!important}main .sx-apex-utility-card .sx-apex-tool-copy h2{font-size:12px!important}}
 :host([data-sx-tool-detail]:not(.sx-531-quick-mode)) main .sx-apex-tool-row{display:none!important}
+/* Compact landing tiles only; keep detail and in-workout calculators unchanged. */
+:host(:not(.sx-531-quick-mode):not([data-sx-tool-detail])) main.sx-tools-grid>.sx-apex-utility-card.is-collapsed>.sx-apex-tool-row{min-height:60px!important;padding:4px 0!important}
+:host(:not(.sx-531-quick-mode):not([data-sx-tool-detail])) main.sx-tools-grid>#sxIntelligenceEntry p{line-height:1.35!important}
+:host(:not(.sx-531-quick-mode):not([data-sx-tool-detail])) main.sx-tools-grid>#sxIntelligenceEntry .sx-intelligence-entry-link{margin-top:8px!important;padding:8px 10px!important;min-height:44px}
 `;shadow.appendChild(sxFriendlyToolsStyle);
 })();

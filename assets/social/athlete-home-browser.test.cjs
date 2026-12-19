@@ -28,8 +28,8 @@ async function run(){
      buttonY:el.getBoundingClientRect().top,
      rankY:document.getElementById('homeRankProgression').getBoundingClientRect().top};
   });
-  assert.equal(appearance.border,'0px','No button border');
-  assert.equal(appearance.background,'rgba(0, 0, 0, 0)','No visible button container');
+  assert.equal(appearance.border,'1px','Subtle bordered Find Athletes control');
+  assert.notEqual(appearance.background,'rgba(0, 0, 0, 0)','Find Athletes control has a distinct, restrained surface');
   assert.ok(Math.abs(appearance.buttonY-appearance.headingY)<35,'Action aligns with Home title');
   assert.ok(appearance.rankY>appearance.buttonY,'Action above Rank Progression');
   await action.click();

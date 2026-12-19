@@ -1,0 +1,38 @@
+name: SpartanX Build 548 visual polish and deload trend
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/ui/ux-polish-548.*'
+      - 'assets/ui/apex-dashboard.*'
+      - 'tools/replica.js'
+      - 'index.html'
+      - 'tests/spartanx-ui-polish-548.browser.test.cjs'
+      - 'tests/profile-country-flag.browser.test.cjs'
+      - '.github/workflows/ux-polish-548.yml'
+permissions:
+  contents: read
+jobs:
+  ui-polish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate source and strength trend
+        run: |
+          node --check assets/ui/ux-polish-548.js
+          node --check tools/replica.js
+          node --check assets/ui/apex-dashboard.js
+          node assets/ui/apex-dashboard.test.js
+      - name: Install browser test harness
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify mobile and desktop layout, programme advisory, country flag
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/spartanx-548-server.log 2>&1 &
+          node tests/spartanx-ui-polish-548.browser.test.cjs
+          node tests/profile-country-flag.browser.test.cjs

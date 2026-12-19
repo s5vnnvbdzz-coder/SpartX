@@ -26,7 +26,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await page.waitForFunction(()=>{const i=document.querySelector('#sxProfileCountryFlag img');return i?.complete&&i.naturalWidth>0;});
    const name=await page.locator('#profileDisplayName').boundingBox(),row=await page.locator('#profile .sx-profile-name-row').boundingBox(),box=await image.boundingBox();
    assert.equal(box.width,22);assert.equal(box.height,15);
-   assert(Math.abs(box.x+box.width-row.x-row.width)<2&&Math.abs(box.y+box.height/2-name.y-name.height/2)<2,'Flag aligned with name and right content edge at '+width);
+   assert(Math.abs(box.x-(name.x+name.width+8))<2&&Math.abs(box.y+box.height/2-name.y-name.height/2)<2,'Flag adjacent to name with 8px gap at '+width);
    assert.equal(await page.locator('#profile .sx-profile-avatar-wrap > #sxProfileEquippedBadge').count(),1);
    assert.equal(await page.locator('#profile .sx-profile-rank-line #sxProfileEquippedBadge').count(),0);
    assert.equal(await page.locator('#profile .sx-profile-avatar-medal .sx-profile-rank-emblem').count(),0);

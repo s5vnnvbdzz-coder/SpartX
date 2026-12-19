@@ -526,4 +526,41 @@ main .eyebrow{font-weight:650!important;letter-spacing:1px!important}
 :host(:not(.sx-531-quick-mode):not([data-sx-tool-detail])) main.sx-tools-grid>#sxIntelligenceEntry p{line-height:1.35!important}
 :host(:not(.sx-531-quick-mode):not([data-sx-tool-detail])) main.sx-tools-grid>#sxIntelligenceEntry .sx-intelligence-entry-link{margin-top:8px!important;padding:8px 10px!important;min-height:44px}
 `;shadow.appendChild(sxFriendlyToolsStyle);
+
+/* Build 548: retained layout; stronger section hierarchy and matched buttons.
+ * The top Intelligence entry is moved from #home into this shadow root. */
+const sxCalculatorSection=shadow.querySelector('main.sx-tools-grid');
+const sxFirstCalculator=sxCalculatorSection?.querySelector('.sx-apex-utility-card');
+if(sxCalculatorSection&&sxFirstCalculator&&!sxCalculatorSection.querySelector('.sx-tools-calculator-label')){
+ const label=document.createElement('div');
+ label.className='sx-tools-calculator-label';label.textContent='CALCULATORS';
+ sxFirstCalculator.before(label);
+}
+const sxPolish=document.createElement('style');
+sxPolish.textContent=`
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-tools-calculator-label{
+ grid-column:1/-1;align-self:end;margin:6px 2px 0;color:var(--txt);font-size:10px;
+ font-weight:850;letter-spacing:.9px;line-height:1.3
+}
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry{
+ border-color:color-mix(in srgb,var(--txt) 27%,var(--line))!important;
+ background:linear-gradient(120deg,color-mix(in srgb,var(--panel2) 50%,var(--panel)),var(--panel))!important
+}
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry h2{
+ font-size:18px!important;font-weight:790!important;color:var(--txt)!important;margin:0 0 5px!important
+}
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry p{
+ color:color-mix(in srgb,var(--txt) 75%,var(--muted))!important
+}
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>#sxIntelligenceEntry a.sx-intelligence-entry-link{
+ min-height:44px!important;margin-top:8px!important;padding:8px 12px!important;
+ background:linear-gradient(110deg,var(--panel2),var(--panel))!important;
+ border:1px solid var(--line)!important;border-radius:10px!important;
+ box-shadow:none!important;color:var(--txt)!important;font-weight:850!important;
+ font-size:12px!important;letter-spacing:.35px!important
+}
+:host(:not(.sx-531-quick-mode)) main.sx-tools-grid>.sx-apex-utility-card
+ .sx-apex-tool-copy small{color:color-mix(in srgb,var(--txt) 70%,var(--muted))!important}
+`;
+shadow.appendChild(sxPolish);
 })();

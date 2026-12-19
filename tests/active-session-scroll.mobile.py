@@ -86,5 +86,34 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
   assert abs(geometry[0]['pr']['left']-geometry[1]['pr']['left'])<=1,(width,geometry)
   assert abs(geometry[0]['menu']['left']-geometry[2]['menu']['left'])<=1,(width,geometry)
   print(f'PASS {width}px uniform PR, menu and completion control geometry',flush=True)
+  if width==390:
+   # Simulate iOS suspending/evicting the document: the final snapshot was
+   # taken ten minutes earlier, then a real reload restores it at wall time.
+   run("""
+     const realNow=Date.now.bind(Date);
+     const savedAt=realNow()-600000;
+     Date.now=()=>savedAt;
+     sessionStarted=savedAt-120000;sessionPausedAt=null;
+     saveDraft();
+   """)
+   driver.refresh()
+   wait.until(lambda _:run("return typeof currentWorkoutElapsed==='function' && sessionActive"))
+   elapsed=run("return currentWorkoutElapsed()")
+   assert 720<=elapsed<750,elapsed
+   assert run("return document.getElementById('sessionClock').textContent.startsWith('00:12:')"),elapsed
+   # Explicit pause is not background time. It survives another real reload.
+   run("""
+     const realNow=Date.now.bind(Date);
+     const savedAt=realNow()-600000;
+     Date.now=()=>savedAt;
+     sessionStarted=savedAt-120000;sessionPausedAt=savedAt;
+     saveDraft();
+   """)
+   driver.refresh()
+   wait.until(lambda _:run("return typeof currentWorkoutElapsed==='function' && sessionActive"))
+   assert run("return sessionPausedAt!==null&&currentWorkoutElapsed()===120")
+   run("document.getElementById('sessionPauseButton').click()")
+   assert run("return sessionPausedAt===null&&currentWorkoutElapsed()>=120&&currentWorkoutElapsed()<125")
+   print('PASS wall-clock workout duration across document reload and explicit pause',flush=True)
  finally:
   driver.quit()

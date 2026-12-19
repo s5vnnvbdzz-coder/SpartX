@@ -11,10 +11,10 @@ const defs=[['hours','Training Time','clock',[50,100,250,500],'hrs'],['weeks','C
 const strength=[['squat',"Titan's Foundation",'shield'],['bench','The Iron Press','barbell'],['deadlift','Earth Shaker','mountain'],['ohp','Atlas','up'],['total','Spartan Total','swords']];
 const special=[
  ['first','The First Step','footprints','Complete your first saved strength workout.'],
- ['forged','Forged in Iron','anvil','Record at least 100 kg on each of squat, bench and deadlift.'],
- ['club500','The 500 Club','shield','Record a combined 500 kg SBD single-repetition total.'],
- ['club600','The 600 Club','shield','Record a combined 600 kg SBD single-repetition total.'],
- ['club700','The 700 Club','shield','Record a combined 700 kg SBD single-repetition total.'],
+ ['forged','Forged in Iron','anvil','Record at least 100 kg in a completed working set of each of squat, bench and deadlift.'],
+ ['club500','The 500 Club','shield','Reach 500 kg combined from your best logged squat, bench and deadlift singles.'],
+ ['club600','The 600 Club','shield','Reach 600 kg combined from your best logged squat, bench and deadlift singles.'],
+ ['club700','The 700 Club','shield','Reach 700 kg combined from your best logged squat, bench and deadlift singles.'],
  ['renaissance','Iron Renaissance','flame','Improve a previous compound single within 28 days of returning after at least 28 days without a saved workout.'],
  ['complete','The Complete Athlete','swords','Complete powerlifting, bodybuilding and powerbuilding programmes.'],
  ['discipline','Master of Discipline','calendar','Complete every required session in a full programme.'],
@@ -26,8 +26,21 @@ const positive=x=>Number.isFinite(Number(x))&&Number(x)>0?Number(x):0;
 const day=x=>{if(typeof x!=='string'||!x.trim())return '';if(/^\d{4}-\d{2}-\d{2}$/.test(x))return Number.isFinite(Date.parse(x))?x:'';const d=new Date(x);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):''};
 const monday=x=>{const d=new Date(x+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
 const when=x=>typeof x==='string'&&x.trim()?Date.parse(x):NaN;
-const setOK=s=>s?.done===true&&positive(s.reps)>0&&Number.isInteger(Number(s.reps))&&Number.isFinite(Number(s.weight))&&Number(s.weight)>=0&&['Working Set','Backdown Set','B','Failure Set','F'].includes(s.type);
-const kind=name=>Object.keys(LIFTS).find(k=>LIFTS[k].toLowerCase()===String(name||'').trim().toLowerCase())||null;
+// Explicit saved working-set types; warm-ups, incomplete sets and holds stay excluded.
+const setOK=s=>s?.done===true&&positive(s.reps)>0&&Number.isInteger(Number(s.reps))&&Number.isFinite(Number(s.weight))&&Number(s.weight)>=0&&['working set','top set','t','backdown set','b','failure set','f'].includes(String(s.type||'').trim().toLowerCase());
+// Exact main-lift identities and unambiguous aliases already used in SpartanX.
+// Do not use substring matches: incline/close-grip bench, front/box/hack/Smith
+// squat, trap-bar/RDL and other assistance movements must never qualify.
+const liftNames=new Map([
+ ['back squat','squat'],['squat','squat'],['barbell squat','squat'],['barbell back squat','squat'],
+ ['bench press','bench'],['bench','bench'],['benchpress','bench'],['barbell bench press','bench'],
+ ['deadlift','deadlift'],['barbell deadlift','deadlift'],
+ ['conventional deadlift','deadlift:conventional'],['conventional barbell deadlift','deadlift:conventional'],
+ ['sumo deadlift','deadlift:sumo'],['sumo barbell deadlift','deadlift:sumo'],
+ ['overhead press','ohp'],['ohp','ohp'],['barbell overhead press','ohp'],['standing overhead press','ohp']
+]);
+const identity=name=>liftNames.get(String(name||'').trim().toLowerCase().replace(/\s+/g,' '))||null;
+const kind=name=>identity(name)?.split(':')[0]||null;
 function uniqueSessions(sessions){
  const seen=new Set();return (Array.isArray(sessions)?sessions:[]).filter(s=>{
   if(!s||!Array.isArray(s.exercises))return false;
@@ -41,14 +54,15 @@ function records(sessions){
  for(const session of sessions){
   const date=when(session.date);if(!Number.isFinite(date))continue;
   for(const ex of session.exercises){
-   const lift=kind(ex.name);if(!lift)continue;
-   // Only exact main-lift names; no variations, technical substitutions or warmups.
+   const comparison=identity(ex.name),lift=kind(ex.name);if(!lift)continue;
+   // Only recognised main lifts, not technical substitutions, assistance or warmups.
    if(ex.sxPrimarySubstitution||ex.sxStrengthSizeCompanion?.weakPointTechnique||ex.sxPowerbuildingSupport?.weakPointTechnique)continue;
    for(const s of ex.sets||[]){
-    if(!setOK(s)||!positive(s.weight)||Number(s.reps)>8)continue;
+    if(!setOK(s)||!positive(s.weight))continue;
     const reps=Number(s.reps),kg=Number(s.weight),link=ex.ascensionLink;
-    const cycle=link?.lift===LIFTS[lift]&&Number.isFinite(when(link.cycleId))&&Number.isInteger(Number(link.week))&&Number(link.week)>=1&&Number(link.week)<=6&&date>=when(link.cycleId)?link.cycleId:null;
-    result.push({lift,date,cycle,week:Number(link?.week)||null,kg,reps,estimate:reps===1?kg:kg*(1+reps/30),bodyweight:positive(session.achievementBodyweightKg)});
+    const cycle=kind(link?.lift)===lift&&Number.isFinite(when(link.cycleId))&&Number.isInteger(Number(link.week))&&Number(link.week)>=1&&Number(link.week)<=6&&date>=when(link.cycleId)?link.cycleId:null;
+    // Actual load can qualify at any positive rep count. The e1RM comparison retains its original 1–8 rep ceiling.
+    result.push({lift,comparison,date,cycle,week:Number(link?.week)||null,kg,reps,estimate:reps<=8?(reps===1?kg:kg*(1+reps/30)):null,bodyweight:positive(session.achievementBodyweightKg)});
    }
   }
  }
@@ -93,9 +107,20 @@ function weeklyCount(sessions,ascension,prefs,isCardio){
 }
 function trifecta(rows){
  const groups=new Map();
- for(const r of rows){if(!r.cycle||!SBD.includes(r.lift))continue;if(!groups.has(r.cycle))groups.set(r.cycle,{});const g=groups.get(r.cycle);g[r.lift]=Math.max(g[r.lift]||0,r.estimate);}
+ for(const r of rows){
+  if(!r.cycle||!SBD.includes(r.lift))continue;
+  if(!groups.has(r.cycle))groups.set(r.cycle,new Map());
+  const g=groups.get(r.cycle);
+  if(!g.has(r.comparison)||g.get(r.comparison).estimate<r.estimate)g.set(r.comparison,r);
+ }
  for(const [id,g] of groups){
-  if(SBD.every(k=>{const previous=rows.filter(r=>r.lift===k&&r.date<when(id)).reduce((m,r)=>Math.max(m,r.estimate),0);return previous>0&&positive(g[k])>=previous+1;}))return true;
+  // Explicit conventional/sumo records may count for weight badges, but an
+  // estimated progression comparison must use the same named movement.
+  if(SBD.every(k=>[...g.values()].some(candidate=>{
+   if(candidate.lift!==k)return false;
+   const previous=rows.filter(r=>r.comparison===candidate.comparison&&r.date<when(id)).reduce((m,r)=>Math.max(m,r.estimate),0);
+   return previous>0&&candidate.estimate>=previous+1;
+  })))return true;
  }
  return false;
 }
@@ -104,9 +129,9 @@ function renaissance(rows,sessions){
  for(let i=1;i<dates.length;i++){
   if(dates[i]-dates[i-1]<gap)continue;
   const start=dates[i];
-  for(const k of Object.keys(LIFTS)){
-   const prior=rows.filter(r=>r.lift===k&&r.reps===1&&r.date<start).reduce((m,r)=>Math.max(m,r.kg),0);
-   if(prior>0&&rows.some(r=>r.lift===k&&r.reps===1&&r.date>=start&&r.date<=start+gap&&r.kg>prior))return true;
+  for(const comparison of new Set(rows.map(r=>r.comparison))){
+   const prior=rows.filter(r=>r.comparison===comparison&&r.reps===1&&r.date<start).reduce((m,r)=>Math.max(m,r.kg),0);
+   if(prior>0&&rows.some(r=>r.comparison===comparison&&r.reps===1&&r.date>=start&&r.date<=start+gap&&r.kg>prior))return true;
   }
  }
  return false;
@@ -117,14 +142,16 @@ function card(id,name,icon,goals,unit,value,stored,group,available=true){
  return {id,name,icon,tiers:goals,unit,value,unlocked,group,available,currentTier:medals[unlocked-1]||null,currentBadge:unlocked?name:null,nextGoal:next,progress:next===null?1:Math.max(0,Math.min(1,group==='strength'?value/next:(value-prev)/(next-prev))),tierDetails:goals.map((goal,i)=>({name:medals[i],goal,unlocked:i<unlocked}))};
 }
 function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCardio=()=>false}={}){
- const all=uniqueSessions(sessions),saved=all.filter(s=>completedTraining(s,isCardio)),rows=records(saved),week=weeklyCount(saved,ascension,prefs,isCardio);
+ const all=uniqueSessions(sessions),saved=all.filter(s=>completedTraining(s,isCardio)),actualRows=records(saved),rows=actualRows.filter(r=>r.reps<=8),week=weeklyCount(saved,ascension,prefs,isCardio);
  const retainedWeeks=new Set((Array.isArray(stored.weekDates)?stored.weekDates:[]).filter(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))));
  for(const d of week.weekDates)retainedWeeks.add(d);
  week.weeks=retainedWeeks.size;
  const seconds=saved.reduce((n,s)=>n+positive(s.duration),0),bw=positive(profile.bodyweight),standard=profile.standard==='female'?'female':profile.standard==='male'?'male':null;
- const scores={},absolute={};
+ const scores={},absolute={},workingMax={};
  for(const k of Object.keys(LIFTS)){
-  const singles=rows.filter(r=>r.lift===k&&r.reps===1);
+  const working=actualRows.filter(r=>r.lift===k);
+  workingMax[k]=working.reduce((m,r)=>Math.max(m,r.kg),0);
+  const singles=working.filter(r=>r.reps===1);
   absolute[k]=singles.reduce((m,r)=>Math.max(m,r.kg),0);
   // New sessions carry contemporaneous bodyweight; legacy records have
   // no reliable denominator. Current profile weight is preview only.
@@ -135,7 +162,7 @@ function snapshot({sessions,ascension,profile={},prefs={},legacy,stored={},isCar
  scores.total=SBD.every(k=>scores[k]>0)?SBD.reduce((n,k)=>n+scores[k],0):0;
  const values={hours:seconds/3600,weeks:week.weeks},categories=defs.map(([id,n,i,g,u])=>card(id,n,i,g,u,values[id],stored[id],'lifetime'));
  strength.forEach(([id,n,i],j)=>categories.push(card(id,n,i,(standard==='female'?female:male)[j],'× BW',scores[id],stored[id],'strength',!!standard&&scores[id]>0)));
- const flags={first:saved.length>0,forged:SBD.every(k=>absolute[k]>=100),club500:total>=500,club600:total>=600,club700:total>=700,renaissance:renaissance(rows,all),complete:false,discipline:week.discipline,veteran:week.weeks>=52,elite:legacy?.categories?.length===4&&legacy.categories.every(c=>c.unlocked===4),trifecta:trifecta(rows)};
+ const flags={first:saved.length>0,forged:SBD.every(k=>workingMax[k]>=100),club500:total>=500,club600:total>=600,club700:total>=700,renaissance:renaissance(rows,all),complete:false,discipline:week.discipline,veteran:week.weeks>=52,elite:legacy?.categories?.length===4&&legacy.categories.every(c=>c.unlocked===4),trifecta:trifecta(rows)};
  const specials=special.map(([id,name,icon,description])=>{
   const unlocked=stored['special:'+id]===1||flags[id]===true;
   return {id,name,icon,description,unlocked,hidden:id==='trifecta'&&!unlocked,pending:id==='complete'||id==='discipline'&&!week.discipline};

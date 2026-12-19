@@ -40,4 +40,75 @@ assert.equal(get(evalA(days,{stored:priorWeeks.highWater}),'weeks').value,4,'Rep
 const lock=evalA([]);assert.equal(badge(lock,'trifecta').hidden,true);assert.equal(badge(lock,'complete').unlocked,false);
 assert.equal(badge(evalA([],{stored:m.highWater}),'trifecta').unlocked,true);
 assert.equal(A.badges(m).find(b=>b.id==='achievement:special:trifecta').unlocked,true);
+
+// Actual working weight and logged single records are deliberately separate.
+const anyRep=session('2026-03-05T12:00:00Z',[100,100,100],12);
+const anyRepModel=evalA([anyRep]);
+assert.equal(badge(anyRepModel,'forged').unlocked,true,'Exactly 100 kg for any positive number of reps qualifies');
+assert.equal(badge(anyRepModel,'club500').unlocked,false);
+assert.equal(get(anyRepModel,'squat').value,0,'Multi-rep weights do not feed single-only bodyweight tiers');
+assert.equal(badge(evalA([session('2026-03-05T12:00:00Z',[100,99.99,160],5)]),'forged').unlocked,false);
+const dated=(date,name,weight,reps,type='Working Set',done=true,extra={})=>({
+ id:date,date,exercises:[{name,...extra,sets:[{weight,reps,type,done}]}]
+});
+const priorSquat=dated('2026-04-01T12:00:00Z','Squat',160,3,'Top Set');
+const priorBench=dated('2026-04-03T12:00:00Z','Barbell Bench Press',145,1,'T');
+const priorDead=dated('2026-04-05T12:00:00Z','Conventional Deadlift',160,5,'Backdown Set');
+const historic=[priorSquat,priorBench,priorDead];
+assert.equal(badge(evalA(historic),'forged').unlocked,true,'Retrospective actual working sets across separate sessions, no bodyweight needed');
+assert.equal(badge(evalA(historic),'club500').unlocked,false);
+const rejected=[
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Warm-up'),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1,'W'),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Working Set',false),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,0),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1.5),
+ dated('2026-04-06T12:00:00Z','Front Squat',200,1),
+ dated('2026-04-06T12:00:00Z','Hack Squat',200,1),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Working Set',true,{sxPrimarySubstitution:true}),
+ dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Working Set',true,{sxStrengthSizeCompanion:{weakPointTechnique:true}})
+];
+for(const x of rejected)assert.equal(badge(evalA([x,priorBench,priorDead]),'forged').unlocked,false,'Nonqualifying records are excluded: '+JSON.stringify(x));
+for(const [name,other] of [
+ ['Incline Barbell Bench Press',[priorSquat,priorDead]],['Close-Grip Bench Press',[priorSquat,priorDead]],
+ ['Romanian Deadlift',[priorSquat,priorBench]],['Trap Bar Deadlift',[priorSquat,priorBench]]
+]){
+ assert.equal(badge(evalA([...other,dated('2026-04-08T12:00:00Z',name,250,1)]),'forged').unlocked,false,'Assistance lifts are not main lifts');
+}
+const splitSingles=(total)=>[
+ dated('2026-05-01T12:00:00Z','Barbell Squat',180,1,'Top Set'),
+ dated('2026-05-02T12:00:00Z','Bench',120,1),
+ dated('2026-05-03T12:00:00Z','Sumo Deadlift',total-300,1)
+];
+for(const threshold of [500,600,700]){
+ const id='club'+threshold;
+ assert.equal(badge(evalA(splitSingles(threshold-.01)),id).unlocked,false,'Below '+threshold+' remains locked');
+ assert.equal(badge(evalA(splitSingles(threshold)),id).unlocked,true,'Exact '+threshold+' qualifies across dates');
+ assert.equal(badge(evalA([session('2026-05-05T12:00:00Z',[300,250,350],3)]),id).unlocked,false,'Multi-rep sets never qualify for a singles club');
+}
+const largeSet=dated('2026-05-04T12:00:00Z','Deadlift',350,8);
+assert.equal(badge(evalA([...splitSingles(490),largeSet]),'club500').unlocked,false,'Neither a heavier working set nor e1RM replaces an actual single');
+assert.equal(badge(evalA(splitSingles(700).slice(0,2)),'club500').unlocked,false,'All three main lifts required');
+assert.equal(badge(evalA([...splitSingles(490),dated('2026-05-04T12:00:00Z','Deadlift',400,1,'Warm-up')]),'club500').unlocked,false);
+assert.equal(get(evalA([{...dated('2026-05-01T12:00:00Z','Squat',180,1,'Top Set'),achievementBodyweightKg:100}]),'squat').value,1.8,'Canonical aliases and top singles feed ratio medals with real bodyweight evidence');
+assert.equal(badge(evalA([before,session('2026-02-05T12:00:00Z',[250,200,300],12,true)]),'trifecta').unlocked,false,'High rep actual weights still cannot feed estimated-max comparison');
+const previousStance=session('2026-01-02T12:00:00Z',[180,140,200],3);
+previousStance.exercises[2].name='Conventional Deadlift';
+const changedStance=session('2026-02-04T12:00:00Z',[190,150,210],3,true);
+changedStance.exercises[2].name='Sumo Deadlift';
+assert.equal(badge(evalA([previousStance,changedStance]),'trifecta').unlocked,false,'Do not compare explicitly different deadlift stances for estimated PRs');
+changedStance.exercises[2].name='Conventional Deadlift';
+assert.equal(badge(evalA([previousStance,changedStance]),'trifecta').unlocked,true,'Same movement alias can establish comparable progress');
+const older=dated('2026-07-01T12:00:00Z','Conventional Deadlift',180,1);
+assert.equal(badge(evalA([older,dated('2026-08-01T12:00:00Z','Sumo Deadlift',200,1)]),'renaissance').unlocked,false,'Different stance is not a comparable return PR');
+assert.equal(badge(evalA([older,dated('2026-08-01T12:00:00Z','Conventional Barbell Deadlift',200,1)]),'renaissance').unlocked,true);
+const storedData=new Map(),storage={getItem:k=>storedData.get(k)??null,setItem:(k,v)=>storedData.set(k,v)};
+const historyBefore=JSON.stringify(historic);
+const afterRecheck=A.read(storage,{sessions:historic,profile});
+assert.equal(badge(afterRecheck,'forged').unlocked,true);
+assert.equal(A.badges(afterRecheck).find(b=>b.id==='achievement:special:forged').unlocked,true);
+assert.equal(badge(A.read(storage,{sessions:[],profile}),'forged').unlocked,true,'Retrospectively earned badge stays owned');
+assert.equal(JSON.stringify(historic),historyBefore,'Achievement evaluation never edits training history');
+assert.deepEqual([...storedData.keys()],[A.KEY],'Only achievement ownership gets written');
+
 assert(fs.existsSync('ranks/achievements/trifecta.svg'));console.log('PASS: new achievement thresholds, verified singles, bodyweight evidence, weekly days, Trifecta baselines and permanent ownership');

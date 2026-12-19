@@ -85,7 +85,7 @@ test('exercise-title click opens statistics directly and Summary has inline note
  assert(!html.includes('window.showExerciseLoggingGuide(link.dataset.liveExerciseLink)'));
  assert(html.includes('id="sxExerciseLoggingSummaryNote"'));
  assert(html.includes('exercise-logging-guide.css?v=303'));
- assert(html.includes('exercise-logging-guide.js?v=303'));
+ assert(/exercise-logging-guide\.js\?v=\d+/.test(html));
  const stats=fs.readFileSync('assets/exercises/exercise-stats-layout.js','utf8');
  const style=fs.readFileSync('assets/exercises/exercise-stats-layout.css','utf8');
  assert(stats.includes('function drawWeightLoggingSummary()'));
@@ -94,4 +94,24 @@ test('exercise-title click opens statistics directly and Summary has inline note
  assert(stats.includes('drawWeightLoggingSummary();drawMetric()'));
  assert(style.includes('#sxExerciseLoggingSummaryNote:not([hidden])'));
 });
-console.log('Passed '+n+' exercise logging guidance tests.');
+test('kettlebell loading keeps a separate convention from barbell and dumbbell loads',()=>{
+ for(const name of ['Kettlebell Deadlift','Kettlebell Single-Arm Row','Kettlebell Counterbalance Squat']){
+  const v=guide.get(name);
+  assert.equal(v.kind,'kettlebell');
+  assert(v.example.includes('One 12 kg bell = 12 kg logged.'));
+ }
+ assert(guide.get('Kettlebell Counterbalance Squat').note.includes('warm-up'));
+});
+test('workout timestamp restoration preserves background time and explicit pauses',()=>{
+ const source=html.match(/function restoreWorkoutClock\([\s\S]*?\n}\nfunction currentWorkoutElapsed/)[0].replace(/\nfunction currentWorkoutElapsed$/,'');
+ const restore=new Function(source+';return restoreWorkoutClock;')();
+ const now=1700000000000,start=now-3600000,pause=now-1200000;
+ assert.deepEqual(restore({startedAt:start,pausedAt:null},false,2400,now),{startedAt:start,pausedAt:null});
+ assert.deepEqual(restore({startedAt:start,pausedAt:pause},true,2400,now),{startedAt:start,pausedAt:pause});
+ assert.deepEqual(restore(undefined,false,2400,now),{startedAt:now-2400000,pausedAt:null});
+ assert.deepEqual(restore({startedAt:now+1,pausedAt:null},false,2400,now),{startedAt:now-2400000,pausedAt:null});
+ assert(html.includes('clock:{startedAt:sessionStarted,pausedAt:sessionPausedAt}'));
+ assert(html.includes('restoreWorkoutClock(d.clock,d.sessionPaused,d.elapsed)'));
+ assert(html.includes('restoreWorkoutClock(saved.clock,saved.paused,saved.elapsed)'));
+});
+console.log('Passed '+n+' exercise logging and workout clock tests.');

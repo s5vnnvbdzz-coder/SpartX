@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/bodybuilding/decision-panels.css?v=306">
   <script src="../assets/anatomy/body-map.js?v=457" defer></script>
   <script src="./muscle-library.js?v=547" defer></script>
-  <script src="./engine.js?v=512" defer></script>
+  <script src="./engine.js?v=549" defer></script>
   <script src="./bridge.js?v=536" defer></script>
   <script src="./live.js?v=427" defer></script>
   <script src="./session-breakdown.js?v=427" defer></script>
@@ -28,7 +28,7 @@
   <script src="../assets/science/volume-intelligence.js?v=514" defer></script>
   <script src="./scientific-panel.js?v=1" defer></script>
   <script src="../assets/bodybuilding/decision-panels.js?v=457" defer></script>
-  <script src="../assets/core/core-runtime-0.4.0.js?v=545" defer></script>
+  <script src="../assets/core/core-runtime-0.4.0.js?v=549" defer></script>
   <script>
   // A missing or incompatible script must not leave the dashboard stuck
   // on its initial loading text. This does not read or write workout data.
@@ -44,7 +44,7 @@
   </script>
   <script src="./athlete-intelligence-layer.js?v=536" defer></script>
   <script src="../assets/core/goal-intelligence.js?v=542" defer></script>
-  <script src="./app.js?v=542" defer></script>
+  <script src="./app.js?v=549" defer></script>
   <script src="./return-navigation.js?v=492" defer></script>
   <script src="./goal-navigation.js?v=403" defer></script>
 <link rel="stylesheet" href="../assets/themes/theme-consistency.css?v=316">
@@ -52,7 +52,7 @@
 <script defer src="../assets/themes/shared-theme.js?v=462"></script>
 <link rel="stylesheet" href="../assets/ui/page-navigation.css?v=318">
 <link rel="stylesheet" href="../assets/themes/uniform-surfaces.css?v=464">
-<link rel="stylesheet" href="./powerlifting-obsidian.css?v=538">
+<link rel="stylesheet" href="./powerlifting-obsidian.css?v=549">
 <script defer src="../assets/charts/touch-scrub.js?v=344"></script>
 
 <link rel="stylesheet" href="../assets/ui/compact-layout.css?v=441">
@@ -64,8 +64,8 @@
     <a class="brand" href="./" aria-label="SpartanX Intelligence Home"><span class="brand-symbol">X</span><span><strong>SPARTAN<span class="accent">X</span></strong><small>INTELLIGENCE</small></span></a>
     <div class="sidebar-label">PERFORMANCE CENTER</div>
     <nav class="sidebar-nav" aria-label="Intelligence sections">
-      <button class="nav-item active" data-tab="overview" aria-current="page"><span class="nav-icon">◈</span> Overview</button>
-      <button class="nav-item" data-tab="performance"><span class="nav-icon">↗</span> Strength</button>
+      <button class="nav-item" data-tab="overview"><span class="nav-icon">◈</span> Overview</button>
+      <button class="nav-item active" data-tab="performance" aria-current="page"><span class="nav-icon">↗</span> Strength</button>
       <button class="nav-item" data-tab="muscles"><span class="nav-icon">▧</span> Muscles</button>
       <button class="nav-item" data-tab="intelligence"><span class="nav-icon">✦</span> Insights</button>
     </nav>
@@ -86,7 +86,7 @@
 
     <main class="main-content" id="appContent">
       <div class="page-heading">
-        <div><div class="eyebrow" id="sectionKicker"></div><h1 id="pageTitle">Athlete Dashboard</h1><p class="subtitle" id="pageSubtitle"></p></div>
+        <div><div class="eyebrow" id="sectionKicker"></div><h1 id="pageTitle">Strength</h1><p class="subtitle" id="pageSubtitle"></p></div>
 
       </div>
       <div class="sx-strength-toolbar" aria-label="Training connection and history range">
@@ -130,7 +130,7 @@
         <p class="sx-live-footnote">Live metrics use completed sets from your active workout draft. Warm-ups count towards total volume but not working-set strength estimates. The historical charts and goals change only after Finish &amp; Save. RPE-based fatigue signals and estimated 1RM are approximations.</p></details>
       </section>
 
-      <section class="page active" id="overviewPage" data-page="overview" aria-labelledby="pageTitle">
+      <section class="page" hidden id="overviewPage" data-page="overview" aria-labelledby="pageTitle">
         <article class="panel sx-athlete-overview" id="sxAthleteOverview" aria-label="Athlete performance overview">
           <div id="sxOverviewAscensionInsights" aria-label="AscensionX powerlifting insights" aria-live="polite">
             <div class="sx-athlete-cycle-caption" id="sxAthletePeriod">Checking training data</div><p id="sxIntelEmpty" class="sx-intel-empty" hidden>No saved workouts in this range. Complete a workout or connect your history to see trends.</p>
@@ -145,19 +145,19 @@
         </article>
       </section>
 
-      <section class="page" id="performancePage" data-page="performance" hidden>
+      <section class="page active" id="performancePage" data-page="performance">
         
         <div class="lift-tabs" id="liftTabs" role="group" aria-label="Choose exercise"></div>
         <div class="two-col performance-layout">
           <article class="panel">
             <div class="panel-head"><div><div class="eyebrow">ESTIMATED STRENGTH</div><h3 id="performanceTitle">Bench Press trend</h3></div><span class="micro-tag">KG</span></div>
             <div class="sx-strength-series-controls" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:12px 0;font-size:12px">
-              <label><input type="checkbox" id="sxCombinedToggle" checked> Working-set mean · dashed</label>
+              <label><input type="checkbox" id="sxCombinedToggle"> Working-set mean · dashed</label>
               <label><input type="checkbox" id="sxContextToggle"> Show support / deload records</label>
               <span>Latest working-set mean: <strong id="sxCombinedLatest">—</strong></span>
             </div>
             <div class="large-chart" id="performanceChart"></div>
-            <div class="panel-foot">Solid: completed top sets (legacy: heaviest eligible non-back-off set). Dashed: mean of eligible top and working/back-off sets · 1–12 reps. Support and deloads excluded from both trends.</div>
+            <div class="panel-foot">White: estimated 1RM from eligible top sets. Gold: heaviest completed working weight, including deloads and independent workouts. Deloads do not feed the estimate.</div>
             <details class="sx-strength-record-details" id="sxStrengthRecordDetails"><summary>Strength records · <span id="sxStrengthRecordSummary"></span></summary><div id="sxStrengthCoverage"></div><div id="sxStrengthRecordList"></div></details>
           </article>
           <article class="panel goal-panel">
@@ -222,9 +222,9 @@
   </div>
 </div>
 
-<nav class="bottom-nav sx-shell-nav" aria-label="Mobile navigation">
-  <button data-tab="overview" class="active" aria-label="Overview"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></span><small>OVERVIEW</small></button>
-  <button data-tab="performance" aria-label="Performance"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></span><small>STRENGTH</small></button>
+<nav class="bottom-nav sx-shell-nav" aria-label="Intelligence navigation">
+  <button data-tab="overview" aria-label="Overview"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></span><small>OVERVIEW</small></button>
+  <button data-tab="performance" class="active" aria-current="page" aria-label="Strength"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></span><small>STRENGTH</small></button>
   <button data-tab="muscles" aria-label="Muscle workload"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8l3 5-3 10H8L5 10zM12 5v15M5 10h14"/></svg></span><small>MUSCLES</small></button>
   <button data-tab="intelligence" aria-label="Intelligence"><span class="sx-shell-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z"/></svg></span><small>INSIGHTS</small></button>
 </nav>

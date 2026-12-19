@@ -9,12 +9,19 @@ const html=fs.readFileSync('intelligence/index.html','utf8');
 const app=fs.readFileSync('intelligence/app.js','utf8');
 const script=fs.readFileSync('assets/bodybuilding/decision-panels.js','utf8');
 const style=fs.readFileSync('intelligence/styles.css','utf8');
-const start=html.indexOf('<section class="page active" id="overviewPage"');
-const end=html.indexOf('<section class="page" id="performancePage"',start);
+const start=html.indexOf('<section class="page" hidden id="overviewPage"');
+const end=html.indexOf('<section class="page active" id="performancePage"',start);
 assert(start>=0&&end>start);
 const page=html.slice(start,end);
 let checks=0;
 const test=(name,fn)=>{fn();checks++;console.log('PASS',name)};
+test('Strength is the default; explicit links to other sections still work',()=>{
+ assert(html.includes('id="pageTitle">Strength'));
+ assert(html.includes('data-tab="performance" class="active" aria-current="page"'));
+ const begin=app.indexOf('  function initialSection(){'),end=app.indexOf('\n  }',begin)+4;
+ const get=search=>vm.runInNewContext(app.slice(begin,end)+'\ninitialSection()', {URLSearchParams,sectionValid:v=>['overview','performance','muscles','intelligence'].includes(v),window:{location:{search}},localStorage:{getItem:()=> 'intelligence'}});
+ assert.equal(get('?from=tools'),'performance');assert.equal(get('?tab=muscles'),'muscles');assert.equal(get('?tab=invalid'),'performance');
+});
 test('one compact overview leads with historical strength and contains workload and findings',()=>{
  assert.equal((page.match(/<article class="panel /g)||[]).length,1);
  const order=['id="sxOverviewAscensionInsights"','id="sxAthleteTotals"','id="sxAthleteLifts"','id="sxAthleteMuscles"','id="sxAthleteSignals"'].map(id=>page.indexOf(id));
@@ -237,3 +244,4 @@ test('squat bracing earns no regional stimulus credit while rows retain theirs',
  assert.equal(upper.sets,1);assert.equal(upper.stabilising,4);assert.equal(upper.exercises['Back Squat'].sets,0);assert.equal(upper.exercises['Pause Squat'].sets,0);
  assert.equal(rows.find(x=>x.name==='Quads').sets,4);
 });
+

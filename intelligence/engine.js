@@ -129,7 +129,7 @@
           const rpe=set.rpe==null||set.rpe===''?null:safeNumber(set.rpe,NaN);
           return [{weight,reps,rpe:Number.isFinite(rpe)&&rpe>=6&&rpe<=10?rpe:null,type:strengthType(set),done:true,isTopSet:index===firstTop}];
         });
-        return sets.length?{name,sets,hasDesignatedTop,ascensionLink:ascensionLink(ex.ascensionLink,name),historyLink:historyLink(ex.ascensionLink||ex.historyLink,name),programmeLink:programmeLink(ex,name),sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
+        return sets.length?{name,sets,hasDesignatedTop,ascensionLink:ascensionLink(ex.ascensionLink,name),historyLink:historyLink(ex.ascensionLink||ex.historyLink,name),programmeLink:programmeLink(ex,name),strengthRecovery:ex.strengthRecovery===true||Number(ex.ascensionLink?.week||ex.historyLink?.week)===6||ex.programmeLink?.recovery===true,sxUserAddedCycle:ex.sxUserAddedCycle||null}:null;
       }).filter(Boolean):[];
       return exercises.length?[{id:String(s.id??'import-'+idx),name:String(s.name||'Workout').slice(0,100),date:new Date(time).toISOString(),duration:clamp(safeNumber(s.duration,0),0,86400),exercises}]:[];
     }).sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
@@ -198,15 +198,23 @@
     const last30=valid.filter(s=>dayStamp(s.date)>=now-30*timeDay);
     const last7=valid.filter(s=>dayStamp(s.date)>=now-7*timeDay);
     const volumeOf=list=>list.reduce((sum,s)=>sum+s.exercises.reduce((v,ex)=>v+ex.sets.filter(isWorking).reduce((n,x)=>n+x.weight*x.reps,0),0),0);
-    const moves={};
+    const moves={},actual={},actualCovered=new Set();
+    const actualWorking=s=>s.weight>0&&s.weight<=1500&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=100&&(strengthWorking(s)||/^deload(?: set)?(?:\s+\d+)?$/i.test(strengthType(s)));
+    const addActual=(name,date,id,sets,source)=>{const valid=sets.filter(actualWorking);if(!valid.length)return;const set=valid.reduce((a,b)=>b.weight>a.weight?b:a);const record={date,id,set,max:set.weight,source};const list=actual[name]||=[];const old=list.findIndex(r=>r.id===id&&r.date===date);if(old<0)list.push(record);else if(list[old].max<record.max)list[old]=record;};
+    const actualKey=(name,cycleId,week)=>[name,cycleId,week].join('|');
     for(const s of valid)for(const ex of s.exercises){
-      const evidence=strengthEvidence(ex,ex.historyLink?.week===6);
+      if(CORE.includes(ex.name)){
+        addActual(ex.name,s.date,s.id,ex.sets,'Workout history');
+        if(ex.historyLink&&ex.sets.some(actualWorking))actualCovered.add(actualKey(ex.name,ex.historyLink.cycleId,ex.historyLink.week));
+      }
+      const recovery=ex.strengthRecovery||ex.historyLink?.week===6;
+      const evidence=strengthEvidence(ex,recovery);
       if(!evidence)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,...evidence,id:s.id,
         cycleId:ex.historyLink?.cycleId,week:ex.historyLink?.week,
         programme:normalisedProgramme(ex),source:'Workout history',
-        track:ex.historyLink?(ex.historyLink.week===6?'deload':'primary'):
+        track:recovery?'deload':ex.historyLink?'primary':
           ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
@@ -215,13 +223,17 @@
     const linkedKey=(name,cycleId,week)=>[name,cycleId,week].join('|');
     const covered=new Set();
     for(const name of CORE)for(const r of moves[name]||[])if(r.cycleId)covered.add(linkedKey(name,r.cycleId,r.week));
-    const fallback=new Map();
+    const fallback=new Map(), actualFallback=new Map();
     for(const log of (Array.isArray(ascensionLogs)?ascensionLogs:[]).slice(-2000)){
       const name=canonical(log?.lift),cycleId=String(log?.cycleId||''),week=Number(log?.week);
       const date=dayStamp(log?.savedAt||log?.date||log?.createdAt);
       if(!CORE.includes(name)||!Number.isFinite(Date.parse(cycleId))||!Number.isInteger(week)||week<1||week>6||
         !Number.isFinite(date)||date>now||log.setsComplete!==true||!Array.isArray(log.sets))continue;
       const key=linkedKey(name,cycleId,week);
+      if(!actualCovered.has(key)){
+        const previous=actualFallback.get(key);
+        if(!previous||date>=previous.date)actualFallback.set(key,{name,date,id:'ascension:'+String(log.id??key),sets:log.sets.filter(s=>s?.done===true&&s.completed!==false).map(s=>({...s,weight:Number(s.weight),reps:Number(s.reps)}))});
+      }
       if(covered.has(key))continue;
       const sets=log.sets.filter(s=>s?.done===true&&s.completed!==false&&(strengthWorking(s)||(week===6&&/^deload(?:\s+\d+)?$/i.test(strengthType(s)))))
         .map(s=>({weight:Number(s.weight),reps:Number(s.reps),rpe:s.rpe==null?null:Number(s.rpe),type:String(s.type||s.label||'Working Set'),done:true}))
@@ -232,6 +244,7 @@
       if(!previous||date>=dayStamp(previous.date))fallback.set(key,{name,date:new Date(date).toISOString(),...evidence,
         id:'ascension:'+String(log.id??key),cycleId,week,programme:null,source:'AscensionX log',track:week===6?'deload':'primary'});
     }
+    for(const r of actualFallback.values())addActual(r.name,new Date(r.date).toISOString(),r.id,r.sets,'AscensionX log');
     for(const r of fallback.values())(moves[r.name] ||= []).push(r);
     for(const list of Object.values(moves))list.sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
     const strength={};
@@ -252,7 +265,7 @@
       }
       // Never substitute assistance/independent sessions when a programmed
       // lift has evidence outside the selected range or only a deload in range.
-      const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload')||valid.some(s=>s.exercises.some(ex=>ex.name===name&&ex.historyLink));
+      const hasPrimary=history.some(r=>r.track==='primary'||r.track==='deload'&&r.cycleId)||valid.some(s=>s.exercises.some(ex=>ex.name===name&&ex.historyLink));
       const trendRecords=hasPrimary?tracks.primary:tracks.independent;
       // Keep deload evidence for the prescription-completion recommendation,
       // not for strength estimates, target progress or trend warnings.
@@ -265,7 +278,8 @@
         return {cycleId,weeks:rows.filter(r=>r.week!==6).map(r=>r.week).sort((a,b)=>a-b),deload:rows.some(r=>r.week===6)};
       });
       const combinedRecords=trendRecords.filter(r=>Number.isFinite(r.combinedMax)).map(r=>({...r,max:r.combinedMax}));
-      strength[name]={records,trendRecords,combinedRecords,allRecords,tracks,hasPrimary,latest,best,delta,cycleCoverage};
+      const actualRecords=(actual[name]||[]).filter(r=>dayStamp(r.date)>=from).sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
+      strength[name]={records,trendRecords,combinedRecords,actualRecords,allRecords,tracks,hasPrimary,latest,best,delta,cycleCoverage};
     }
     // Exercise-specific dashboard statistics. Workouts containing multiple sets
     // of a lift count as ONE session/day; volume is always measured in kg.

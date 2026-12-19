@@ -1,17 +1,26 @@
-/* APEX Profile strength dashboard: read existing records; no storage writes. */
+/* APEX Profile strength dashboard: non-deload logged weights only; read-only. */
 (function(){
  'use strict';
  const kinds={squat:['back squat','barbell squat','barbell back squat','squat'],bench:['bench press','barbell bench press','bench'],deadlift:['deadlift','conventional deadlift','barbell deadlift']};
  const labels={squat:'Squat',bench:'Bench',deadlift:'Deadlift'};
  const canonical=name=>String(name||'').trim().toLowerCase().replace(/\s+/g,' ');
  const match=(e,kind)=>kinds[kind].includes(canonical(e?.name))&&!e?.sxPowerbuildingSupport&&!e?.sxStrengthSizeCompanion&&!e?.sxAscensionAccessory;
- const values=(session,kind)=>(Array.isArray(session?.exercises)?session.exercises:[]).filter(e=>match(e,kind)).flatMap(e=>(Array.isArray(e.sets)?e.sets:[]).filter(s=>Number(s.weight)>0&&Number.isFinite(Number(s.weight))&&Number(s.reps)>0&&Number.isInteger(Number(s.reps))&&s.done!==false&&s.completed!==false&&!/^(w|warm[ -]?up(?: set)?)$/i.test(String(s.type||'').trim())));
+ // Deload and recovery sessions are intentional reductions, not strength declines.
+ // Keep classic AscensionX week 6 out even when its sets were imported as "Working Set".
+ const recoverySession=session=>/\b(?:deload|recovery(?:\s+week|\s+session)?|taper)\b/i.test(
+  [session?.name,session?.title,session?.phase,session?.programmePhase].filter(Boolean).join(' '));
+ const recoveryExercise=e=>Number(e?.ascensionLink?.week)===6||
+  /\b(?:deload|recovery|taper)\b/i.test([e?.phase,e?.programmePhase].filter(Boolean).join(' '));
+ const values=(session,kind)=>recoverySession(session)?[]:(Array.isArray(session?.exercises)?session.exercises:[])
+  .filter(e=>match(e,kind)&&!recoveryExercise(e))
+  .flatMap(e=>(Array.isArray(e.sets)?e.sets:[]).filter(s=>
+   Number(s.weight)>0&&Number.isFinite(Number(s.weight))&&Number(s.reps)>0&&Number.isInteger(Number(s.reps))&&
+   s.done!==false&&s.completed!==false&&!/^(w|warm[ -]?up(?: set)?|deload(?: set)?|recovery(?: set)?|taper)$/i.test(String(s.type||'').trim())));
  const WEEK=604800000;
  function weekStart(date){const d=new Date(date);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.getTime()}
  // Select load first, repetitions only as the tie-breaker. Never let a
  // lighter set win merely because its calculated estimate is higher.
  const heavier=(candidate,current)=>!current||candidate.weight>current.weight||(candidate.weight===current.weight&&candidate.reps>current.reps);
- const estimate=set=>set.weight*(set.reps===1?1:1+set.reps/30);
  function strengthSeries(sessions){
   const records=[];
   for(const session of sessions||[]){
@@ -32,7 +41,7 @@
    const i=(weekStart(r.date)-weeks[0])/WEEK;if(i<0||i>=6||!Number.isInteger(i))continue;
    if(heavier(r,selected[r.kind][i]))selected[r.kind][i]=r;
   }
-  const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?estimate(set):null)]));
+  const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?set.weight:null)]));
   return {weeks,series};
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart};return}
@@ -62,7 +71,7 @@
   const all=Object.values(series).flat().filter(v=>v!==null),min=Math.min(...all),max=Math.max(...all),step=Math.max(5,Math.ceil((max-min)/4/5)*5);
   const low=Math.max(0,Math.floor(min/step)*step-step),high=Math.max(low+step*4,Math.ceil(max/step)*step);
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of squat, bench and deadlift estimated one-rep max based on the heaviest eligible working set each week, with missing values omitted');
+  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of heaviest logged non-deload working-set weights for squat, bench and deadlift, with missing values omitted');
   const node=(tag,attrs={},content)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=content;return el};
   const axisValue=v=>typeof weightValueFromKg==='function'?Math.round(weightValueFromKg(v)):Math.round(v);
   const x=i=>39+i*280/5,y=v=>119-(v-low)*104/(high-low);

@@ -107,20 +107,34 @@ try:
    ]}));
  """)
  driver.get('http://127.0.0.1:8765/intelligence/index.html?tab=performance')
- wait.until(lambda _:run("return document.querySelectorAll('#performanceChart circle[data-strength-track]').length===4"))
+ # Two estimated top sets and six actual heaviest logged working weights.
+ # The optional working-set mean is now off by default, not removed.
+ wait.until(lambda _:run("""const c=document.getElementById('performanceChart');
+  return c.querySelectorAll('circle[data-strength-track="primary"]').length===2 &&
+   c.querySelectorAll('circle[data-strength-track="actual"]').length===6;"""))
  assert run("""const c=document.getElementById('performanceChart');
+  const titles=[...c.querySelectorAll('circle[data-strength-track="actual"] title')].map(t=>t.textContent);
   return c.querySelector('path[data-strength-track="primary"]').getAttribute('stroke-dasharray')==='' &&
-   c.querySelector('path[data-strength-track="combined"]').getAttribute('stroke-dasharray')==='6 5' &&
+   c.querySelector('path[data-strength-track="actual"]').getAttribute('stroke-dasharray')==='' &&
+   !document.getElementById('sxCombinedToggle').checked &&
+   !c.querySelector('[data-strength-track="combined"]') &&
    !c.querySelector('[data-strength-track="support"]') &&
    !c.querySelector('[data-strength-track="deload"]') &&
    !c.querySelector('[data-strength-track="independent-context"]') &&
-   c.textContent.includes('Top sets') && c.textContent.includes('Top + back-off sets (mean)');
- """)
- assert run("""const c=document.getElementById('performanceChart');
-  return [...c.querySelectorAll('circle[data-strength-track="primary"] title')].some(t=>t.textContent.includes('140 kg estimated 1RM')) &&
-   [...c.querySelectorAll('circle[data-strength-track="combined"] title')].some(t=>t.textContent.includes('Mean 134.2 kg'));
+   c.textContent.includes('Top sets') && c.textContent.includes('Heaviest logged working set') &&
+   [120,120,130,110,90,70].every((w,i)=>titles[i].includes(w+' kg × ')) &&
+   titles.every(t=>!t.includes('estimated 1RM')) &&
+   [...c.querySelectorAll('circle[data-strength-track="primary"] title')].some(t=>t.textContent.includes('140 kg estimated 1RM'));
  """)
  assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
+ saved_actual=run("return [...document.querySelectorAll('#performanceChart circle[data-strength-track=actual] title')].map(t=>t.textContent)")
+ run("document.getElementById('sxCombinedToggle').click()")
+ assert run("""const c=document.getElementById('performanceChart');
+  return c.querySelector('path[data-strength-track="combined"]').getAttribute('stroke-dasharray')==='6 5' &&
+   c.querySelectorAll('circle[data-strength-track="combined"]').length===2 &&
+   c.textContent.includes('Top + back-off sets (mean)') &&
+   [...c.querySelectorAll('circle[data-strength-track="combined"] title')].some(t=>t.textContent.includes('Mean 134.2 kg'));
+ """)
  run("document.getElementById('sxCombinedToggle').click()")
  assert run("return !document.querySelector('#performanceChart [data-strength-track=combined]')")
  run("document.getElementById('sxContextToggle').click()")
@@ -130,7 +144,17 @@ try:
    c.querySelector('circle[data-strength-track="deload"]') &&
    c.querySelector('circle[data-strength-track="independent-context"]');""")
  assert run("return document.getElementById('currentMax').textContent.includes('143 kg')")
- print('PASS solid top-set trend, dashed working-set mean, context and toggle isolation',flush=True)
+ assert run("return [...document.querySelectorAll('#performanceChart circle[data-strength-track=actual] title')].map(t=>t.textContent)")==saved_actual
+ print('PASS estimated top sets, six actual working weights, deload and independent isolation, optional mean and context',flush=True)
+ # The bottom tab bar remains the navigation surface at desktop width too.
+ driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':1280,'height':900,'deviceScaleFactor':1,'mobile':False})
+ driver.get('http://127.0.0.1:8765/intelligence/index.html')
+ wait.until(lambda _:run("return !document.getElementById('performancePage').hidden && document.querySelectorAll('#performanceChart circle[data-strength-track=actual]').length===6"))
+ assert run("""const nav=document.querySelector('.bottom-nav'),side=document.querySelector('.sidebar');
+  return getComputedStyle(nav).position==='fixed' && Math.abs(nav.getBoundingClientRect().bottom-innerHeight)<=2 &&
+   getComputedStyle(side).display==='none' && document.documentElement.scrollWidth<=document.documentElement.clientWidth+2;""")
+ driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':390,'height':844,'deviceScaleFactor':3,'mobile':True})
+ print('PASS default Strength page and fixed desktop bottom navigation',flush=True)
  # Simulate a missing optional live-preview asset. Historical intelligence must
  # still initialize, and its source records must remain byte-for-byte intact.
  snapshot=run("return localStorage.getItem('spartx_db')")

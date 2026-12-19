@@ -216,3 +216,30 @@ html body.sx-intel-obsidian #liveSessionSection{padding:10px 12px;margin:0 0 12p
 #sxLiveDisclosure[open] .sx-live-compact-metrics{display:none}
 #sxPredictiveStrength p,#sxPredictiveIntelligence p{overflow-wrap:anywhere}
 #sxPredictiveStrengthDetails,#sxPredictiveReviewDetails{margin-block:8px}
+
+
+/* One section surface; reserve a separate surface for charts and controls. */
+body.sx-intel-obsidian .sidebar{display:none!important}
+body.sx-intel-obsidian .main-shell{margin-left:0!important;width:100%!important}
+body.sx-intel-obsidian nav.bottom-nav.sx-shell-nav{display:grid!important;position:fixed!important;inset:auto 0 0!important;z-index:100;max-width:none!important;width:100%!important}
+body.sx-intel-obsidian .main-content{padding-bottom:calc(var(--sx-shell-nav,80px) + env(safe-area-inset-bottom,0px) + 22px)!important}
+body.sx-intel-obsidian .sx-intel-compact-details>.sx-intel-deep-body>.panel,
+body.sx-intel-obsidian #sxLatestWorkoutAnalysis>.panel,
+body.sx-intel-obsidian .sx-overview-support-content>.panel{
+ background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:4px 0!important;margin:0!important;
+}
+body.sx-intel-obsidian .sx-intel-compact-details>.sx-intel-deep-body{padding:0 16px 16px!important}
+body.sx-intel-obsidian .sx-session-exercise{background:transparent!important;border:0!important;border-top:1px solid var(--stroke,#383a40)!important;border-radius:0!important}
+body.sx-intel-obsidian .sx-session-exercises{gap:0}
+body.sx-intel-obsidian .sx-session-exercise>summary{padding:13px 2px!important}
+body.sx-intel-obsidian .sx-session-metrics>div{background:transparent!important;border:0!important;border-left:1px solid var(--stroke,#383a40)!important;border-radius:0!important;padding:8px 10px!important}
+body.sx-intel-obsidian .sx-session-metrics>div:first-child{border-left:0!important}
+body.sx-intel-obsidian .sx-session-explainer{background:transparent!important}
+@media(max-width:530px){body.sx-intel-obsidian .sx-intel-compact-details>.sx-intel-deep-body{padding:0 12px 13px!important}}
+
+body.sx-intel-obsidian .sx-intel-deep-body .sx-decision-card,
+body.sx-intel-obsidian .sx-intel-deep-body :is(.sx-decision-lift,.sx-decision-next,.sx-decision-compact){
+ background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;
+}
+body.sx-intel-obsidian .sx-intel-deep-body :is(.sx-decision-lift,.sx-decision-next,.sx-decision-compact){border-top:1px solid var(--stroke,#383a40)!important;padding:12px 2px!important}
+body.sx-intel-obsidian .sx-intel-deep-body .sx-decision-card{padding:0!important}

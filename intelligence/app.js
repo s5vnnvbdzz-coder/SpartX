@@ -17,13 +17,9 @@
   function initialSection(){
     const query=new URLSearchParams(window.location.search).get('tab');
     if(sectionValid(query))return query;
-    try{
-      const stored=localStorage.getItem(SECTION_KEY);
-      if(sectionValid(stored))return stored;
-    }catch(_){}
-    return 'overview';
+    return 'performance';
   }
-  const state={tab:'overview',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:'',showCombined:true,showContext:false,muscleRange:'week'};
+  const state={tab:'performance',range:0,selectedLift:'Bench Press',overviewLift:'Bench Press',athlete:'strength',goals:{},source:'demo',profile:null,analysis:null,live:null,liveSummary:null,liveLift:'',liveSignature:'',showCombined:false,showContext:false,muscleRange:'week'};
   const titles={
     overview:['','Spartan Intelligence',''],
     performance:['','Strength',''],
@@ -230,7 +226,6 @@
     if(!titles[tab])return;
     if(state.tab!==tab){const d=$('sxLiveDisclosure');if(d)d.open=false;}
     state.tab=tab;
-    try{localStorage.setItem(SECTION_KEY,tab)}catch(_){}
     try{
       const url=new URL(window.location.href);
       url.searchParams.set('tab',tab);
@@ -244,6 +239,7 @@
   }
   function pathChart(strength,large=false){
     const groups=[
+      {id:'actual',label:'Heaviest logged working set',color:'#dfa945',dash:'',records:strength.actualRecords},
       {id:strength.hasPrimary?'primary':'independent',label:strength.hasPrimary?'Top sets':'Top sets / legacy working sets',color:'#e3e7ed',dash:'',records:strength.trendRecords},
       {id:'combined',label:'Top + back-off sets (mean)',color:'#91b7e1',dash:'6 5',records:state.showCombined?strength.combinedRecords:[]},
       {id:'support',label:'Assistance / support',color:'#76ce98',dash:'',pointsOnly:true,records:state.showContext?strength.tracks.support:[]},
@@ -268,11 +264,11 @@
       const points=g.records.slice().sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
       const path=points.map((r,i)=>{const adjacent=g.id!=='combined'||(i>0&&strength.trendRecords.findIndex(x=>x.id===r.id&&x.date===r.date)===strength.trendRecords.findIndex(x=>x.id===points[i-1].id&&x.date===points[i-1].date)+1);return (i&&adjacent?'L':'M')+xx(r).toFixed(1)+' '+yy(r.max).toFixed(1);}).join(' ');
       const line=!g.pointsOnly&&points.length>1?'<path data-strength-track="'+g.id+'" d="'+path+'" fill="none" stroke="'+g.color+'" stroke-width="3" stroke-dasharray="'+g.dash+'" stroke-linecap="round" stroke-linejoin="round"/>':'';
-      const dots=points.map(r=>'<circle tabindex="0" data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+(r.cycleId?' · Cycle '+label(new Date(r.cycleId))+' W'+r.week:'')+' · '+(g.id==='combined'?r.workingSets.map(s=>fmtKg(s.weight)+' × '+s.reps+' · RPE '+(s.rpe??'—')+' · '+fmtKg(s.max)).join(' / ')+' · Mean '+fmtKg(r.max):fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM · RPE '+(r.set.rpe==null?'—':r.set.rpe)+(r.topSource==='legacy-working'?' · Legacy working-set fallback':'')))+'</title></circle>').join('');
+      const dots=points.map(r=>'<circle tabindex="0" data-strength-track="'+g.id+'" cx="'+xx(r).toFixed(1)+'" cy="'+yy(r.max).toFixed(1)+'" r="4.5" fill="'+(g.pointsOnly?'#101113':g.color)+'" stroke="'+g.color+'" stroke-width="2"><title>'+escapeHtml(g.label+' · '+label(new Date(r.date))+(r.cycleId?' · Cycle '+label(new Date(r.cycleId))+' W'+r.week:'')+' · '+(g.id==='actual'?fmtKg(r.set.weight)+' × '+r.set.reps+' · '+r.source:g.id==='combined'?r.workingSets.map(s=>fmtKg(s.weight)+' × '+s.reps+' · RPE '+(s.rpe??'—')+' · '+fmtKg(s.max)).join(' / ')+' · Mean '+fmtKg(r.max):fmtKg(r.set.weight)+' × '+r.set.reps+' · '+fmtKg(r.max)+' estimated 1RM · RPE '+(r.set.rpe==null?'—':r.set.rpe)+(r.topSource==='legacy-working'?' · Legacy working-set fallback':'')))+'</title></circle>').join('');
       return line+dots;
     }).join('');
     const legend='<div class="sx-strength-track-legend">'+groups.map(g=>'<span><i style="--track-color:'+g.color+';'+(g.pointsOnly?'background:transparent;border:2px solid var(--track-color);':g.id==='combined'?'background:transparent;border:0;border-top:2px dashed var(--track-color);width:20px;height:0;border-radius:0;':'')+'"></i>'+g.label+'</span>').join('')+'</div>';
-    return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Estimated top-set strength and mean working-set performance; optional contextual records">'+guides+series+
+    return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Estimated strength and actual heaviest logged working weight; optional contextual records">'+guides+series+
       '<text x="'+padLeft+'" y="'+(height-9)+'" fill="#898e96" font-size="12">'+label(new Date(from))+'</text>'+
       (from===to?'':'<text x="'+(width-padRight)+'" y="'+(height-9)+'" fill="#898e96" font-size="12" text-anchor="end">'+label(new Date(to))+'</text>')+'</svg>'+legend;
   }
@@ -666,10 +662,7 @@
   // Restore the exact section selected before switching training focus.
   // Goal switching never resets the Powerlifting analysis or its workout data.
   const openingSection=initialSection();
-  if(openingSection!=='overview')setTab(openingSection);
-  else{
-    try{localStorage.setItem(SECTION_KEY,'overview')}catch(_){}
-  }
+  setTab(openingSection);
   // Same-origin local storage is shared only within the same browser/app context.
   // No timer polling: re-read after another tab edits the DB or when app regains focus.
   window.addEventListener('storage',event=>{

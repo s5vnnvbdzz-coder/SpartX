@@ -366,6 +366,109 @@ function fatigueAudit(sessions=[],options={}){
  return {mode:planned?'planned':'completed',days,pairs,penalty:round(penalty),scheduleKnown:known,unknown,missingEffort,heuristic:true,advisory:true};
 }
 
+// Movement-family distribution is separate from estimated muscular stimulus.
+ // It is a conservative scheduling heuristic, never a recovery measurement.
+ function movementDistribution(sessions=[],offsets=[]){
+  const entries=sessions.map((d,i)=>({index:i,offset:offsets[i],exercises:(d.exercises||[]).map(e=>{
+   const info=profile(e.name),detail=exerciseIntelligence?.get(e.name);
+   const count=workingCount(e),rpe=Number(e.targetRpe)||7;
+   const pattern=detail?.pattern||info?.pattern;
+   return {name:norm(e.name),pattern,group:info?.primary,count,effort:count*(.75+.125*Math.max(0,Math.min(4,rpe-6))),axial:Number(info?.axial)||0,primary:e.role==='primary'||e.compound===true&&!e.secondary};
+  }).filter(e=>e.pattern&&e.count>0)}));
+  if(offsets.length!==entries.length||offsets.some(x=>!Number.isFinite(x)))return {penalty:0,pairs:[],scheduleKnown:false,heuristic:true};
+  const pairs=[];let total=0;
+  for(let i=1;i<=entries.length&&entries.length>1;i++){
+   const a=entries[i-1],b=entries[i%entries.length],gap=i===entries.length?7+b.offset-a.offset:b.offset-a.offset;if(gap<1||gap>2)continue;
+   let cost=0,matches=[];
+   for(const x of a.exercises)for(const y of b.exercises){
+    const heavyLower=x.primary&&y.primary&&['squat','deadlift','hinge','knee-dominant'].includes(x.pattern)&&['squat','deadlift','hinge','knee-dominant'].includes(y.pattern);
+    const same=x.pattern===y.pattern,identical=x.name===y.name;
+    if(!same&&!heavyLower)continue;
+    const overlap=Math.min(x.effort,y.effort);
+    // Same muscle, different patterns is not penalised here unless both
+    // are demanding primary lower-body lifts; existing fatigueAudit handles muscle/axial overlap.
+    const charge=(overlap*(identical?2.4:1.3)+(heavyLower?3:0))*(gap===1?1:.3);
+    cost+=charge;matches.push({from:x.name,to:y.name,pattern:x.pattern,heavyLower});
+   }
+   if(cost){total+=cost;pairs.push({from:a.index,to:b.index,gap,cost:Math.round(cost*100)/100,matches});}
+  }
+  return {penalty:Math.round(total*100)/100,pairs,scheduleKnown:true,heuristic:true};
+ }
+ // Redistribute only interchangeable, unprotected assistance movements. Swapping equal
+ // set counts and identical direct muscle regions preserves split/weekly coverage.
+ function redistributeMovement(sessions=[],options={}){
+  const offsets=options.offsets||[],copy=JSON.parse(JSON.stringify(sessions)),changes=[];
+  const canonical=n=>exerciseIntelligence?.get(n)?.name||n;
+  const stable=(d,e)=>options.protect?.(d,e)||e.protectedPrescription&&!e.distributable||e.weakPointTechnique||e.coordinatedSecondary||e.equipmentId||e.coreDecision||e.compound||['primary','secondary'].includes(e.role)||/romanian deadlift/i.test(e.name);
+  const score=()=>movementDistribution(copy,offsets).penalty;
+  const before=score();let current=before;
+  // At most two strictly improving swaps. Inspect only same-muscle, equal-dose pairs.
+  for(let pass=0;pass<2&&current>0;pass++){
+   let best=null,attempts=0;
+   for(let i=0;i<copy.length;i++)for(let j=i+1;j<copy.length;j++){
+    const a=copy[i],b=copy[j];if(options.locked?.(a)||options.locked?.(b))continue;
+    for(let x=0;x<a.exercises.length;x++)for(let y=0;y<b.exercises.length;y++){
+     const u=a.exercises[x],v=b.exercises[y],p=profile(u.name),q=profile(v.name);
+     if(!p||!q||p.primary!==q.primary||(exerciseIntelligence?.get(u.name)?.pattern||p.pattern)===(exerciseIntelligence?.get(v.name)?.pattern||q.pattern)||stable(a,u)||stable(b,v)||workingCount(u)!==workingCount(v)||options.sameTier&&!options.sameTier(u,v))continue;
+     if(a.exercises.some(z=>canonical(z.name)===canonical(v.name))||b.exercises.some(z=>canonical(z.name)===canonical(u.name)))continue;
+     if(++attempts>24)continue;
+     a.exercises[x]=v;b.exercises[y]=u;const value=score();a.exercises[x]=u;b.exercises[y]=v;
+     if(value<current-.25&&(!best||value<best.value))best={i,j,x,y,u,v,value};
+    }
+   }
+   if(!best)break;
+   const a=copy[best.i],b=copy[best.j];
+   a.exercises[best.x]=best.v;b.exercises[best.y]=best.u;
+   changes.push({fromDay:a.id??best.i,toDay:b.id??best.j,from:best.u.name,to:best.v.name,reason:'Complementary movement-family spacing; same work-set dose.'});
+   current=best.value;
+  }
+  return {sessions:copy,before,after:current,changes,heuristic:true};
+ }
+ // A read-only successor profile: explicitly saved choices are different from
+ // observed familiarity. Only completed, linked, comparable exposures inform fatigue
+ // or lift progression; unknown equipment and recovery are excluded from decisions.
+ function successorProfile(history=[],options={}){
+  const cutoff=Number.isFinite(options.now)?options.now:Date.now(),rows=Array.isArray(history)?history:[];
+  const ids=new Map();for(const s of rows){const id=String(s?.id??'');if(id)ids.set(id,(ids.get(id)||0)+1);}
+  const clean=rows.filter(s=>s?.id!=null&&ids.get(String(s.id))===1&&Number.isFinite(Date.parse(s.date||s.completedAt))&&Date.parse(s.date||s.completedAt)<=cutoff);
+  const normExercise=n=>exerciseIntelligence?.get(n)?.name||String(n||'').trim();
+  const choices=x=>[...new Set((Array.isArray(x)?x:[]).map(normExercise).filter(n=>n&&exerciseIntelligence?.get(n)))].slice(0,80);
+  const used=new Map(),linked=[];
+  for(const session of clean){
+   const exercises=[];
+   for(const e of session.exercises||[]){
+    const a=e.ascensionLink,l=e.programmeLink,c=e.sxStrengthSizeCompanion||e.sxPowerbuildingSupport;
+    if(a?.week===6||Number(a?.week)===6||l?.recovery||l?.assessment||c?.deloadSupport||Number(c?.week)===6||/recovery|deload|taper|assessment/i.test(String(l?.phase||'')))continue;
+    const sets=(e.sets||[]).filter(z=>!/^w(?:\d+)?$|warm[\s-]*up/i.test(String(z.type||'')));
+    if(!sets.length||sets.some(z=>z.done!==true||z.completed===false||!Number.isFinite(num(z.weight))||num(z.weight)<=0||!Number.isInteger(num(z.reps))||num(z.reps)<1||!/^(?:working(?: set)?|top(?: set)?(?: \d+)?|back[\s-]*(?:off|down)(?: set)?(?: \d+)?|b)$/i.test(String(z.type||'Working Set'))))continue;
+    const name=normExercise(e.name);if(!name||!exerciseIntelligence?.get(name))continue;
+    const equipment=String(e.equipmentId||'');
+    const key=[name,equipment].join('|'),old=used.get(key)||{name,equipment,observations:0,lastDate:0};
+    old.observations++;old.lastDate=Math.max(old.lastDate,Date.parse(session.date||session.completedAt));used.set(key,old);
+    // Classic support logger metadata has explicit prescribed dose; normalise
+    // it for the existing comparable response engine, without altering history.
+    if(!a&&!l&&c?.cycleId&&Number.isInteger(Number(c.week))&&!c.weakPointTechnique&&Number.isInteger(Number(c.plannedSets))&&sets.length===Number(c.plannedSets)){
+     const day=String(c.day||c.sourceLift||'');if(day)exercises.push({...e,programmeLink:{system:'adaptive-block',programmeId:c.cycleId,week:Number(c.week),dayId:day,exerciseName:e.name,role:'assistance',plannedSets:Number(c.plannedSets),repsMin:Number(c.repsMin),targetRpe:Number(c.targetRpe),goal:'powerlifting'},sets});continue;
+    }
+    if(l?.system==='adaptive-block'&&!l.goal&&['powerlifting','powerbuilding','bodybuilding'].includes(l.mode))exercises.push({...e,programmeLink:{...l,goal:l.mode},sets});
+    else exercises.push({...e,sets});
+   }
+   if(exercises.length)linked.push({...session,exercises});
+  }
+  const slotKey=e=>{const a=e.ascensionLink,l=e.programmeLink;return a?.cycleId?[a.cycleId,Number(a.week),norm(e.name),'primary'].join('|'):l?.programmeId?[l.programmeId,Number(l.week),String(l.dayId??l.slot),norm(e.name),l.role].join('|'):null;};
+  const counts=new Map();for(const s of linked)for(const e of s.exercises||[]){const k=slotKey(e);if(k)counts.set(k,(counts.get(k)||0)+1);}
+  const unique=linked.map(s=>({...s,exercises:s.exercises.filter(e=>{const k=slotKey(e);return !k||counts.get(k)===1;})})).filter(s=>s.exercises.length);
+  const model=responseProfile(unique,{now:cutoff}),safe=model.exposures.filter(x=>x.known&&!x.recovery);
+  const primary={};for(const name of ['Back Squat','Bench Press','Deadlift','Overhead Press']){
+   const list=safe.filter(r=>r.role==='primary'&&norm(normExercise(r.name))===norm(name)&&Number.isFinite(r.estimate)&&(!options.sourceCycleId||r.programmeId===options.sourceCycleId));
+   if(!list.length)continue;const last=list.at(-1),same=list.filter(r=>r.equipment===last.equipment),recent=same.slice(-3),two=recent.slice(-2);
+   const hard=!!last.equipment&&two.length===2&&two.every(r=>r.hard)&&two[0].count===two[1].count&&two[0].min===two[1].min&&Math.abs(two[0].target-two[1].target)<=.5&&cutoff-last.date<=42*86400000;
+   primary[name]={observations:same.length,equipment:last.equipment,lastDate:last.date,latestEstimate:Math.round(last.estimate*10)/10,latestControlledEstimate:Math.round((same.filter(r=>r.controlled).at(-1)?.estimate||0)*10)/10||null,firstEstimate:Math.round(same[0].estimate*10)/10,repeatedDifficulty:hard,sourceProgramme:last.programmeId,referencePolicy:hard?'conservative-start':'confirmed-reference'};
+  }
+  const responses=model.exerciseResponses.filter(r=>r.observations>=3&&r.lastDate<=cutoff&&cutoff-r.lastDate<=56*86400000&&r.equipment&&['repeated-difficulty','improving','stable-tolerated'].includes(r.status)).slice(-80);
+  return {version:1,sourceCycleId:options.sourceCycleId||null,asOf:cutoff,programmes:model.programmeCount,exposures:model.observations,knownEffort:model.knownEffort,primary,responses,observedExercises:[...used.values()].sort((a,b)=>b.observations-a.observations||b.lastDate-a.lastDate).slice(0,80),preferences:{preferred:choices(options.preferred),excluded:choices(options.excluded)},experience:['beginner','intermediate','experienced','advanced'].includes(options.experience)?options.experience:null,heuristic:true};
+ }
+
 // Persistent evidence is derived from durable completed workout records, not
 // synthetic scores or a second mutable store. Separate equipment, roles, goals
 // and prescriptions. Never interpret strength changes as measured hypertrophy.
@@ -461,6 +564,6 @@ const api=Object.freeze({VERSION,
  get science(){return root.SXScientificEngine;},
  // Analytics ownership remains Spartan Intelligence; CORE consumes results.
  get athleteFeedback(){return root.SXAscensionCycleIntelligence;},
- methodology,responseProfile,phaseDecision,fatigueAudit,compoundSupportAudit,restAdvice,restTrend,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
+ methodology,movementDistribution,redistributeMovement,successorProfile,responseProfile,phaseDecision,fatigueAudit,compoundSupportAudit,restAdvice,restTrend,profile,workingCount,assessTop,auditWeek,techniqueOptions,techniquePriorities,selectTechnique,inheritedSupport,inheritedCoverage,inheritedLoadAdvice,recommendAssistance,substituteAssistance,warmup,athleteModel,reviewBlock,volumeDecision,optimiseWeek});root.SXCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

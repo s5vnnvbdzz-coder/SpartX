@@ -22,7 +22,14 @@ html body #home #sxSocialToggle:hover{border-color:color-mix(in srgb,var(--lime)
 /* Tools: visually distinguish the Intelligence entry from the calculators. */
 html body #tools #sxMotionToolCard{border-color:color-mix(in srgb,var(--txt) 21%,var(--line))!important}
 html body #tools #sxMotionToolCard p{color:color-mix(in srgb,var(--txt) 72%,var(--muted))!important}
-html body #tools #sxMotionToolCard button#sxMotionOpen{color:var(--txt)!important}
+html body #tools #sxMotionToolCard button#sxMotionOpen{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ min-height:44px!important;padding:8px 12px!important;
+ background:linear-gradient(110deg,var(--panel2),var(--panel))!important;
+ border:1px solid var(--line)!important;border-radius:10px!important;
+ box-shadow:none!important;color:var(--txt)!important;font-weight:850!important;
+ font-size:12px!important;letter-spacing:.35px!important
+}
 
 /* Hub: keep exact saved card ordering, enrich category labels and legibility. */
 html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker{

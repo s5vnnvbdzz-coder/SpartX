@@ -43,6 +43,10 @@ const {chromium}=require('playwright');
      awardCount:document.querySelector('#sxMilestoneOverview')?.textContent.trim(),
      workouts:document.querySelector('[data-milestone-id="workouts"] .sx-milestone-count')?.textContent.trim(),
      volume:document.querySelector('[data-milestone-id="volume"] .sx-milestone-count')?.textContent.trim(),
+     strengthTiers:[...document.querySelectorAll('#sxStrengthAchievements .sx-strength-card')].map(card=>({
+      names:[...card.querySelectorAll('.sx-milestone-tier')].map(t=>t.dataset.tier),
+      fits:[...card.querySelectorAll('.sx-milestone-tier')].every(t=>t.scrollWidth<=t.clientWidth+2&&t.getBoundingClientRect().right<=card.getBoundingClientRect().right)
+     })),
      contentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
      firstCardWidth:rect(document.querySelector('[data-milestone-id="workouts"]')).w
     };
@@ -54,7 +58,12 @@ const {chromium}=require('playwright');
    assert.equal(result.title,'Milestone Progression');
    assert.equal(result.entryCount,6,'Six lifetime paths are visible');
    assert.match(result.workouts,/15 \/ 50 workouts/);
-   assert.deepEqual(result.tierCounts,[...Array(6).fill(4),...Array(5).fill(0)],'Lifetime tiers retained; strength cards deliberately compact');assert.match(result.awardCount,/1 \/ 55/);
+   assert.deepEqual(result.tierCounts,Array(11).fill(4),'Every lifetime and strength card retains Bronze/Silver/Gold/Platinum');assert.match(result.awardCount,/1 \/ 55/);
+   assert.equal(result.strengthTiers.length,5);
+   for(const t of result.strengthTiers){
+    assert.deepEqual(t.names,['Bronze','Silver','Gold','Platinum']);
+    assert(t.fits,'Strength tier labels and thresholds must fit at width '+width);
+   }
    assert.match(result.volume,/22\.5k \/ 500k kg lifted/);
    assert(result.overlay.w>=width-1,'Overlay covers available width '+width+': '+JSON.stringify(result));
    assert(result.overlay.h>=840,'Overlay covers full screen '+width+': '+JSON.stringify(result));
@@ -82,11 +91,16 @@ const {chromium}=require('playwright');
   assert.equal(await dead.locator('.sx-milestone-progress > span').evaluate(el=>el.style.width),'80%');
   assert.equal(await bench.locator('.sx-strength-percent').innerText(),'81.5%');
   assert.equal(await page.locator('[data-milestone-id="ohp"] .sx-milestone-count').innerText(),'0.00 / 0.5× BW');
-  assert.equal(await dead.locator('.sx-milestone-levels,.sx-milestone-next,.sx-milestone-step').count(),0);
+  assert.equal(await dead.locator('.sx-milestone-next,.sx-milestone-step').count(),0,'Do not restore redundant progress headings');
+  assert.deepEqual(await dead.locator('.sx-milestone-tier small').allTextContents(),['1.25× BW','1.75× BW','2.25× BW','3× BW']);
+  assert.deepEqual(await bench.locator('.sx-milestone-tier small').allTextContents(),['0.75× BW','1× BW','1.5× BW','2× BW']);
+  assert.equal(await dead.locator('.sx-milestone-tier.is-earned').count(),0);
+  assert.deepEqual(await bench.locator('.sx-milestone-tier.is-earned').evaluateAll(els=>els.map(el=>el.dataset.tier)),['Bronze','Silver','Gold']);
+  assert.equal(await bench.locator('.sx-milestone-tier[data-tier="Platinum"]').getAttribute('aria-label'),'Platinum · 2× bodyweight · Locked');
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#sxMilestoneOverlay').isVisible()),'Escape closes dialog');
   assert(await opener.evaluate(el=>el===document.activeElement),'Keyboard focus returns to the trigger');
-  console.log('PASS: no-nav full-screen milestone popup, four paths, live stats, focus return and mobile geometry');
+  console.log('PASS: no-nav full-screen milestone popup, four tiers on all eleven paths, actual-single progress, focus return and mobile geometry');
   if(errors.length)console.log('Browser warnings:',errors.slice(0,5));
  }catch(e){try{await page.screenshot({path:'milestone-modal-failure.png'})}catch(_){}
   console.error('Browser errors:',errors.slice(-8));throw e;

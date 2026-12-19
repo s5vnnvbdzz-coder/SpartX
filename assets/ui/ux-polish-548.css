@@ -77,3 +77,29 @@ html:has(body>main>#workout.screen.active){
  scroll-padding-top:calc(var(--sx-main-header-height,63px) + 12px);
  scroll-padding-bottom:calc(var(--sx-shell-nav,76px) + 12px);
 }
+
+/* Build 550: remove only redundant Hub control frames. Preserve button
+ * hit areas, accessible group semantics, individual category controls and
+ * menu popovers. No programme state or navigation changes. */
+html body #workout #sxProgrammeHub .sx-training-hub-filters{
+ border:0!important;background:transparent!important;border-radius:0!important;
+ box-shadow:none!important;padding:0!important;gap:4px;
+}
+html body #workout #sxProgrammeHub .sx-training-hub-filters button[data-training-filter]{
+ border:1px solid var(--line)!important;background:var(--panel)!important;
+ color:var(--txt)!important;border-radius:8px!important;
+}
+html body #workout #sxProgrammeHub .sx-training-hub-filters button[data-training-filter][aria-pressed="true"]{
+ background:var(--panel2)!important;border-color:var(--lime)!important;
+ color:var(--txt)!important;
+}
+html body #workout #sxProgrammeStack .sx-programme-card button:is(.sx-programme-menu-button,#sx531QuickMenu,#sxAscensionOptions){
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ color:var(--txt)!important;
+}
+html body #workout #sxProgrammeStack .sx-programme-card button:is(.sx-programme-menu-button,#sx531QuickMenu,#sxAscensionOptions)[aria-expanded="true"]{
+ color:var(--lime)!important;
+}
+html body #workout #sxProgrammeStack .sx-programme-card button:is(.sx-programme-menu-button,#sx531QuickMenu,#sxAscensionOptions):focus-visible{
+ outline:2px solid var(--lime)!important;outline-offset:2px!important;
+}

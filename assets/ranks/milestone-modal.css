@@ -240,8 +240,10 @@ body.sx-milestones-open #sxMainHeader{
 .sx-milestone-emblem .sx-trifecta-art{width:100%;height:100%;object-fit:contain;display:block}
 @media(max-width:560px){.sx-special-collection{grid-template-columns:1fr}}
 
-/* Strength cards: a compact four-element layout, no repeated tier copy. */
+/* Strength cards: retain the actual-single progress and all four medal thresholds. */
 .sx-strength-card .sx-milestone-count{min-height:0;margin:13px 0 0;font-size:17px}
 .sx-strength-progress-row{display:flex;align-items:center;gap:9px;margin-top:7px}
 .sx-strength-progress-row .sx-milestone-progress{flex:1;min-width:0;margin:0}
 .sx-strength-percent{font-size:11px;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.sx-strength-card .sx-milestone-levels{margin-top:12px}

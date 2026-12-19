@@ -181,6 +181,43 @@ async function run(type,device){
   await hubButton.click();
   await page2.waitForFunction(()=>document.querySelector('.screen.active')?.id==='workout');
 
+  // Build 550: remove only the outer frames of the Hub filter group and
+  // overflow trigger. Real filters, button borders, hit targets and menus remain.
+  const hubViewport=page2.viewportSize();
+  for(const width of [320,375,390,430,768]){
+   await page2.setViewportSize({width,height:hubViewport.height});
+   const framing=await page2.evaluate(()=>{
+    const group=document.querySelector('.sx-training-hub-filters');
+    const menu=document.getElementById('sxAscensionOptions');
+    const g=getComputedStyle(group),m=getComputedStyle(menu),box=menu.getBoundingClientRect();
+    const buttons=[...group.querySelectorAll('button')].map(b=>{
+     const s=getComputedStyle(b),r=b.getBoundingClientRect(),outer=group.getBoundingClientRect();
+     return {border:s.borderTopWidth,inside:r.left>=outer.left-1&&r.right<=outer.right+1,width:r.width,height:r.height};
+    });
+    return {groupBorder:g.borderTopWidth,groupBg:g.backgroundColor,groupPadding:g.paddingTop,
+     groupShadow:g.boxShadow,menuBorder:m.borderTopWidth,menuBg:m.backgroundColor,
+     menuShadow:m.boxShadow,menuWidth:box.width,menuHeight:box.height,buttons};
+   });
+   assert.equal(framing.groupBorder,'0px');assert.equal(framing.groupBg,'rgba(0, 0, 0, 0)');
+   assert.equal(framing.groupPadding,'0px');assert.equal(framing.groupShadow,'none');
+   assert.equal(framing.menuBorder,'0px');assert.equal(framing.menuBg,'rgba(0, 0, 0, 0)');
+   assert.equal(framing.menuShadow,'none');
+   assert(framing.menuWidth>=39&&framing.menuHeight>=39,'Plain ellipsis remains a full-size hit target');
+   assert.equal(framing.buttons.length,4);
+   assert(framing.buttons.every(b=>b.border==='1px'&&b.inside&&b.width>50&&b.height>=35),'Four separate, tappable buttons fit the viewport: '+JSON.stringify(framing));
+  }
+  await page2.setViewportSize(hubViewport);
+  await page2.locator('[data-training-filter="bodybuilding"]').click();
+  assert.equal(await page2.locator('[data-training-filter="bodybuilding"]').getAttribute('aria-pressed'),'true');
+  assert(await page2.locator('#sxAscensionProgrammeSlot').isHidden());
+  await page2.locator('[data-training-filter="all"]').click();
+  assert(await page2.locator('#sxAscensionOptions').isVisible());
+  await page2.locator('#sxAscensionOptions').click();
+  assert(await page2.locator('#sxAscensionView').isVisible(),'Unframed ellipsis opens its regular menu');
+  await page2.locator('#sxAscensionOptions').click();
+  assert(await page2.locator('#sxAscensionView').isHidden(),'Unframed ellipsis closes its regular menu');
+  console.log('PASS Hub wrapper removal, responsive filter buttons and functional ellipsis '+device);
+
   // Programme information is separate from setup/Continue, stays modal on
   // phone-sized Chromium and WebKit, and restores normal scrolling on close.
   for(const [slot,title,segments] of [

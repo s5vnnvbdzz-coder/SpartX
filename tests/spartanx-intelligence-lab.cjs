@@ -381,3 +381,47 @@ const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognit
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;
 
+
+
+/* Phase-aware AscensionX Periodised regression: actual live generator + CORE bundle. */
+(function phaseAwarePeriodisedRegression(){
+ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const context={console};context.window=context;context.globalThis=context;vm.createContext(context);
+ for(const file of ['assets/core/core-runtime-0.4.0.js','assets/bodybuilding/adaptive-blocks.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context);
+ const M=context.SXAdaptiveBlocks,max={'Back Squat':185,'Bench Press':160,'Deadlift':215,'Overhead Press':105};
+ const input={periodisedVersion:1,methodologyVersion:2,lifts:M.LIFTS,oneRms:max,days:5,experience:'advanced',trainingDays:['Mon','Tue','Thu','Fri','Sat']};
+ const p=M.create(input),phases=['Accumulation','Accumulation','Accumulation','Deload','Intensification','Intensification','Intensification','Recovery','Peak preparation','Peak preparation','Taper','Assessment'];
+ const tops=[4,4,3,5,3,3,2,3,2,1,1,1],backs=[4,4,4,2,4,3,3,1,2,2,1,0],br=[6,6,5,5,4,3,3,3,3,2,2,0],caps=[80,80,80,65,87.5,87.5,87.5,65,92.5,92.5,80,92.5];
+ const getPrimary=(plan,w,lift,h=[])=>M.prescribeWeek(plan,w,h).sessions.flatMap(d=>d.exercises).find(e=>e.role==='primary'&&e.lift===lift);
+ for(let w=1;w<=12;w++){
+  const week=M.prescribeWeek(p,w,[]);assert.equal(M.phaseFor(p,w),phases[w-1]);
+  assert.equal(week.sessions.length,[4,8,11,12].includes(w)?3:5);
+  for(const lift of M.LIFTS){
+   const ex=week.sessions.flatMap(d=>d.exercises).find(e=>e.role==='primary'&&e.lift===lift);assert(ex);
+   const top=ex.sets.find(z=>z.type==='Top Set'),back=ex.sets.filter(z=>z.type==='Backdown Set');
+   assert.equal(top.reps,tops[w-1]);assert.equal(back.length,backs[w-1]-(lift==='Deadlift'&&[1,2,3,5].includes(w)?1:0));
+   assert(back.every(x=>x.reps===br[w-1]&&x.weight<=top.weight&&x.weight%5===0));
+   assert(top.weight/max[lift]*100<=caps[w-1]+1e-8);assert.equal(top.weight%5,0);
+  }
+ }
+ assert.equal(getPrimary(p,3,'Back Squat').prescribedKg,145);
+ assert.throws(()=>M.create({...input,oneRms:{}}),/1RM/);
+ const week=M.prescribeWeek(p,1,[]),day=week.sessions.find(d=>d.id==='squat'),logger=M.logger(p,day);
+ assert(logger.every(e=>e.programmeLink.programmeId===p.id&&e.sets.every(z=>z.done===false)));
+ const logged={date:'2026-12-21',exercises:logger.map(e=>({...e,sets:e.sets.map(z=>({...z,done:true,weight:z.weight||'10',rpe:6,reps:z.type==='Top Set'?Number(z.reps)+1:z.reps}))}))};
+ assert(M.sessionComplete(logged,p,1,day));assert.equal(M.progress(p,[logged]).completed,1);
+ assert(getPrimary(p,2,'Back Squat',[logged]).prescribedKg<=145,'Phase ceiling survives easy performance and training-reference progression');
+ const hard=JSON.parse(JSON.stringify(logged));hard.exercises.find(e=>e.name==='Back Squat').sets.find(z=>z.type==='Top Set').rpe=9.5;
+ assert(getPrimary(p,2,'Back Squat',[hard]).prescribedKg<=140,'Hard exposure must not cause an increase');
+ const classic={cycle:{created:'2026-12-20T00:00:00.000Z',exercises:M.LIFTS,trainingMaxes:{'Back Squat':175,'Bench Press':150,'Deadlift':205}},profile:{max,tmPct:95,rounding:5},logs:[]};
+ const snapshot=JSON.stringify(classic);const copy=M.duplicateClassic(classic,{methodologyVersion:2,days:5},[]);
+ assert.equal(JSON.stringify(classic),snapshot);assert.equal(copy.methodologyVersion,2);assert.equal(copy.oneRms['Back Squat'],185);assert.equal(copy.tms['Back Squat'],175);assert.equal(M.progress(copy,[]).next.week,1);
+ const legacy=M.create({periodisedVersion:1,lifts:M.LIFTS,tms:classic.cycle.trainingMaxes,days:4});
+ assert.equal(M.phaseFor(legacy,1),'Volume');assert.equal(getPrimary(legacy,1,'Back Squat').prescribedReps,6);
+ assert.equal(M.phaseFor(legacy,8),'Intensification');assert.equal(M.prescribeWeek(legacy,8,[]).sessions.length,4);
+ for(const days of [3,4,5]){
+  const plan=M.create({...input,days,trainingDays:[],lifts:days===3?M.LIFTS:M.allLifts,readiness:'limited'});
+  for(let w=1;w<=12;w++){const q=M.prescribeWeek(plan,w,[]);assert(q.sessions.every(d=>d.exercises.length));assert(q.sessions.flatMap(d=>d.exercises.filter(e=>e.role==='primary')).every(e=>e.targetRpe<=7));}
+ }
+ console.log('Phase-aware 12-week live generator, phase ceilings, legacy isolation, logger, independent duplication and low-readiness checks passed.');
+})();

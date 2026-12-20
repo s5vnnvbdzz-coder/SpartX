@@ -1,21 +1,26 @@
-/* APEX Profile strength dashboard: non-deload logged weights only; read-only. */
+/* APEX Profile strength dashboard: actual completed main-lift weights; read-only. */
 (function(){
  'use strict';
- const kinds={squat:['back squat','barbell squat','barbell back squat','squat'],bench:['bench press','barbell bench press','bench'],deadlift:['deadlift','conventional deadlift','barbell deadlift']};
+ const kinds={squat:['back squat','barbell squat','barbell back squat','squat','high bar squat','high bar back squat','low bar squat','low bar back squat','high bar barbell squat','low bar barbell squat'],bench:['bench press','barbell bench press','bench','benchpress'],deadlift:['deadlift','conventional deadlift','barbell deadlift','conventional barbell deadlift','sumo deadlift','sumo barbell deadlift']};
  const labels={squat:'Squat',bench:'Bench',deadlift:'Deadlift'};
- const canonical=name=>String(name||'').trim().toLowerCase().replace(/\s+/g,' ');
- const match=(e,kind)=>kinds[kind].includes(canonical(e?.name))&&!e?.sxPowerbuildingSupport&&!e?.sxStrengthSizeCompanion&&!e?.sxAscensionAccessory;
- // Deload and recovery sessions are intentional reductions, not strength declines.
- // Keep classic AscensionX week 6 out even when its sets were imported as "Working Set".
- const recoverySession=session=>/\b(?:deload|recovery(?:\s+week|\s+session)?|taper)\b/i.test(
-  [session?.name,session?.title,session?.phase,session?.programmePhase].filter(Boolean).join(' '));
- const recoveryExercise=e=>Number(e?.ascensionLink?.week)===6||
-  /\b(?:deload|recovery|taper)\b/i.test([e?.phase,e?.programmePhase].filter(Boolean).join(' '));
- const values=(session,kind)=>recoverySession(session)?[]:(Array.isArray(session?.exercises)?session.exercises:[])
-  .filter(e=>match(e,kind)&&!recoveryExercise(e))
+ const canonical=name=>String(name||'').trim().toLowerCase().replace(/[-–—]/g,' ').replace(/\s+/g,' ');
+ // A completed competition-style main lift counts regardless of programme, phase
+ // or secondary exposure. Explicit technical substitutions remain distinct.
+ const match=(e,kind)=>kinds[kind].includes(canonical(e?.name))&&!e?.sxPrimarySubstitution&&!e?.sxPowerbuildingSupport?.weakPointTechnique&&!e?.sxStrengthSizeCompanion?.weakPointTechnique&&!e?.sxAscensionAccessory?.weakPointTechnique;
+ const values=(session,kind)=>(Array.isArray(session?.exercises)?session.exercises:[])
+  .filter(e=>match(e,kind))
   .flatMap(e=>(Array.isArray(e.sets)?e.sets:[]).filter(s=>
-   Number(s.weight)>0&&Number.isFinite(Number(s.weight))&&Number(s.reps)>0&&Number.isInteger(Number(s.reps))&&
-   s.done!==false&&s.completed!==false&&!/^(w|warm[ -]?up(?: set)?|deload(?: set)?|recovery(?: set)?|taper)$/i.test(String(s.type||'').trim())));
+   s&&Number(s.weight)>0&&Number.isFinite(Number(s.weight))&&Number(s.reps)>0&&Number.isInteger(Number(s.reps))&&
+   s.done!==false&&s.completed!==false&&s.failed!==true&&!/^(w|warm[ -]?up(?: set)?|failed(?: set| attempt)?|hold|static hold)$/i.test(String(s.type||'').trim())));
+ // This descriptive view includes deloads. CORE's separate plateau and recovery
+ // analysis is unaffected. Never reconstruct a lift from a prescribed load.
+ function bestWeight(sessions,kind){
+  let best=null;
+  for(const session of sessions||[])for(const s of values(session,kind)){
+   const weight=Number(s.weight);if(best===null||weight>best)best=weight;
+  }
+  return best;
+ }
  const WEEK=604800000;
  function weekStart(date){const d=new Date(date);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.getTime()}
  // Select load first, repetitions only as the tie-breaker. Never let a
@@ -29,7 +34,7 @@
     let best=null;
     for(const s of values(session,kind)){
      const candidate={weight:Number(s.weight),reps:Number(s.reps)};
-     if(candidate.reps<=10&&heavier(candidate,best))best=candidate;
+     if(heavier(candidate,best))best=candidate;
     }
     if(best)records.push({kind,date,...best});
    }
@@ -44,7 +49,7 @@
   const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?set.weight:null)]));
   return {weeks,series};
  }
- if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart};return}
+ if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart,bestWeight};return}
  const $=id=>document.getElementById(id);
  if(!$('sxApexTrendPlot')||!$('sxApexSquat'))return;
  function records(){try{return typeof db!=='undefined'&&Array.isArray(db.sessions)?db.sessions:[]}catch(_){return []}}
@@ -52,8 +57,8 @@
  function refresh(){
   const sessions=records();
   for(const [kind,id] of Object.entries({squat:'sxApexSquat',bench:'sxApexBench',deadlift:'sxApexDeadlift'})){
-   const weights=sessions.flatMap(s=>values(s,kind).map(x=>Number(x.weight)));
-   $(id).textContent=weights.length?format(Math.max(...weights)):'—';
+   const best=bestWeight(sessions,kind);
+   $(id).textContent=best===null?'—':format(best);
   }
   renderTrend(sessions);
  }
@@ -71,7 +76,7 @@
   const all=Object.values(series).flat().filter(v=>v!==null),min=Math.min(...all),max=Math.max(...all),step=Math.max(5,Math.ceil((max-min)/4/5)*5);
   const low=Math.max(0,Math.floor(min/step)*step-step),high=Math.max(low+step*4,Math.ceil(max/step)*step);
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of heaviest logged non-deload working-set weights for squat, bench and deadlift, with missing values omitted');
+  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of heaviest completed main-lift working weights, including deloads; missing values omitted');
   const node=(tag,attrs={},content)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=content;return el};
   const axisValue=v=>typeof weightValueFromKg==='function'?Math.round(weightValueFromKg(v)):Math.round(v);
   const x=i=>39+i*280/5,y=v=>119-(v-low)*104/(high-low);

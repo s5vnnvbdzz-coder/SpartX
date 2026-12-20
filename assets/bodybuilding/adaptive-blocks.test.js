@@ -31,3 +31,39 @@ for(const mode of ['powerlifting','powerbuilding'])for(const days of [3,4,5]){
  if(mode==='powerlifting'){assert.equal(M.template(plan,14).length,3);assert.equal(M.prescribe(plan,14,'bench',hist).exercises[0].sets.filter(s=>s.type!=='Warm-up').length,1);}
 }
 console.log('Adaptive block engine regression checks passed');
+
+/* Build 555: neutral new setup, future-only athlete feedback, bounded
+ * recovery signal, preserved existing phased/legacy programmes. */
+{
+ const q=M.create({periodisedVersion:1,methodologyVersion:2,feedbackVersion:1,lifts:M.LIFTS,days:4,experience:'intermediate',oneRms:{'Back Squat':185,'Bench Press':160,Deadlift:215}});
+ assert.deepEqual(q.trainingDays,[]);assert.equal(q.lowReadiness,false);
+ assert.equal(M.recoveryFeedback(q,1,[]).limited,false);
+ const sq=record(q,1,'squat',[],ex=>{top(ex).rpe='9.5'});
+ const bp=record(q,1,'bench',[],ex=>{top(ex).rpe='9.5'});
+ assert.equal(M.recoveryFeedback(q,2,[sq]).limited,false,'one hard lift is not whole-week readiness evidence');
+ assert.equal(M.recoveryFeedback(q,2,[sq,structuredClone(sq)]).limited,false,'duplicate evidence is not two exposures');
+ const repeated=[sq,bp],snapshot=JSON.stringify(repeated);
+ assert.equal(M.recoveryFeedback(q,2,repeated).limited,true);
+ assert.equal(M.recoveryFeedback(q,2,repeated).primaryLimited,false,'do not compound lift-specific TM response with global load reduction');
+ assert.equal(M.recoveryFeedback(q,4,repeated).limited,false,'planned recovery preserved');
+ assert.equal(M.recoveryFeedback(q,5,repeated).limited,false,'stale evidence expires');
+ const existing={...q};delete existing.feedbackVersion;
+ assert.equal(M.recoveryFeedback(existing,2,repeated).limited,false,'old plan not silently opted in');
+ const prior=JSON.stringify(q),oldPlan=M.prescribeWeek(q,1,repeated);
+ const point=M.setFeedback(q,repeated,{lift:'Back Squat',ids:['hips-first']});
+ assert.equal(point.week,2);assert.equal(JSON.stringify(q),prior);
+ assert.deepEqual(M.weaknessesFor(point.plan,1),q.weakPoints);
+ assert.deepEqual(M.weaknessesFor(point.plan,2)['Back Squat'],['hips-first']);
+ assert.deepEqual(M.prescribeWeek(point.plan,1,repeated).sessions,oldPlan.sessions);
+ assert.match(M.prescribe(point.plan,2,'squat',repeated).exercises[0].reason,/coordinated hip and chest rise/);
+ const cleared=M.setFeedback(point.plan,repeated,{lift:'Back Squat',ids:[]});
+ assert.deepEqual(M.weaknessesFor(cleared.plan,2)['Back Squat'],[]);
+ assert.throws(()=>M.setFeedback(q,repeated,{lift:'Back Squat',ids:['invented']}),/recognised/);
+ const reported=M.setFeedback(q,repeated,{capacity:'reduced'});
+ assert.equal(M.recoveryFeedback(reported.plan,2,[]).primaryLimited,true);
+ assert.equal(M.recoveryFeedback(reported.plan,3,[]).limited,false,'report applies to one future week');
+ assert.equal(M.recoveryFeedback(reported.plan,1,[]).limited,false);
+ assert(M.prescribeWeek(reported.plan,2,[]).sessions.flatMap(d=>d.exercises).filter(e=>e.role==='primary').every(e=>e.targetRpe<=7));
+ assert.equal(JSON.stringify(repeated),snapshot,'no logger history writes');
+}
+console.log('Build 555 feedback, scope and recovery regression checks passed');

@@ -296,7 +296,7 @@ for(const [name,alias,region,pattern] of [
  const exp=hipLibrary.exposure([{exercises:[{name,sets:[{done:true,type:'Working Set'},{done:true,type:'Working Set'},{done:true,type:'Warm-up'},{done:false,type:'Working Set'}]}]}]);
  assert.equal(exp.rows.length,1);assert.equal(exp.rows[0].sets,2);assert.equal(exp.rows[0].primary,2);assert.equal(exp.unknown.length,0);
 }
-assert(rootHtml.includes('muscle-library.js?v=547')&&intelHtml.includes('muscle-library.js?v=547'));
+assert(rootHtml.includes('muscle-library.js?v=553')&&intelHtml.includes('muscle-library.js?v=553'));
 {
  const name='Iso-Lateral Pulldown';
  const catalogue=rootHtml.match(/const exerciseNames=\[([\s\S]*?)\]/)?.[1]||'';
@@ -356,6 +356,27 @@ console.log('PASS iso-lateral pulldown catalogue, aliases, separate progression 
  assert.equal(exp.unknown.length,0);
  assert(exp.rows.some(x=>x.primary===1));
 }
+// Independent shoulder press catalogue, aliases and exposure.
+{
+ const name='Iso-Lateral Shoulder Press';
+ const catalogue=rootHtml.match(/const exerciseNames=\[([\s\S]*?)\]/)?.[1]||'';
+ const shoulders=rootHtml.match(/'Shoulders':\[([^\]]+)\]/)?.[1]||'';
+ for(const list of [catalogue,shoulders])assert.equal(list.split("'"+name+"'").length-1,1);
+ for(const alias of [name,'iso lat shoulder press','isolateral shoulder press','Hammer Strength Iso-Lateral Shoulder Press','Hammer Strength shoulder press','plate-loaded iso-lateral shoulder press']){
+  assert.equal(hipCORE.get(alias).name,name);
+  assert.deepEqual(hipLibrary.muscles(alias).primary,['shoulders']);
+  assert(hipLibrary.muscles(alias).secondary.includes('triceps'));
+ }
+ assert.equal(hipCORE.get(name).equipment,'machine');
+ assert.equal(hipCORE.get(name).pattern,'vertical-press');
+ assert.notEqual(hipCORE.get(name).name,hipCORE.get('Machine Shoulder Press').name);
+ assert.notEqual(hipCORE.get(name).name,hipCORE.get('Overhead Press').name);
+ assert.equal(hipCORE.complementaryVariant('Machine Shoulder Press',name).independentProgression,true);
+ const exp=hipLibrary.exposure([{exercises:[{name,sets:[{done:true,type:'Working Set'},{done:true,type:'Warm-up'},{done:false,type:'Working Set'}]}]}]);
+ assert.equal(exp.unknown.length,0);
+ assert(exp.rows.some(x=>x.primary===1));
+}
+console.log('PASS: Iso-Lateral Shoulder Press catalogue, aliases, anatomy and independent progression.');
 const report={version:1,synthetic:true,counts,failures,roundTrip:'passed',cognitiveLearning:'passed',benchmark:{score:null,status:'not-assessed',reason:'Scenario checks do not measure real-world coaching efficacy, forecasting accuracy or all methodology paths.'}};
 console.log(JSON.stringify(report,null,2));
 if(failures.length)process.exitCode=1;

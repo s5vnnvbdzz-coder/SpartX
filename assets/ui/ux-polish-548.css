@@ -103,3 +103,25 @@ html body #workout #sxProgrammeStack .sx-programme-card button:is(.sx-programme-
 html body #workout #sxProgrammeStack .sx-programme-card button:is(.sx-programme-menu-button,#sx531QuickMenu,#sxAscensionOptions):focus-visible{
  outline:2px solid var(--lime)!important;outline-offset:2px!important;
 }
+
+/* Build 555: equal corner insets and the same Continue control on every
+ * active programme. Existing actions and setup/review labels are retained. */
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button){position:static!important;padding-right:36px}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>.sx-programme-menu-wrap,
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>button.sx-programme-menu-button{
+ position:absolute!important;top:4px!important;right:4px!important;left:auto!important;bottom:auto!important;margin:0!important;z-index:2;
+}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head .sx-programme-menu-button{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;margin:0!important;padding:0!important
+}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-menu-wrap .sx-programme-options{top:40px;right:0}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-footer button.sx-hub-continue{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;text-align:left!important;
+ width:100%!important;min-width:0!important;max-width:none!important;height:39px!important;min-height:39px!important;
+ padding:7px 6px!important;margin:0!important;color:var(--txt)!important;border:1px solid var(--line)!important;
+ background:var(--panel2)!important;border-radius:9px!important;font-size:11px!important;font-weight:900!important;
+ letter-spacing:0!important;box-shadow:none!important;
+}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-footer button.sx-hub-continue::after{
+ content:'→'!important;display:block!important;position:static!important;flex:none;color:currentColor;font-size:13px;line-height:1;transform:none!important;
+}

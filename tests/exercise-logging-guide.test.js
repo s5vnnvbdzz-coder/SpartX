@@ -55,6 +55,12 @@ test('Iso machine guides support other future iso-lateral exercise names',()=>{
   assert.equal(guide.get(name,'kg').kind,'independent-sides',name);
  assert.equal(guide.get('Single-Arm Iso-Lateral Row').kind,'single-side');
 });
+test('Iso-Lateral Shoulder Press uses combined added plates',()=>{
+ const v=guide.get('Iso-Lateral Shoulder Press','kg');
+ assert.equal(v.kind,'independent-sides');
+ assert(v.example.includes('60 kg on the left + 60 kg on the right = 120 kg logged.'));
+ assert(v.note.includes('added plates'));
+});
 test('pound preference gives combined loads in lb without converting old history',()=>{
  const v=guide.get('Iso-Lateral Row','lb');
  assert(v.example.includes('60 lb'));

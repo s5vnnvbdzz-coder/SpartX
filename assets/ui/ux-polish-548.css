@@ -130,7 +130,7 @@ html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.
 html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{padding-right:38px;min-height:26px}
 html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>div:first-child{min-width:0;width:100%}
 
-html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-type{flex:0 0 auto;font:inherit;letter-spacing:inherit;white-space:nowrap;overflow-wrap:normal;line-height:1.3}
+html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-type{flex:0 0 auto;font:inherit;letter-spacing:inherit;white-space:nowrap;overflow-wrap:normal;line-height:1.3;text-transform:uppercase}
 html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker .sx-po-info svg{width:15px;height:15px;flex:none}
 /* Use the outer edge of the card at phone widths, where WebKit's system
  * font is wider than Chromium's Linux metrics. Keep separate hit targets. */
@@ -145,6 +145,8 @@ html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker .sx-
  html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{padding-right:39px;min-height:26px}
 }
 @media(max-width:340px){
+ /* Mixed-case labels make the full word readable on the smallest screens. */
+ html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-type{font-size:9.5px;letter-spacing:-.1px;text-transform:none}
  html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker,html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{min-height:26px}
  html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>.sx-programme-menu-wrap,html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>button.sx-programme-menu-button{top:1px!important;right:1px!important}
 }

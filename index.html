@@ -6271,7 +6271,8 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
   if(kicker){
    // A dedicated label keeps the category and the icon in a single, measurable
    // flex row without replacing the attached information button on refresh.
-   const typeText=/POWERLIFTING/i.test(kicker.textContent)?'POWERLIFTING':kicker.textContent.trim();
+   const categoryText=/POWERLIFTING/i.test(kicker.textContent)?'Powerlifting':kicker.textContent.trim().toLowerCase();
+   const typeText=categoryText.charAt(0).toUpperCase()+categoryText.slice(1);
    let type=kicker.querySelector('.sx-programme-type');
    if(!type){
     for(const n of [...kicker.childNodes])if(n.nodeType===3)n.remove();

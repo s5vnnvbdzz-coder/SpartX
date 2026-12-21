@@ -16,6 +16,7 @@ assert(!(await page.locator('#sxBodybuildingProgrammeCard').isVisible()));
 for(const id of ['sx531ProgrammeSlot','sxAscensionProgrammeSlot','sxAestheticProgrammeSlot','sxHybridProgrammeSlot'])assert(await page.locator('#'+id).isVisible());
 await page.locator('#sxAdaptivePowerliftingCard button.sx-programme-continue').click();
 await page.waitForSelector('#sxAdaptiveBlockScreen.active');
+assert(await page.locator('nav button[data-screen=workout]').evaluate(el=>el.classList.contains('active')),'Hub remains selected inside Periodised');
 const setup=page.locator('#sxBlockSetup');
 assert.equal(await setup.locator('select').count(),0,'No native dropdowns in initial setup');
 assert.equal(await setup.locator('[name="training-day"],[name="readiness"],[name^="tech-"],[name^="weak-"]').count(),0);
@@ -60,6 +61,7 @@ for(const width of [320,390,768,1440]){
  await page.setViewportSize({width,height:844});
  const rows=await page.locator('.sx-block-timeline').evaluate(el=>Array.from(el.querySelectorAll('button')).reduce((r,b)=>{const y=b.getBoundingClientRect().top;r[y]=(r[y]||0)+1;return r;},{}));
  assert.deepEqual(Object.values(rows),[6,6],'Twelve week buttons in two equal rows at '+width);
+ assert(await page.locator('.sx-block-sets .sx-block-set').first().evaluate(el=>getComputedStyle(el).whiteSpace==='nowrap'));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
 }
 await page.screenshot({path:'periodised-overview-desktop.png',fullPage:true});

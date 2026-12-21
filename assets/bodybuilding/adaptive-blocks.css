@@ -89,3 +89,6 @@ html body #sxAdaptiveBlockScreen .sx-block-old-row:last-child{border-bottom:0}
 html body #sxAdaptiveBlockScreen .sx-block-old-row strong,html body #sxAdaptiveBlockScreen .sx-block-old-row small{display:block;font-size:12px}
 html body #sxAdaptiveBlockScreen .sx-block-old-row small{font-size:11px;color:var(--muted);margin-top:4px}
 @media(max-width:360px){html body #sxAdaptiveBlockScreen article.card{padding:10px!important}html body #sxAdaptiveBlockScreen .sx-block-old-row{grid-template-columns:1fr}}
+
+html body #sxAdaptiveBlockScreen .sx-block-sets .sx-block-set{white-space:nowrap;display:inline-block}
+html body #sxAdaptiveBlockScreen .sx-block-action.sx-block-danger{border-color:#87464c!important;color:#ef7783!important}

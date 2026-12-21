@@ -4190,7 +4190,7 @@ function switchScreen(id,opts={}){
   screen.classList.toggle('active',screen.id===id);
  });
  document.querySelectorAll('nav button').forEach(button=>
-  button.classList.toggle('active',button.dataset.screen===id));
+  button.classList.toggle('active',button.dataset.screen===(id==='sxAdaptiveBlockScreen'?'workout':id)));
  updateMinimizedSession();
  const destination=opts.back?sxPageScrollPositions.get(id):null;
  sxScrollToScreenPosition(id,destination||{top:0,inner:0});

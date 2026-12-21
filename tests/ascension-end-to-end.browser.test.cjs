@@ -224,7 +224,7 @@ async function run(type,device){
    ['sxAscensionProgrammeSlot','AscensionX',4],
    ['sxAestheticProgrammeSlot','AestheticX',4],
    ['sxHybridProgrammeSlot','HybridX',4],
-   ['sxAscensionPeriodisedSlot','AscensionX Periodised',5]
+   ['sxAscensionPeriodisedSlot','AscensionX Periodised',7]
   ]){
    const info=page2.locator('#'+slot+' .sx-programme-card:not([hidden]) .sx-po-info');
    await info.waitFor({state:'visible'});
@@ -243,6 +243,7 @@ async function run(type,device){
    await modal.waitFor({state:'visible'});
    assert.equal(await modal.locator('h2').textContent(),title);
    assert.equal(await modal.locator('.sx-po-phase').count(),segments);
+   if(slot==='sxAscensionPeriodisedSlot')assert.deepEqual(await modal.locator('.sx-po-phase').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),['Accumulation · Weeks 1–3','Deload · Week 4','Intensification · Weeks 5–7','Recovery · Week 8','Peak preparation · Weeks 9–10','Taper · Week 11','Assessment · Week 12']);
    // Verify every glyph remains visible on ONE line, even on a narrow phone.
    const originalViewport=page2.viewportSize();
    for(const width of [320,375,390,430]){

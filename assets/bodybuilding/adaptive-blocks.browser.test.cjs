@@ -126,7 +126,8 @@ for(const [trigger,popover,name] of [['#sx531QuickMenu','#sx531QuickOptions','53
  await page.screenshot({path:'periodised-hub-menu-'+name+'.png',fullPage:true});
 }
 assert(menuStyles.every(s=>JSON.stringify(s)===JSON.stringify(menuStyles[0])),'All menu items share identical typography and geometry');
-assert.equal((await page.locator('#sxBlockOptions [data-block-view]').textContent()).trim(),'View cycle');
+assert.deepEqual(await page.locator('#sxBlockOptions button').allTextContents(),['View cycle','Manage programme'],'Only View cycle and Manage programme for a current single cycle');
+assert.equal(await page.locator('#sxBlockOptions [data-block-delete]').count(),0);
 const planBeforeView=await page.evaluate(()=>JSON.stringify(window.SXAdaptiveBlocks.active()));
 await page.locator('#sxBlockOptions [data-block-view]').click();
 await page.waitForSelector('#sxAdaptiveBlockScreen.active');
@@ -190,7 +191,12 @@ assert(await page.evaluate(()=>window.SpartanXAdaptiveBlockDrafts().some(x=>x.pr
 await page.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
 await page.waitForSelector('#workout.active');
 await page.locator('#sxAdaptivePowerliftingCard [data-block-menu]').click();
-await page.locator('#sxBlockOptions [data-block-delete]').click();
+assert.equal(await page.locator('#sxBlockOptions [data-block-delete]').count(),0,'No duplicate Delete action in the Hub');
+let draftNotice='';page.once('dialog',d=>{draftNotice=d.message();});
+await page.locator('#sxBlockOptions [data-block-manage]').click();
+assert.match(draftNotice,/Finish or discard the active workout before editing/);
+assert(await page.locator('#workout').evaluate(el=>el.classList.contains('active')));
+assert(await page.evaluate(()=>{const M=window.SXAdaptiveBlocks,p=M.active();try{M.deleteCycle(M.read(),p.id,window.SpartanXAdaptiveBlockDrafts());return false;}catch(e){return /draft|active workout/i.test(e.message);}}),'Engine still rejects deleting a cycle with an active workout draft');
 assert.equal(await page.evaluate(()=>window.SXAdaptiveBlocks.active().id),plan.id);
 console.log('PASS consistent layout, 6×2 week grid, clean preview, one cycle, edit/delete, duplicate cleanup and draft protection');
 }finally{await browser.close();}})().catch(e=>{console.error(e.stack);process.exitCode=1;});

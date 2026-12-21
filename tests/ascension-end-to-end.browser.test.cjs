@@ -235,9 +235,10 @@ async function run(type,device){
     const first=el.closest('.sx-programme-kicker')?.parentElement?.getBoundingClientRect();
     const menu=head?.querySelector('.sx-programme-menu-button')?.getBoundingClientRect();
     const overlaps=menu&&box.left<menu.right&&box.right>menu.left&&box.top<menu.bottom&&box.bottom>menu.top;
-    return {inside:!!first&&box.left>=first.left-1&&box.right<=first.right+1,overlaps:!!overlaps,width:box.width,height:box.height};
+    const label=el.closest('.sx-programme-kicker').querySelector('.sx-programme-type'),r=label?.getBoundingClientRect(),range=document.createRange();if(label)range.selectNodeContents(label);
+    return {type:label?.textContent,inside:!!first&&box.left>=first.left-1&&box.right<=first.right+1,overlaps:!!overlaps,width:box.width,height:box.height,gap:menu?menu.left-box.right:null,aligned:r?Math.abs((r.top+r.bottom-box.top-box.bottom)/2)<=2:false,lines:label?range.getClientRects().length:0};
    });
-   assert(placement.inside&&!placement.overlaps&&placement.width>=26&&placement.height>=24,'Programme info has its own unobstructed touch target '+JSON.stringify(placement));
+   assert(placement.inside&&!placement.overlaps&&placement.width>=26&&placement.height>=24&&placement.aligned&&placement.lines===1&&(placement.gap===null||placement.gap>=3),'Programme info has its own unobstructed touch target '+slot+' '+JSON.stringify(placement));
    await info.click();
    const modal=page2.locator('#sxProgrammeOverview');
    await modal.waitFor({state:'visible'});

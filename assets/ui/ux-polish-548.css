@@ -132,6 +132,11 @@ html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>div:f
 
 html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-type{flex:0 0 auto;font:inherit;letter-spacing:inherit;white-space:nowrap;overflow-wrap:normal;line-height:1.3}
 html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker .sx-po-info svg{width:15px;height:15px;flex:none}
+/* Use the outer edge of the card at phone widths, where WebKit's system
+ * font is wider than Chromium's Linux metrics. Keep separate hit targets. */
+@media(max-width:430px){
+ html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker{font-size:clamp(9px,2.48vw,10.5px)!important;letter-spacing:-.15px!important;gap:2px;margin-left:-6px;width:calc(100% + 6px)}
+}
 @media(max-width:375px){
  /* Preserve the two-column layout at 320px without reducing either control's
   * target or truncating the category. Use the available inner card edge. */

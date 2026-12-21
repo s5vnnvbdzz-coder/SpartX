@@ -108,21 +108,16 @@
  });
  stack.addEventListener('pointerup',finishDrag);
  stack.addEventListener('pointercancel',finishDrag);
- // The two live programme menus are mutually exclusive and dismiss on outside tap.
- function closeMenu(buttonId,menuId){
-  const menu=$(menuId),button=$(buttonId);
-  if(menu&&!menu.hidden){menu.hidden=true;if(button)button.setAttribute('aria-expanded','false')}
- }
- document.addEventListener('click',e=>{
-  const a=!!e.target.closest('#sxAscensionOptions'),b=!!e.target.closest('#sx531QuickMenu');
-  if(a)closeMenu('sx531QuickMenu','sx531QuickOptions');
-  else if(b)closeMenu('sxAscensionOptions','sxAscensionOptionsMenu');
-  else if(!e.target.closest('.sx-programme-menu-wrap')){
-   closeMenu('sxAscensionOptions','sxAscensionOptionsMenu');
-   closeMenu('sx531QuickMenu','sx531QuickOptions');
+ // All programme menu popovers share one outside-tap / exclusivity rule,
+ // including dynamically inserted Periodised and future programme cards.
+ function closeMenus(except=null,restoreFocus=false){
+  for(const menu of stack.querySelectorAll('.sx-programme-options:not([hidden])')){
+   if(menu.closest('.sx-programme-menu-wrap')===except&&except)continue;
+   const button=menu.closest('.sx-programme-menu-wrap')?.querySelector('.sx-programme-menu-button');
+   menu.hidden=true;if(button){button.setAttribute('aria-expanded','false');if(restoreFocus)button.focus({preventScroll:true});}
   }
- },true);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){
-  closeMenu('sxAscensionOptions','sxAscensionOptionsMenu');closeMenu('sx531QuickMenu','sx531QuickOptions');
- }});
+ }
+ document.addEventListener('click',e=>closeMenus(e.target.closest('.sx-programme-menu-wrap')),true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&workout.classList.contains('active'))closeMenus(null,true);});
+
 })();

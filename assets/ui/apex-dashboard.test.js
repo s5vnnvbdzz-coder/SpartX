@@ -54,3 +54,46 @@ assert.equal(bestWeight([secondary],'bench'),150);
 assert.equal(bestWeight([secondary],'deadlift'),180);
 assert.equal(bestWeight([{date:'2026-12-19',exercises:[ex('Back Squat',[set(160,1)],{ascensionLink:{week:6}})]}],'squat'),160,'A genuine completed lift cannot be hidden by a week number');
 console.log('PASS: all six deadlift weeks, manual squat alias, programme-independent actual best, valid secondary exposure, exclusions and no mutation');
+
+
+// The profile must combine saved native and standalone actual history without
+// resurrecting a stale mirror, treating a planned set as performed, or writing data.
+const {combinedHistory,readHistory,mainLiftKind,recordDate}=require('./apex-dashboard.js');
+const screenshotWeeks=['2026-11-16','2026-11-23','2026-11-30','2026-12-07','2026-12-14','2026-12-21'];
+const native=screenshotWeeks.flatMap((date,i)=>{
+ const weight=[150,157.5,127.5,135,null,135][i];
+ return weight===null?[]:[{id:i+1,date,exercises:[ex(i===3?'Back Squat (Barbell)':'Back Squat',[set(weight,2)])]}];
+});
+native.push({id:100,date:'2026-12-07T11:00:00Z',exercises:[ex('Bench Press',[set(140,2)])]},
+ {id:101,date:'2026-12-21T11:00:00Z',exercises:[ex('Bench Press',[set(150,1)])]});
+const direct=[
+ {id:500,date:'2026-12-19T14:00:00Z',cycleId:'old-cycle',lift:'Back Squat',week:4,setsComplete:false,topWeight:200,topReps:1,
+ sets:[{label:'Top set',weight:160,reps:1,done:true},{label:'Back-off 1',weight:140,reps:4,done:true},{label:'Back-off 2',weight:200,reps:4,done:false}]},
+ {date:'2026-12-19',lift:'Back Squat',source:'SpartanX',sourceSessionId:'deleted-native-session',sets:[set(999,1)]},
+ {date:'2026-12-19',lift:'Back Squat',sourceSessionId:2,sets:[set(998,1)]},
+ {date:'2026-12-19',lift:'Back Squat',topWeight:997,topReps:1,sets:[]},
+ {date:'2026-12-19',lift:'Back Squat',setsComplete:false,sets:[{weight:996,reps:1}]},
+ {date:'2026-12-19',lift:'Back Squat',setsComplete:true,sets:[{weight:995,reps:1,done:false}]},
+ {date:'2026-12-19',lift:'Back Squat',sets:[{label:'Warm-up 2',weight:994,reps:1,done:true},{label:'Failed attempt 1',weight:993,reps:1,done:true}]},
+ {date:'bad-date',lift:'Back Squat',sets:[set(992,1)]}
+];
+const before=JSON.stringify({native,direct}),joined=combinedHistory(native,direct);
+assert.equal(bestWeight(joined,'squat'),160);
+assert.deepEqual(strengthSeries(joined).series.squat,[150,157.5,127.5,135,160,135]);
+assert.deepEqual(strengthSeries(joined).series.bench,[null,null,null,140,null,150]);
+assert.equal(bestWeight(joined,'bench'),150);
+assert.equal(JSON.stringify({native,direct}),before);
+assert.equal(bestWeight(combinedHistory([],[{date:'2026-12-19',lift:'Back Squat',setsComplete:true,sets:[{weight:160,reps:1}]}]),'squat'),160,'Legacy fully checked standalone history without row-level flags remains readable');
+assert.equal(bestWeight(combinedHistory(native,direct.filter(x=>x.id!==500)),'squat'),157.5,'Deleting a saved direct session removes it from the aggregate');
+assert.equal(bestWeight(combinedHistory([{date:'2026-12-19',exercises:[ex('Back Squat',[set(150,1)],{ascensionLink:{cycleId:'test',week:2}})]}],[{date:'2026-12-19',cycleId:'test',week:2,lift:'Back Squat',sets:[set(200,1)]}]),'squat'),150,'Legacy exact native mirror cannot override an edited workout');
+const aliasSession={completedAt:'2026-12-19',exercises:[{exerciseName:'Barbell Squat',sets:[set(160,1)]}]};
+assert.equal(bestWeight([aliasSession],'squat'),160);
+assert.equal(strengthSeries([aliasSession]).series.squat[5],160);
+for(const name of ['Back Squat (High Bar)','Back Squat (Barbell)','BB Back Squat','Low-Bar Barbell Squat'])assert.equal(mainLiftKind(name),'squat',name);
+for(const name of ['Front Squat','Hack Squat','Smith Machine Squat','Bulgarian Split Squat','Paused Squat','Romanian Deadlift','Incline Bench Press','Dumbbell Bench Press'])assert.equal(mainLiftKind(name),null,name);
+assert.equal(recordDate({timestamp:1766145600}),1766145600000);
+assert.equal(recordDate({date:'',completedAt:'2026-12-19'}),Date.parse('2026-12-19'));
+const mockStore={getItem:key=>key==='spartx_db'?JSON.stringify({sessions:native}):JSON.stringify({logs:direct,draft:{sets:[set(999,1)]}}),setItem:()=>{throw Error('Read-only');}};
+assert.equal(bestWeight(readHistory(mockStore,[{exercises:[ex('Back Squat',[set(999,1)])]}]),'squat'),160,'Fresh persisted records override stale app memory; drafts ignored');
+assert.equal(bestWeight(readHistory({getItem:()=>null},native),'squat'),157.5,'Unavailable storage safely falls back to native in-memory history');
+console.log('PASS: screenshot reproduced from two saved sources, direct partial sets, stale mirrors/drafts/failed rows excluded, aliases, date fallback, fresh read-only storage');

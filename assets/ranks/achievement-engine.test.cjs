@@ -65,8 +65,8 @@ const rejected=[
  dated('2026-04-06T12:00:00Z','Back Squat',200,1.5),
  dated('2026-04-06T12:00:00Z','Front Squat',200,1),
  dated('2026-04-06T12:00:00Z','Hack Squat',200,1),
- dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Working Set',true,{sxPrimarySubstitution:true}),
- dated('2026-04-06T12:00:00Z','Back Squat',200,1,'Working Set',true,{sxStrengthSizeCompanion:{weakPointTechnique:true}})
+ dated('2026-04-06T12:00:00Z','Paused Squat',200,1,'Working Set',true,{sxPrimarySubstitution:true}),
+ dated('2026-04-06T12:00:00Z','Front Squat',200,1,'Working Set',true,{sxStrengthSizeCompanion:{weakPointTechnique:true}})
 ];
 for(const x of rejected)assert.equal(badge(evalA([x,priorBench,priorDead]),'forged').unlocked,false,'Nonqualifying records are excluded: '+JSON.stringify(x));
 for(const [name,other] of [
@@ -102,6 +102,33 @@ assert.equal(badge(evalA([previousStance,changedStance]),'trifecta').unlocked,tr
 const older=dated('2026-07-01T12:00:00Z','Conventional Deadlift',180,1);
 assert.equal(badge(evalA([older,dated('2026-08-01T12:00:00Z','Sumo Deadlift',200,1)]),'renaissance').unlocked,false,'Different stance is not a comparable return PR');
 assert.equal(badge(evalA([older,dated('2026-08-01T12:00:00Z','Conventional Barbell Deadlift',200,1)]),'renaissance').unlocked,true);
+// Secondary main-lift singles count; the programmed role is not the actual lift.
+// Historical captured BW wins; otherwise use the closest valid dated Measures entry.
+const secondary=dated('2026-12-19T14:21:00Z','Back Squat',160,1,'Working Set',true,{sxPowerbuildingSupport:{weakPointTechnique:true}});
+const measurements=[{date:'2026-11-16',values:{bodyweight:92.2}},{date:'2026-11-02',values:{bodyweight:91.3}},{date:'2026-12-19',values:{bodyweight:0}},{date:'2026-12-99',values:{bodyweight:1}}];
+const historical=evalA([secondary],{measurements}),sq=get(historical,'squat');
+assert.equal(sq.value,160/92.2);assert.equal(sq.currentTier,'Silver');assert.equal(sq.referenceApproximate,true);assert.equal(sq.referenceDate,'2026-11-16');assert.equal(sq.referenceKg,92.2);
+assert.equal(get(evalA([{...secondary,achievementBodyweightKg:100}],{measurements}),'squat').value,1.6);
+assert.equal(get(evalA([secondary]),'squat').missingBodyweight,true);
+const tie=[{date:'2026-12-20',values:{bodyweight:80}},{date:'2026-12-18',values:{bodyweight:100}}];
+assert.equal(get(evalA([secondary],{measurements:tie}),'squat').referenceDate,'2026-12-18');
+for(const meta of [{sxPrimarySubstitution:true},{sxStrengthSizeCompanion:{weakPointTechnique:true}}]){
+ const x=dated('2026-12-19T14:21:00Z','Back Squat (High Bar)',160,1,'Working Set',true,meta);
+ assert.equal(get(evalA([x],{measurements}),'squat').value,160/92.2);
+}
+const legacySet=dated('2026-12-20T12:00:00Z','Standing Barbell Overhead Press',80,1);
+delete legacySet.exercises[0].sets[0].done;
+assert.equal(get(evalA([legacySet],{measurements}),'ohp').value,80/92.2);
+for(const set of [{failed:true},{completed:false},{type:'Static Hold'},{type:'Warm-up 2'}]){
+ const x=JSON.parse(JSON.stringify(secondary));Object.assign(x.exercises[0].sets[0],set);
+ assert.equal(get(evalA([x],{measurements}),'squat').value,0);
+}
+const direct={date:'2026-12-18T12:00:00Z',lift:'Conventional Deadlift',setsComplete:true,sets:[{weight:190,reps:1,type:'Top Set',done:true}]};
+assert.equal(get(evalA([],{measurements,ascension:{logs:[direct]}}),'deadlift').value,190/92.2);
+assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,sourceSessionId:'deleted'}]}}),'deadlift').value,0);
+assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,source:'SpartanX'}]}}),'deadlift').value,0);
+assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,setsComplete:false,sets:[{weight:190,reps:1}]}]}}),'deadlift').value,0);
+assert.equal(badge(evalA([before,{...after,exercises:after.exercises.map(ex=>({...ex,sxPowerbuildingSupport:{weakPointTechnique:true}}))}]),'trifecta').unlocked,false,'Technical sessions are still excluded from progression comparisons');
 const storedData=new Map(),storage={getItem:k=>storedData.get(k)??null,setItem:(k,v)=>storedData.set(k,v)};
 const historyBefore=JSON.stringify(historic);
 const afterRecheck=A.read(storage,{sessions:historic,profile});

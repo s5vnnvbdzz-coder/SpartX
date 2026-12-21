@@ -168,3 +168,31 @@ html body #sxMeasureRangeSheet #sxMeasureRangeScrim{
  border:0!important;
  pointer-events:auto!important;
 }
+
+/* The fixed heading and its measured in-flow clearance share one owner.
+   Avoid a second top margin (which moves the fixed heading over the chart). */
+@media(max-width:700px){
+ html body:has(>main>#measuresOverlay.screen.active)>main,
+ html body:has(>main>#sxMeasureLogPage.screen.active)>main{padding-top:0!important}
+ html body :is(#measuresOverlay,#sxMeasureLogPage).screen.active{
+  padding-top:var(--sx-profile-detail-header-height,118px)!important;
+  display:flow-root;
+ }
+ html body :is(#measuresOverlay,#sxMeasureLogPage).screen.active>.sx-measure-page-head{
+  top:0!important;margin:0!important;
+  padding-top:max(42px,calc(12px + env(safe-area-inset-top,0px)))!important;
+ }
+ html body #measuresOverlay.sx-measures-page .sx-measure-overview-head{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
+ }
+ html body #measuresOverlay.sx-measures-page #sxMeasureLatestOpen{
+  display:grid!important;grid-template-columns:max-content auto;
+  grid-template-areas:"reading reading" "date arrow";
+  align-items:center!important;justify-content:start!important;gap:2px 5px!important;
+  min-width:0;
+ }
+ #measuresOverlay .sx-measure-overview-reading{grid-area:reading}
+ #measuresOverlay .sx-measure-overview-date{grid-area:date;font-size:clamp(11px,3.3vw,14px)}
+ #measuresOverlay .sx-measure-overview-edit{grid-area:arrow}
+ html body #measuresOverlay.sx-measures-page #sxMeasureRangeOpen{min-width:max-content;white-space:nowrap}
+}

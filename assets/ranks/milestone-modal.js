@@ -28,17 +28,18 @@
  }
  function strengthCard(c){
   const lift={squat:'Back squat',bench:'Bench press',deadlift:'Deadlift',ohp:'Overhead press',total:'Squat, bench & deadlift'}[c.id];
-  const subtitle=lift+(c.id==='total'?' - best logged singles':' - heaviest single');
+  const subtitle=lift+(c.id==='total'?' - best logged singles':' - heaviest single')+(c.referenceApproximate?' · dated BW':c.missingBodyweight?' · no dated BW':'');
   const goal=c.nextGoal??c.tiers.at(-1);
   const pct=Math.round(c.progress*1000)/10;
-  const current=Number(c.value).toFixed(2)+' / '+String(Number(goal))+'× BW';
+  const current=(c.referenceApproximate?'≈':'')+Number(c.value).toFixed(2)+' / '+String(Number(goal))+'× BW';
+  const reference=c.referenceApproximate?(c.referenceKg?'Bodyweight from nearest dated Measures entry: '+c.referenceKg+' kg ('+c.referenceDate+')':'Includes ratios using nearest dated Measures entries'):'';
   const steps=c.tierDetails.map(t=>
    '<div class="sx-milestone-tier'+(t.unlocked?' is-earned':'')+'" data-tier="'+esc(t.name)+'" role="group" aria-label="'+esc(t.name+' · '+t.goal+'× bodyweight · '+(t.unlocked?'Earned':'Locked'))+'"><span class="sx-milestone-tier-gem" aria-hidden="true">✦</span>'+
    '<span>'+esc(t.name)+'</span><small>'+esc(String(Number(t.goal)))+'× BW</small></div>').join('');
   return '<section class="sx-milestone-card sx-strength-card" data-milestone-id="'+esc(c.id)+'">'+
    '<div class="sx-milestone-top"><div class="sx-milestone-icon" data-tier="'+esc(c.currentTier||'Locked')+'" aria-hidden="true">'+root.SXAchievements.emblem(c.icon)+'</div>'+
    '<div class="sx-milestone-title"><h3>'+esc(c.name)+'</h3><small>'+esc(subtitle)+'</small></div></div>'+
-   '<div class="sx-milestone-count">'+esc(current)+'</div>'+
+   '<div class="sx-milestone-count"'+(reference?' title="'+esc(reference)+'"':'')+'>'+esc(current)+'</div>'+ 
    '<div class="sx-strength-progress-row"><div class="sx-milestone-progress" role="progressbar" aria-label="'+esc(c.name)+' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><span class="sx-strength-percent">'+pct+'%</span></div><div class="sx-milestone-levels">'+steps+'</div></section>';
  }
  function card(c){

@@ -1,6 +1,6 @@
 'use strict';const assert=require('node:assert/strict');const {strengthSeries,values,bestWeight}=require('./apex-dashboard.js');
 const set=(weight,reps,type='Working Set',done=true)=>({weight,reps,type,done});const ex=(name,sets,extra={})=>({name,sets,...extra});
-const sessions=[{date:'2026-10-26T12:00:00Z',exercises:[ex('Back Squat',[set(160,3),set(999,1,'Warm Up'),set(999,1,'Working Set',false)])]},{date:'2026-11-02T10:00:00Z',exercises:[ex('Bench Press',[set(130,3)]),ex('Bench Press',[set(999,1)],{sxPowerbuildingSupport:{week:2,weakPointTechnique:true}})]},{date:'2026-11-03T10:00:00Z',exercises:[ex('Conventional Deadlift',[set(190,2)])]},{date:'2026-11-05T10:00:00Z',exercises:[ex('Bench Press',[set(140,2),set(100,12)])]},{date:'2026-11-30T10:00:00Z',exercises:[ex('Back Squat',[set(185,1)]),ex('Paused Bench Press',[set(999,1)])]}];
+const sessions=[{date:'2026-10-26T12:00:00Z',exercises:[ex('Back Squat',[set(160,3),set(999,1,'Warm Up'),set(999,1,'Working Set',false)])]},{date:'2026-11-02T10:00:00Z',exercises:[ex('Bench Press',[set(130,3)]),ex('Paused Bench Press',[set(999,1)],{sxPowerbuildingSupport:{week:2,weakPointTechnique:true}})]},{date:'2026-11-03T10:00:00Z',exercises:[ex('Conventional Deadlift',[set(190,2)])]},{date:'2026-11-05T10:00:00Z',exercises:[ex('Bench Press',[set(140,2),set(100,12)])]},{date:'2026-11-30T10:00:00Z',exercises:[ex('Back Squat',[set(185,1)]),ex('Paused Bench Press',[set(999,1)])]}];
 const saved=JSON.stringify(sessions),result=strengthSeries(sessions);assert.equal(result.weeks.length,6);assert.equal(result.series.squat[0],160);assert.equal(result.series.squat[5],185);assert.equal(result.series.bench[1],140);assert.equal(result.series.deadlift[1],190);assert.equal(result.series.bench[5],null);assert.equal(result.series.squat[1],null);assert.equal(JSON.stringify(sessions),saved);assert.equal(strengthSeries([]).weeks.length,0);assert.equal(values(sessions[0],'squat').length,1);
 
 // A lighter higher-rep set would produce a larger Epley estimate, but must
@@ -16,7 +16,7 @@ assert.equal(strengthSeries([lightOther,heavyFirst]).series.bench[5],expected,'I
 assert.equal(strengthSeries([heavyFirst,lightOther,tie]).series.bench[5],140,'At identical weight, the higher actual rep count wins');
 assert.equal(strengthSeries([bench('2026-12-03T10:00:00Z',[set(160,1),set(150,5)])]).series.bench[5],160,'A heavier single wins and is not inflated');
 assert.equal(strengthSeries([bench('2026-12-03T10:00:00Z',[set(140,2),set(145,11)])]).series.bench[5],145,'All completed positive rep counts qualify for actual load history');
-console.log('PASS: heaviest load first, reps break ties, real singles, six aligned weeks, warm-ups and support excluded, no mutations');
+console.log('PASS: heaviest load first, reps break ties, real singles, six aligned weeks, warm-ups and distinct movement variants excluded, no mutations');
 // Actual history must not hide a completed recovery session. This is not a plateau metric.
 const squatLatest={date:'2026-12-19T15:00:00Z',name:'Back Squat - Week 2',
  exercises:[ex('Back Squat',[set(160,1),set(142.5,4)])]};
@@ -49,7 +49,7 @@ assert.equal(bestWeight(history,'squat'),160);
 assert.equal(bestWeight(history,'deadlift'),190);
 assert.equal(bestWeight(history,'bench'),null);
 assert.equal(JSON.stringify(history),snapshot,'Read-only aggregation preserves historical records');
-const secondary={date:'2026-12-19',exercises:[ex('Benchpress',[set(150,1)],{sxPowerbuildingSupport:{coordinatedSecondary:true}}),ex('Bench Press',[set(999,1)],{sxPrimarySubstitution:true}),ex('Incline Bench Press',[set(998,1)]),ex('Sumo Barbell Deadlift',[set(180,1)])]};
+const secondary={date:'2026-12-19',exercises:[ex('Benchpress',[set(150,1)],{sxPowerbuildingSupport:{coordinatedSecondary:true}}),ex('Incline Bench Press',[set(999,1)],{sxPrimarySubstitution:true}),ex('Incline Bench Press',[set(998,1)]),ex('Sumo Barbell Deadlift',[set(180,1)])]};
 assert.equal(bestWeight([secondary],'bench'),150);
 assert.equal(bestWeight([secondary],'deadlift'),180);
 assert.equal(bestWeight([{date:'2026-12-19',exercises:[ex('Back Squat',[set(160,1)],{ascensionLink:{week:6}})]}],'squat'),160,'A genuine completed lift cannot be hidden by a week number');
@@ -97,3 +97,24 @@ const mockStore={getItem:key=>key==='spartx_db'?JSON.stringify({sessions:native}
 assert.equal(bestWeight(readHistory(mockStore,[{exercises:[ex('Back Squat',[set(999,1)])]}]),'squat'),160,'Fresh persisted records override stale app memory; drafts ignored');
 assert.equal(bestWeight(readHistory({getItem:()=>null},native),'squat'),157.5,'Unavailable storage safely falls back to native in-memory history');
 console.log('PASS: screenshot reproduced from two saved sources, direct partial sets, stale mirrors/drafts/failed rows excluded, aliases, date fallback, fresh read-only storage');
+
+// Regression modelling a completed secondary squat session.
+// The primary-lift name did not change: only the programme role was technical.
+const actualSecondary={id:610,date:'2026-12-19T12:00:00Z',name:'Secondary Squat & Bench - Week 2',
+ exercises:[ex('Back Squat',[[100,4,6],[120,4,6.5],[140,3,7.5],[150,2,8],[160,1,9]].map(([weight,reps,rpe])=>({...set(weight,reps),rpe})),{
+ notes:'Synthetic secondary technique fixture: target RPE 6',
+ sxPowerbuildingSupport:{cycleId:'classic-cycle',week:2,day:4,repsMin:3,repsMax:3,targetRpe:6,weakPointTechnique:true,weakPointAdaptive:false,coordinatedSecondary:true,recoveryGuard:{nextHours:48},plannedSets:3}
+ })]};
+const originalHistory=JSON.stringify({native,actualSecondary});
+const actualHistory=[...native,actualSecondary];
+assert.equal(bestWeight(actualHistory,'squat'),160,'Actual recorded secondary 160kg single must count');
+assert.deepEqual(strengthSeries(actualHistory).series.squat,[150,157.5,127.5,135,160,135],'Week of 14 December is no longer missing');
+assert.equal(values(actualSecondary,'squat').length,5,'Every actual completed working set is eligible even if the plan was three reps at RPE 6');
+assert.equal(JSON.stringify({native,actualSecondary}),originalHistory,'Do not change the programme, metadata or history');
+for(const [kind,name,variant] of [['squat','Back Squat','Paused Squat'],['bench','Bench Press','Close-Grip Bench Press'],['deadlift','Deadlift','Deficit Deadlift']]){
+ for(const metadata of [{sxPowerbuildingSupport:{weakPointTechnique:true,coordinatedSecondary:true}},{sxStrengthSizeCompanion:{weakPointTechnique:true}},{sxAscensionAccessory:{weakPointTechnique:true}},{sxPrimarySubstitution:{lift:'Other lift'}}]){
+  const completed={date:'2026-12-19',exercises:[ex(name,[set(160,1),set(999,1,'Warm-up'),set(998,1,'Working Set',false),{...set(997,1),failed:true}],metadata),ex(variant,[set(996,1)],metadata)]};
+  assert.equal(bestWeight([completed],kind),160,'Role cannot exclude an actual '+name+' or include an unrelated variant');
+ }
+}
+console.log('PASS Build 560: secondary squat working-set regression, all actual main-lift roles included, variants/failed/unchecked/warmups excluded, original data preserved');

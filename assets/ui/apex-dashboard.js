@@ -15,9 +15,11 @@
   if(words.includes('deadlift')&&only(['deadlift','conventional','sumo','barbell']))return 'deadlift';
   return null;
  }
- // A completed competition-style main lift counts regardless of programme,
- // phase or secondary exposure. Explicit technical substitutions stay distinct.
- const match=(e,kind)=>mainLiftKind(e?.name||e?.exerciseName)===kind&&!e?.sxPrimarySubstitution&&!e?.sxPowerbuildingSupport?.weakPointTechnique&&!e?.sxStrengthSizeCompanion?.weakPointTechnique&&!e?.sxAscensionAccessory?.weakPointTechnique;
+ // Descriptive performance measures the actual exercise performed, not its
+ // programmed role. An ordinary Back Squat is still a Back Squat on a
+ // technique/secondary/substitution day. Distinct movement variants are
+ // rejected by mainLiftKind; CORE's separate recovery/plateau filters remain intact.
+ const match=(e,kind)=>mainLiftKind(e?.name||e?.exerciseName)===kind;
  const unchecked=v=>v===false||v===0||v==='false'||v==='0';
  const checked=v=>v===true||v===1||v==='true'||v==='1';
  function eligible(s){

@@ -90,7 +90,7 @@ const {chromium}=require('playwright');
   }
   console.log('PASS Build 548: rank help, locked icons, Tools parity, original Hub order and multiple-programme advisory');
 
-  // Reproduce the reported profile gap from mixed persisted workout sources.
+  // Model a secondary technique workout and mixed persisted history.
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
   const strengthErrors=[];page.on('pageerror',err=>strengthErrors.push(String(err)));
   const saved=(date,name,weight,id)=>({id,date,name:'Workout',duration:1200,volume:weight*2,exercises:[{name,sets:[{weight,reps:2,type:'Working Set',done:true}]}]});
@@ -98,11 +98,17 @@ const {chromium}=require('playwright');
    saved('2026-11-16','Back Squat',150,1),saved('2026-11-23','Back Squat',157.5,2),saved('2026-11-30','Back Squat',127.5,3),
    saved('2026-12-07','Back Squat (Barbell)',135,4),saved('2026-12-21','Back Squat',135,5),
    saved('2026-12-07','Bench Press',140,6),saved('2026-12-21','Bench Press',150,7),
-   saved('2026-12-14','Deadlift',160,8)
+   saved('2026-12-14','Deadlift',160,8),
+   {id:10,date:'2026-12-19T12:00:00Z',name:'Secondary Squat & Bench - Week 2',duration:3600,volume:2050,exercises:[
+    {name:'Back Squat',notes:'Synthetic secondary technique fixture: target RPE 6',
+     sxPowerbuildingSupport:{cycleId:'classic-cycle',week:2,day:4,repsMin:3,repsMax:3,targetRpe:6,weakPointTechnique:true,weakPointAdaptive:false,coordinatedSecondary:true,recoveryGuard:{nextHours:48},plannedSets:3},
+     sets:[[100,4,6],[120,4,6.5],[140,3,7.5],[150,2,8],[160,1,9]].map(([weight,reps,rpe])=>({weight,reps,rpe,type:'Working Set',done:true}))}
+   ]}
   ];
   const logs=[
-   {id:100,date:'2026-12-19T15:00:00Z',lift:'Back Squat',cycleId:'old-cycle',week:4,setsComplete:false,topWeight:200,topReps:1,sets:[{label:'Top set',weight:160,reps:1,done:true},{label:'Back-off 1',weight:200,reps:4,done:false}]},
-   {id:101,date:'2026-12-19',lift:'Back Squat',source:'SpartanX',sourceSessionId:'deleted',setsComplete:true,sets:[{weight:999,reps:1,done:true}]}
+   {id:100,date:'2026-12-19T15:00:00Z',lift:'Back Squat',cycleId:'old-cycle',week:4,setsComplete:false,topWeight:200,topReps:1,sets:[{label:'Top set',weight:155,reps:1,done:true},{label:'Back-off 1',weight:200,reps:4,done:false}]},
+   {id:101,date:'2026-12-19',lift:'Back Squat',source:'SpartanX',sourceSessionId:'deleted',setsComplete:true,sets:[{weight:999,reps:1,done:true}]},
+   {id:102,date:'2026-12-19',lift:'Deadlift',setsComplete:true,sets:[{label:'Top set',weight:170,reps:1,done:true}]}
   ];
   await page.addInitScript(({sessions,logs})=>{
    localStorage.setItem('spartx_db',JSON.stringify({sessions,plan:[],profile:{}}));
@@ -111,7 +117,8 @@ const {chromium}=require('playwright');
   await page.goto('http://127.0.0.1:4173/',{waitUntil:'load'});
   await page.waitForFunction(()=>!!window.SXApexDashboard&&document.querySelector('#sxApexSquat')?.textContent.includes('160'));
   await page.locator('#trackerNav [data-screen="profile"]').click();
-  assert.equal(await page.locator('#sxApexSquat').innerText(),'160 kg','Saved direct top set restores lifetime high');
+  assert.equal(await page.locator('#sxApexSquat').innerText(),'160 kg','Actual completed secondary squat is the lifetime high');
+  assert.equal(await page.locator('#sxApexDeadlift').innerText(),'170 kg','Independent standalone log still included');
   assert.equal(await page.locator('#sxApexTrendPlot [data-lift="squat"] strong').innerText(),'135 kg','Latest week and all-time best remain distinct');
   assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 160 kg"]').count(),1,'Actual missing point restored');
   assert.equal(await page.locator('circle[aria-label="Squat 21 Dec: 135 kg"]').count(),1);
@@ -121,8 +128,8 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('path.sx-apex-gap.sx-apex-bench').getAttribute('stroke-dasharray'),'3 4');
   await page.locator('#sxApexProfileStrength').scrollIntoViewIfNeeded();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth<=2),'Profile has no horizontal overflow');
-  await page.locator('#sxApexProfileStrength').screenshot({path:'profile-strength-559.png'});
-  const persisted=await page.evaluate(()=>({sessions:JSON.parse(localStorage.getItem('spartx_db')).sessions.map(s=>({id:s.id,date:s.date,exercises:s.exercises.map(e=>({name:e.name,sets:e.sets.map(({weight,reps,done,type})=>({weight,reps,done,type}))}))})),logs:JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs}));
+  await page.locator('#sxApexProfileStrength').screenshot({path:'profile-strength-560.png'});
+  const persisted=await page.evaluate(()=>({sessions:JSON.parse(localStorage.getItem('spartx_db')).sessions.map(s=>({id:s.id,date:s.date,exercises:s.exercises.map(e=>({name:e.name,...(e.sxPowerbuildingSupport?{sxPowerbuildingSupport:e.sxPowerbuildingSupport}:{}),...(e.notes?{notes:e.notes}:{}),sets:e.sets.map(({weight,reps,done,type,rpe})=>({weight,reps,done,type,...(rpe!=null?{rpe}:{})}))}))})),logs:JSON.parse(localStorage.getItem('ascensionx_strength_v1')).logs}));
   assert.deepEqual(persisted.sessions,sessions.map(({id,date,exercises})=>({id,date,exercises})),'Rendering does not modify saved native sets');
   assert.deepEqual(persisted.logs,logs,'Rendering does not modify standalone logs');
   await page.evaluate(record=>{
@@ -134,7 +141,7 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 165 kg"]').count(),1,'Fresh persisted session reflected without stale memory');
   assert.equal(strengthErrors.length,0,'Profile runtime errors: '+strengthErrors.join('; '));
   await page.close();
-  console.log('PASS Build 559: mixed-source strength history, actual 160kg top set, real weekly dots, dashed missing week, live storage refresh and data preservation');
+  console.log('PASS Build 560: secondary squat 160kg, exact programme metadata retained, standalone history, actual weekly dots, dashed missing week, live storage refresh and data preservation');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});
 

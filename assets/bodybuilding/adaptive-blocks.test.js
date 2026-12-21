@@ -73,3 +73,35 @@ console.log('Adaptive block engine regression checks passed');
  assert.equal(JSON.stringify(repeated),snapshot,'no logger history writes');
 }
 console.log('Build 555 feedback, scope and recovery regression checks passed');
+
+{
+ const q=M.create({periodisedVersion:1,methodologyVersion:2,feedbackVersion:1,lifts:M.LIFTS,days:4,oneRms:{'Back Squat':185,'Bench Press':160,Deadlift:215}});
+ const initial={version:1,activeId:null,programmes:[p]},saved=M.addCycle(initial,q);
+ assert.equal(saved.activeId,q.id);assert.equal(saved.programmes.length,2);
+ assert.throws(()=>M.addCycle(saved,q),/already exists/);
+ const input={lifts:['Back Squat','Bench Press'],days:3,experience:'advanced',oneRms:{'Back Squat':195,'Bench Press':160}};
+ const unstarted=M.editCycle(q,input,[]);
+ assert.equal(unstarted.week,1);assert.equal(unstarted.plan.id,q.id);assert.equal(unstarted.plan.createdAt,q.createdAt);
+ assert.equal(unstarted.plan.tms['Back Squat'],175);
+ assert.equal(unstarted.plan.tms['Bench Press'],q.tms['Bench Press']);
+ const logged=[record(q,1,'squat')],snapshot=JSON.stringify(logged),oldPrescription=M.prescribeWeek(q,1,logged).sessions;
+ const revised=M.editCycle(q,input,logged);
+ assert.equal(revised.week,2);assert.equal(revised.plan.id,q.id);
+ assert.deepEqual(M.prescribeWeek(revised.plan,1,logged).sessions,oldPrescription);
+ assert.deepEqual(M.template(revised.plan,1),M.template(q,1));
+ assert.equal(M.settingsAt(revised.plan,2).days,3);
+ assert.equal(M.settingsAt(revised.plan,2).oneRms['Back Squat'],195);
+ assert.equal(M.trainingMax(revised.plan,'Back Squat',logged,2).tm,175);
+ assert.equal(M.progress(revised.plan,logged).completed,1);
+ assert.equal(JSON.stringify(logged),snapshot);
+ assert.throws(()=>M.editCycle(q,input,logged,[{programmeId:q.id}]),/active workout/);
+ assert.throws(()=>M.deleteCycle(saved,q.id,[{programmeId:q.id}]),/active workout/);
+ const duplicate={...q,id:'duplicate'},old={...saved,programmes:[...saved.programmes,duplicate]};
+ assert.throws(()=>M.resumeCycle(old,duplicate.id),/Delete the current/);
+ const cleaned=M.deleteCycle(old,duplicate.id);
+ assert.equal(cleaned.activeId,q.id);assert.equal(cleaned.programmes.length,2);
+ const deleted=M.deleteCycle(cleaned,q.id);
+ assert.deepEqual(deleted.programmes,[p]);assert.equal(deleted.activeId,null);
+ assert.equal(JSON.stringify(logged),snapshot);
+}
+console.log('Build 556 single-cycle management, revisions, preserved history and draft guards passed');

@@ -125,3 +125,8 @@ html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-footer but
 html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-footer button.sx-hub-continue::after{
  content:'→'!important;display:block!important;position:static!important;flex:none;color:currentColor;font-size:13px;line-height:1;transform:none!important;
 }
+
+/* Reserve the overflow hit area beside the category, not the title. */
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button){padding-right:0!important}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{padding-right:36px;min-height:28px}
+html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>div:first-child{min-width:0;width:100%}

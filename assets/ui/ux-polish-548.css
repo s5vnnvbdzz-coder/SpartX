@@ -139,7 +139,10 @@ html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker .sx-
  html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-card:not(.sx-programme-empty):not(.sx-programme-complete) .sx-programme-kicker::before{flex-basis:6px;width:6px;height:6px;box-shadow:0 0 0 1px #ef444420}
  html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{padding-right:39px;min-height:26px}
 }
-@media(max-width:340px){html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker,html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{min-height:30px}}
+@media(max-width:340px){
+ html body #workout #sxProgrammeStack .sx-hub-programme .sx-programme-kicker,html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head:has(.sx-programme-menu-button) .sx-programme-kicker{min-height:26px}
+ html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>.sx-programme-menu-wrap,html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-head>button.sx-programme-menu-button{top:1px!important;right:1px!important}
+}
 /* One shared popover and menu-item style, regardless of programme engine. */
 html body #workout #sxProgrammeStack .sx-programme-card .sx-programme-options{
  box-sizing:border-box!important;width:clamp(136px,calc(50vw - 24px),176px)!important;min-width:0!important;max-width:calc(100vw - 16px)!important;

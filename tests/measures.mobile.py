@@ -139,6 +139,7 @@ try:
  for width in [320,375,390,430,768]:
   browser.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
   wait.until(lambda _:run("return Math.abs(innerWidth-arguments[0])<2",width))
+  print('MEASURES WIDTH',width,run("""const app=document.getElementById('measuresOverlay');return Object.fromEntries(['.sx-measure-page-head','.sx-measure-overview-head','#sxMeasuresChart','#sxMeasureRangeOpen','#sxMeasureLatestOpen','#sxMeasuresCurrent','#sxMeasuresCurrentDate'].map(sel=>[sel,app.querySelector(sel).getBoundingClientRect().toJSON()]));"""),flush=True)
   wait.until(lambda _:run("""
    const app=document.getElementById('measuresOverlay'),r=id=>app.querySelector(id).getBoundingClientRect();
    const head=r('.sx-measure-page-head'),summary=r('.sx-measure-overview-head'),chart=r('#sxMeasuresChart'),range=r('#sxMeasureRangeOpen'),latest=r('#sxMeasureLatestOpen'),reading=r('#sxMeasuresCurrent'),date=r('#sxMeasuresCurrentDate');

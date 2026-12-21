@@ -33,3 +33,62 @@
 #sxAdaptiveBlockScreen .sx-block-feedback .sx-block-check input{appearance:auto;accent-color:var(--lime);width:17px;height:17px;flex:none}
 #sxAdaptiveBlockScreen .sx-block-capacity-form{border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
 #sxAdaptiveBlockScreen .sx-block-feedback .muted{font-size:12px;line-height:1.45}
+
+/* Build 556 — align the Periodised screens with the Hub's flat theme surfaces. */
+html body #sxAdaptiveBlockScreen{max-width:760px;width:100%;color:var(--txt)}
+html body #sxAdaptiveBlockScreen .sx-block-header{padding:2px 2px 12px;align-items:center;gap:10px}
+html body #sxAdaptiveBlockScreen .sx-block-header h1{font-size:clamp(20px,4.8vw,25px);font-weight:850;line-height:1.25;margin:0}
+html body #sxAdaptiveBlockScreen .sx-block-header p{font-size:12px;margin:4px 0 0}
+html body #sxAdaptiveBlockScreen article.card{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important;box-sizing:border-box;min-width:0;margin:0 0 10px!important;padding:14px!important}
+html body #sxAdaptiveBlockScreen article.card h2{font-size:16px;line-height:1.25;font-weight:850;margin:0;color:var(--txt)}
+html body #sxAdaptiveBlockScreen #sxBlockSetup{gap:10px}
+html body #sxAdaptiveBlockScreen .sx-block-lift-row{margin:0;min-height:44px}
+html body #sxAdaptiveBlockScreen .sx-block-max{margin:0!important;background:var(--panel2)!important;border:1px solid var(--line)!important;border-radius:9px!important;box-shadow:none!important;color:var(--txt)!important}
+html body #sxAdaptiveBlockScreen .sx-block-lift-row .sx-block-check{color:var(--txt);font-weight:750}
+html body #sxAdaptiveBlockScreen .sx-block-segments span{font-size:clamp(10px,3vw,12px);white-space:normal}
+html body #sxAdaptiveBlockScreen .sx-block-action,html body #sxAdaptiveBlockScreen .sx-block-feedback button[type=submit]{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;
+ font-family:inherit;font-size:12px!important;font-weight:800!important;line-height:1.25;letter-spacing:0!important;text-transform:none!important;
+ min-height:42px!important;min-width:0!important;max-width:none!important;width:100%;margin:0!important;padding:8px 10px!important;
+ border:1px solid var(--line)!important;border-radius:9px!important;background:var(--panel2)!important;color:var(--txt)!important;
+ box-shadow:none!important;white-space:normal;
+}
+html body #sxAdaptiveBlockScreen .sx-block-action:disabled{opacity:.45;cursor:not-allowed}
+html body #sxAdaptiveBlockScreen .sx-block-action:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+html body #sxAdaptiveBlockScreen .sx-block-danger{border-color:#87464c!important;color:#ef7783!important}
+html body #workout .sx-programme-options .sx-block-danger-text{color:#ef7783!important}
+html body #sxAdaptiveBlockScreen .sx-block-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html body #sxAdaptiveBlockScreen .sx-block-start-actions{grid-template-columns:2fr 1fr}
+html body #sxAdaptiveBlockScreen .sx-block-actions button:only-child{grid-column:1/-1}
+html body #sxAdaptiveBlockScreen .sx-block-summary-head,html body #sxAdaptiveBlockScreen .sx-block-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html body #sxAdaptiveBlockScreen .sx-block-summary-head h2{font-size:20px;margin-top:3px}
+html body #sxAdaptiveBlockScreen .sx-block-summary-head>strong{font-size:20px;color:var(--txt);font-variant-numeric:tabular-nums}
+html body #sxAdaptiveBlockScreen .sx-block-summary-head small,html body #sxAdaptiveBlockScreen .sx-block-preview-head small{font-size:12px;color:var(--muted)}
+html body #sxAdaptiveBlockScreen .sx-block-progress{height:4px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+html body #sxAdaptiveBlockScreen .sx-block-progress span{height:100%;display:block;border-radius:99px;background:var(--lime)}
+html body #sxAdaptiveBlockScreen .sx-block-summary-meta,html body #sxAdaptiveBlockScreen .sx-block-next{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+html body #sxAdaptiveBlockScreen .sx-block-next{border-top:1px solid var(--line);padding:10px 0 12px;margin-top:12px}
+html body #sxAdaptiveBlockScreen .sx-block-next strong{color:var(--txt);font-size:14px}
+html body #sxAdaptiveBlockScreen .sx-block-timeline{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:5px; margin:12px 0}
+html body #sxAdaptiveBlockScreen .sx-block-timeline button{display:flex!important;align-items:center;justify-content:center;min-height:38px!important;min-width:0!important;width:100%!important;margin:0!important;padding:4px!important;background:var(--panel2)!important;border:1px solid var(--line)!important;border-radius:8px!important;color:var(--txt)!important;font-size:12px!important;font-weight:800!important;box-shadow:none!important}
+html body #sxAdaptiveBlockScreen .sx-block-timeline button.selected{border-color:var(--lime)!important;background:color-mix(in srgb,var(--lime) 10%,var(--panel2))!important}
+html body #sxAdaptiveBlockScreen .sx-block-preview h3{font-size:13px;font-weight:750;margin:0 0 8px}
+html body #sxAdaptiveBlockScreen .sx-block-day{border-top:1px solid var(--line);padding:0}
+html body #sxAdaptiveBlockScreen .sx-block-day summary,html body #sxAdaptiveBlockScreen .sx-block-feedback>details>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;cursor:pointer;list-style:none;font-size:13px;font-weight:800;padding:0;color:var(--txt)}
+html body #sxAdaptiveBlockScreen .sx-block-day summary::-webkit-details-marker,html body #sxAdaptiveBlockScreen .sx-block-feedback>details>summary::-webkit-details-marker{display:none}
+html body #sxAdaptiveBlockScreen .sx-block-day summary:after,html body #sxAdaptiveBlockScreen .sx-block-feedback>details>summary:after{content:'⌄';color:var(--muted);font-size:16px}
+html body #sxAdaptiveBlockScreen .sx-block-day[open]>summary:after,html body #sxAdaptiveBlockScreen .sx-block-feedback>details[open]>summary:after{content:'⌃'}
+html body #sxAdaptiveBlockScreen .sx-block-ex{padding:10px 0;border-bottom:1px solid var(--line);gap:4px}
+html body #sxAdaptiveBlockScreen .sx-block-ex:last-child{border-bottom:0}
+html body #sxAdaptiveBlockScreen .sx-block-ex strong{font-size:13px;font-weight:800;color:var(--txt)}
+html body #sxAdaptiveBlockScreen .sx-block-ex small{font-size:11px;line-height:1.35;color:var(--muted)}
+html body #sxAdaptiveBlockScreen .sx-block-sets{font-size:13px;line-height:1.5;color:var(--txt);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html body #sxAdaptiveBlockScreen .sx-block-feedback .sx-block-feedback-lift{padding:6px 0}
+html body #sxAdaptiveBlockScreen .sx-block-old-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+html body #sxAdaptiveBlockScreen .sx-block-old-row:last-child{border-bottom:0}
+html body #sxAdaptiveBlockScreen .sx-block-old-row strong,html body #sxAdaptiveBlockScreen .sx-block-old-row small{display:block;font-size:12px}
+html body #sxAdaptiveBlockScreen .sx-block-old-row small{font-size:11px;color:var(--muted);margin-top:4px}
+@media(max-width:360px){html body #sxAdaptiveBlockScreen article.card{padding:10px!important}html body #sxAdaptiveBlockScreen .sx-block-old-row{grid-template-columns:1fr}}
+
+html body #sxAdaptiveBlockScreen .sx-block-sets .sx-block-set{white-space:nowrap;display:inline-block}
+html body #sxAdaptiveBlockScreen .sx-block-action.sx-block-danger{border-color:#87464c!important;color:#ef7783!important}

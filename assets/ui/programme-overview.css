@@ -18,3 +18,5 @@
 #sxProgrammeOverview .sx-po-note strong{font-size:12px}
 #sxProgrammeOverview .sx-po-note span{font-size:11px;color:var(--muted)}
 #sxProgrammeOverview .sx-po-footnote{margin:8px 0 0;font-size:10px}
+
+#sxProgrammeOverview[data-programme=sxAscensionPeriodisedSlot] .sx-po-phase{min-width:0;white-space:nowrap;overflow-wrap:normal;padding:3px 1px;font-size:clamp(8px,1.4vw,10px)}

@@ -68,6 +68,7 @@ const choices={'Bench Press':['Paused Bench Press','Close-Grip Bench Press'],'Ba
   recurse([],days);return best;
  }
 function template(p,w){
+ p=settingsAt(p,w);
  const pb=p.mode==='powerbuilding',test=!pb&&w===14;
  if(modern(p)){
   const lifts=selected(p),ids={'Bench Press':'bench','Back Squat':'squat','Deadlift':'deadlift','Overhead Press':'ohp'};
@@ -135,6 +136,55 @@ function duplicateClassic(state,prefs={},history=[]){
 function read(storage=root.localStorage){try{const s=JSON.parse(storage.getItem(KEY)||'null');if(s?.version===1&&Array.isArray(s.programmes))return s;}catch(_){}return {version:1,activeId:null,programmes:[]};}
 function save(s,storage=root.localStorage){storage.setItem(KEY,JSON.stringify(s));return s;}
 function active(s=read()){return s.programmes.find(p=>p.id===s.activeId)||null;}
+// Single Periodised cycle management; never modify independent programmes or logger history.
+const periodisedPlans=s=>(s?.programmes||[]).filter(p=>modern(p)&&p.mode==='powerlifting');
+const hasDraft=(id,drafts=[])=>drafts.some(d=>d?.programmeId===id);
+function addCycle(s,p){
+ if(!modern(p)||p.mode!=='powerlifting')throw Error('Choose a Periodised cycle.');
+ if(periodisedPlans(s).length)throw Error('A Periodised cycle already exists. Edit or delete it before creating another.');
+ return {...s,programmes:[...s.programmes,p],activeId:p.id};
+}
+function deleteCycle(s,id,drafts=[]){
+ if(!periodisedPlans(s).some(p=>p.id===id))throw Error('Cycle not found.');
+ if(hasDraft(id,drafts))throw Error('Finish or discard this cycle’s active workout before deleting it.');
+ return {...s,programmes:s.programmes.filter(p=>p.id!==id),activeId:s.activeId===id?null:s.activeId};
+}
+function resumeCycle(s,id,drafts=[]){
+ if(!periodisedPlans(s).some(p=>p.id===id))throw Error('Cycle not found.');
+ if(periodisedPlans(s).some(p=>p.id===s.activeId&&p.id!==id))throw Error('Delete the current cycle before resuming another.');
+ if(drafts.some(d=>periodisedPlans(s).some(p=>p.id===d?.programmeId&&p.id!==id)))throw Error('Finish or discard the other cycle’s active workout.');
+ return {...s,activeId:id};
+}
+function settingsAt(p,w){
+ if(!modern(p)||p._settingsWeek===w)return p;
+ const base=p._settingsSource||p,revisions=(base.settingsRevisions||[]).filter(r=>r.week>=2&&r.week<=w).slice().sort((a,b)=>a.week-b.week);
+ if(!revisions.length)return {...base,_settingsWeek:w};
+ let result=base,referenceFrom={};
+ for(const r of revisions){
+  const c=r.settings;
+  for(const l of c.lifts)if(!result.lifts.includes(l)||result.tms[l]!==c.tms[l]||result.oneRms?.[l]!==c.oneRms?.[l])referenceFrom[l]=r.week;
+  result={...result,...c};
+ }
+ return {...result,_settingsWeek:w,_settingsSource:base,_referenceFrom:referenceFrom};
+}
+function editWeek(p,history=[],drafts=[]){
+ if(hasDraft(p.id,drafts))return null;
+ const next=progress(p,history).next;if(!next)return null;
+ const logged=history.flatMap(s=>(s.exercises||[]).map(e=>e.programmeLink)).filter(l=>l?.system==='adaptive-block'&&l.programmeId===p.id&&Number.isInteger(Number(l.week))).map(l=>Number(l.week));
+ const week=Math.max(next.week,1+Math.max(0,...logged));
+ return week<=p.weeks?week:null;
+}
+function editCycle(p,input,history=[],drafts=[]){
+ const week=editWeek(p,history,drafts);
+ if(!week)throw Error('Finish or discard the active workout, or delete the completed cycle.');
+ const previous=settingsAt(p,week),legacy=p.methodologyVersion!==2;
+ const lifts=allLifts.filter(l=>input.lifts?.includes(l));
+ const tms=legacy?input.tms:Object.fromEntries(lifts.filter(l=>Number(input.oneRms?.[l])===previous.oneRms?.[l]).map(l=>[l,previous.tms[l]]));
+ const validated=create({periodisedVersion:1,methodologyVersion:legacy?undefined:2,lifts,days:input.days,experience:input.experience,tms,oneRms:input.oneRms});
+ const settings={lifts:validated.lifts,days:validated.days,experience:validated.experience,tms:validated.tms,trainingDays:[],...(!legacy?{oneRms:validated.oneRms}:{})};
+ const plan=week===1?{...p,...settings,settingsRevisions:[]}:{...p,settingsRevisions:[...(p.settingsRevisions||[]).filter(r=>r.week<week),{week,settings}]};
+ return {plan,week};
+}
 function matches(ex,planId,w,dayId,name){const l=ex?.programmeLink;return l?.system==='adaptive-block'&&l.programmeId===planId&&Number(l.week)===w&&l.dayId===dayId&&norm(ex.name)===norm(name)&&norm(l.exerciseName)===norm(name);}
 function setsFor(ex){return (ex?.sets||[]).filter(s=>valid(s)&&!/^warm.?up$/i.test(s.type||''));}
 function sessionComplete(session,p,w,day){
@@ -168,15 +218,16 @@ function evidence(p,lift,history,before){
  return [...found.values()].sort((a,b)=>a.week-b.week);
 }
 function trainingMax(p,lift,history,before){
+ p=settingsAt(p,before);const referenceFrom=p._referenceFrom?.[lift]||1;
  let tm=p.tms[lift],prior=null,reason='Starting training max retained.',last=null;
- const source=p.movementPolicy===1?p.successor?.primary?.[lift]:null;
+ const source=p.movementPolicy===1&&referenceFrom===1?p.successor?.primary?.[lift]:null;
  // A user-confirmed TM is retained in storage. A recent, matched repeated
  // difficulty signal can lower the new cycle's working reference by one step.
  if(source?.repeatedDifficulty&&source.equipment&&source.sourceProgramme===p.sourceCycleId){
   tm=Math.max(roundFor(p,p.tms[lift]*.85),p.tms[lift]-5);reason='Successor start: recent comparable difficulty; one conservative 5 kg reference step, stored TM unchanged.';
  }
 
- for(const e of evidence(p,lift,history,before)){
+ for(const e of evidence(p,lift,history,before).filter(e=>e.week>=referenceFrom)){
  const reps=num(e.top.reps),rpe=num(e.top.rpe),load=num(e.top.weight);
  const hard=core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).hard;
  const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
@@ -197,6 +248,7 @@ function feedbackWeek(p,history=[]){
  const w=Math.max(next.week,...recorded)+1;return w<=p.weeks?w:null;
 }
 function weaknessesFor(p,w){
+ p=settingsAt(p,w);
  const points={...(p.weakPoints||{})};
  for(const change of (p.weakPointChanges||[]).slice().sort((a,b)=>a.week-b.week)){
   if(change.week<=w&&selected(p).includes(change.lift))points[change.lift]=change.ids.slice();
@@ -208,7 +260,7 @@ function setFeedback(p,history,input={}){
  const week=feedbackWeek(p,history);if(!week)throw Error('No future training week is available.');
  const next=clone(p);
  if(input.lift!==undefined){
-  if(!selected(p).includes(input.lift))throw Error('Choose a selected primary lift.');
+  if(!selected(settingsAt(p,week)).includes(input.lift))throw Error('Choose a selected primary lift.');
   const options=core.techniqueOptions(input.lift);
   if(!options.length||!Array.isArray(input.ids)||input.ids.some(id=>!options.some(o=>o.id===id)))throw Error('Choose a recognised sticking point.');
   next.weakPointChanges=[...(next.weakPointChanges||[]).filter(x=>x.week!==week||x.lift!==input.lift),{week,lift:input.lift,ids:[...new Set(input.ids)]}];
@@ -222,11 +274,12 @@ function setFeedback(p,history,input={}){
 // per-lift TM adjustments remain the primary loading response; automatic
 // cross-lift feedback only holds/conservatively adjusts assistance.
 function recoveryFeedback(p,w,history=[]){
+ p=settingsAt(p,w);
  const report=(p.capacityReports||[]).find(x=>x.week===w);
  if(report?.capacity==='reduced')return {limited:true,primaryLimited:true,reason:'Athlete reported reduced training capacity for this week. Eligible assistance is capped at RPE 7.'};
  if(p.lowReadiness&&report?.capacity!=='normal')return {limited:true,primaryLimited:true,reason:'Saved conservative recovery setting.'};
  if(p.feedbackVersion!==1||!phased(p)||recoveryFor(p,w)||testFor(p,w))return {limited:false,primaryLimited:false,reason:'Planned progression; no new recovery adjustment.'};
- const prior=selected(p).flatMap(lift=>evidence(p,lift,history,w).filter(x=>x.week>=w-2&&Math.abs(num(x.top.weight)-x.kg)<.01).map(x=>({lift,week:x.week,hard:core.assessTop({reps:x.reps,rpe:x.target},{reps:num(x.top.reps),rpe:num(x.top.rpe),kg:num(x.top.weight)}).hard})));
+ const prior=selected(p).flatMap(lift=>evidence(p,lift,history,w).filter(x=>x.week>=Math.max(w-2,p._referenceFrom?.[lift]||1)&&Math.abs(num(x.top.weight)-x.kg)<.01).map(x=>({lift,week:x.week,hard:core.assessTop({reps:x.reps,rpe:x.target},{reps:num(x.top.reps),rpe:num(x.top.rpe),kg:num(x.top.weight)}).hard})));
  const recent=prior.filter(x=>x.week===w-1&&x.hard);
  const repeated=recent.length>=2||recent.some(x=>prior.some(z=>z.lift===x.lift&&z.week===w-2&&z.hard));
  return {limited:repeated,primaryLimited:false,reason:repeated?'Repeated recent difficult prescribed-load exposures: eligible assistance capped at RPE 7; existing lift-specific loading adjustments retained.':'No repeated recent difficulty signal; continue planned progression.'};
@@ -339,6 +392,7 @@ function inheritAssistance(p,w,sessions,history){
  return {sessions:mapped,inherited:{source:inherited.source,effortWeek,coverage:modern(p)?inherited.coverage:core.inheritedCoverage(mapped,effortWeek)}};
 }
 function prescribeWeek(p,w,history=[]){
+ p=settingsAt(p,w);
  const feedback=modern(p)?recoveryFeedback(p,w,history):null;
  // Only derive an ephemeral week-specific plan; stored prescriptions and
  // previously saved workout snapshots are never mutated.
@@ -368,6 +422,6 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recoveryFeedback});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,periodisedPlans,addCycle,deleteCycle,resumeCycle,hasDraft,settingsAt,editWeek,editCycle,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recoveryFeedback});
 })(typeof window!=='undefined'?window:globalThis);
 

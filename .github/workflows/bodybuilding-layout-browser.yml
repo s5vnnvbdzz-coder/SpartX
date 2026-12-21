@@ -44,4 +44,5 @@ jobs:
           path: |
             bodybuilding-builder-desktop.png
             bodybuilding-builder-mobile.png
+            periodised-*.png
           if-no-files-found: ignore

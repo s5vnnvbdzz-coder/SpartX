@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
 const classic={profile:{max:{'Back Squat':185,'Bench Press':160,Deadlift:215,'Overhead Press':105},tmPct:95,rounding:5,unit:'kg'},cycle:{created:'2026-12-19T12:00:00.000Z',exercises:['Back Squat','Bench Press','Deadlift'],weeks:{'Back Squat':1,'Bench Press':1,Deadlift:1},currentWeek:1,trainingMaxes:{'Back Squat':175,'Bench Press':150,Deadlift:205}},logs:[]};
 const cycle531={id:'build555_531',name:'5/3/1 SBD',lift:'Bench Press',exercises:['Back Squat','Bench Press'],created:'2026-12-19T12:00:00.000Z',weeks:12,bbb:false,bbbPct:60,startTM:145,increase:2.5,completedWeeks:[],completedSessions:{'Back Squat':[],'Bench Press':[]},liftSettings:{'Back Squat':{oneRm:185,tm:165,increase:5},'Bench Press':{oneRm:160,tm:145,increase:2.5}}};
-await page.addInitScript(({classic,cycle531})=>{localStorage.setItem('ascensionx_strength_v1',JSON.stringify(classic));localStorage.setItem('spartanx_531_saved_cycles_v1',JSON.stringify([cycle531]));},{classic,cycle531});
+await page.addInitScript(({classic,cycle531})=>{localStorage.setItem('spartx_preferences_v1',JSON.stringify({theme:'sx-obsidian-white'}));localStorage.setItem('ascensionx_strength_v1',JSON.stringify(classic));localStorage.setItem('spartanx_531_saved_cycles_v1',JSON.stringify([cycle531]));},{classic,cycle531});
 page.on('dialog',d=>d.accept());
 await page.goto('http://127.0.0.1:4173/index.html',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXStartAdaptiveBlockSession);
@@ -84,20 +84,58 @@ assert.match(await page.locator('.sx-block-feedback [role=status]').innerText(),
 await page.locator('[data-action=back]').click();
 await page.waitForSelector('#workout.active');
 await page.waitForFunction(()=>document.querySelectorAll('#sxProgrammeStack .sx-hub-continue').length>=3);
-for(const width of [320,390,768,1440]){
- await page.setViewportSize({width,height:844});
- const hub=await page.evaluate(()=>{
-  const buttons=[...document.querySelectorAll('#sxProgrammeStack .sx-hub-continue')].filter(el=>el.getClientRects().length);
-  return {buttons:buttons.map(b=>{const c=getComputedStyle(b);return {height:b.getBoundingClientRect().height,align:c.textAlign,justify:c.justifyContent,bg:c.backgroundColor,border:c.borderTopColor,radius:c.borderRadius,arrow:getComputedStyle(b,'::after').content};}),menus:[...document.querySelectorAll('#sxProgrammeStack .sx-programme-menu-button')].filter(el=>el.getClientRects().length).map(b=>{const c=b.closest('.sx-programme-card').getBoundingClientRect(),r=b.getBoundingClientRect();return {top:r.top-c.top,right:c.right-r.right};}),badge:document.querySelector('#sxAdaptivePowerliftingCard .sx-programme-tag')};
- });
- assert(hub.buttons.length>=3,'All three primary programme Continue controls are present');
- assert(hub.buttons.every(b=>JSON.stringify(b)===JSON.stringify(hub.buttons[0])&&b.align==='left'&&b.justify==='space-between'&&b.arrow.includes('→')),'Continue presentation is identical at '+width);
- assert(hub.menus.length>=3&&hub.menus.every(m=>Math.abs(m.top-m.right)<=1&&m.top>=0&&m.right>=0),'Equal top/right overflow menu insets at '+width);
- assert.equal(hub.badge,null,'No redundant Periodised active badge');
+await page.waitForFunction(()=>document.querySelectorAll('#sxProgrammeStack .sx-programme-type').length>=5);
+async function verifyHubHeaders(){
+ for(const width of [320,375,390,430,768,1440]){
+  await page.setViewportSize({width,height:844});
+  const hub=await page.evaluate(()=>{
+   const visible=el=>el.getClientRects().length;
+   const rect=el=>el.getBoundingClientRect();
+   const center=r=>(r.top+r.bottom)/2;
+   const buttons=[...document.querySelectorAll('#sxProgrammeStack .sx-hub-continue')].filter(visible);
+   return {overflow:document.documentElement.scrollWidth-innerWidth,buttons:buttons.map(b=>{const c=getComputedStyle(b);return {height:rect(b).height,align:c.textAlign,justify:c.justifyContent,bg:c.backgroundColor,border:c.borderTopColor,radius:c.borderRadius,arrow:getComputedStyle(b,'::after').content};}),headers:[...document.querySelectorAll('#sxProgrammeStack .sx-programme-type')].filter(visible).map(label=>{
+    const kicker=label.closest('.sx-programme-kicker'),card=kicker.closest('.sx-programme-card'),info=kicker.querySelector('.sx-po-info'),menu=card.querySelector('.sx-programme-menu-button');
+    const c=rect(card),k=rect(kicker),l=rect(label),i=info?rect(info):null,m=menu?rect(menu):null,range=document.createRange();range.selectNodeContents(label);
+    return {type:label.textContent,lines:range.getClientRects().length,font:parseFloat(getComputedStyle(label).fontSize),inside:l.left>=c.left&&l.right<=c.right,info:i?{w:i.width,h:i.height,center:Math.abs(center(l)-center(i)),gap:i.left-l.right,right:i.right}:null,menu:m?{left:m.left,top:m.top-c.top,right:c.right-m.right,center:Math.abs(center(l)-center(m)),gap:m.left-(i?i.right:l.right)}:null,activeDot:getComputedStyle(kicker,'::before').content!=='none',active:!card.matches('.sx-programme-empty,.sx-programme-complete')};
+   }),badge:document.querySelector('#sxAdaptivePowerliftingCard .sx-programme-tag')};
+  });
+  assert(hub.overflow<=2,'Hub no horizontal overflow '+width);
+  assert(hub.buttons.length>=3,'All three primary programme Continue controls are present');
+  assert(hub.buttons.every(b=>JSON.stringify(b)===JSON.stringify(hub.buttons[0])&&b.align==='left'&&b.justify==='space-between'&&b.arrow.includes('→')),'Continue presentation is identical at '+width);
+  assert(hub.headers.length>=5);
+  for(const h of hub.headers){
+   const diagnostic=width+'px '+JSON.stringify(h);
+   assert(h.lines===1&&h.font>=9&&h.inside&&h.activeDot===h.active,'Readable category on one row '+diagnostic);
+   if(h.info)assert(h.info.w>=26&&h.info.h>=24&&h.info.center<=2&&h.info.gap>=1,'Aligned information target '+diagnostic);
+   if(h.menu)assert(Math.abs(h.menu.top-h.menu.right)<=1&&h.menu.top>=0&&h.menu.right>=0&&h.menu.center<=3&&h.menu.gap>=3,'Aligned and separated corner menu '+diagnostic);
+  }
+  assert.equal(hub.badge,null,'No redundant Periodised active badge');
+  if(width===390||width===1440)await page.screenshot({path:'periodised-hub-'+(width===390?'mobile':'desktop')+'.png',fullPage:true});
+ }
 }
+await verifyHubHeaders();
 await page.setViewportSize({width:390,height:844});
+const menuStyles=[];
+for(const [trigger,popover,name] of [['#sx531QuickMenu','#sx531QuickOptions','531'],['#sxAscensionOptions','#sxAscensionOptionsMenu','classic'],['#sxAdaptivePowerliftingCard [data-block-menu]','#sxBlockOptions','periodised']]){
+ await page.locator(trigger).click();
+ assert(await page.locator(popover).isVisible(),'Opened '+name);
+ assert.equal(await page.locator('#sxProgrammeStack .sx-programme-options:not([hidden])').count(),1,'Only one menu is open');
+ const result=await page.locator(popover).evaluate(el=>{const r=el.getBoundingClientRect();return {inside:r.left>=0&&r.right<=innerWidth,styles:[...el.querySelectorAll('button')].map(b=>{const c=getComputedStyle(b);return [c.fontFamily,c.fontSize,c.fontWeight,c.textTransform,c.lineHeight,c.letterSpacing,c.textAlign,c.backgroundColor,c.borderRadius,c.minHeight];})};});
+ assert(result.inside,'Menu stays inside phone viewport '+name);
+ menuStyles.push(...result.styles);
+ await page.screenshot({path:'periodised-hub-menu-'+name+'.png',fullPage:true});
+}
+assert(menuStyles.every(s=>JSON.stringify(s)===JSON.stringify(menuStyles[0])),'All menu items share identical typography and geometry');
+assert.equal((await page.locator('#sxBlockOptions [data-block-view]').textContent()).trim(),'View cycle');
+const planBeforeView=await page.evaluate(()=>JSON.stringify(window.SXAdaptiveBlocks.active()));
+await page.locator('#sxBlockOptions [data-block-view]').click();
+await page.waitForSelector('#sxAdaptiveBlockScreen.active');
+assert(await page.locator('.sx-block-timeline').isVisible());
+assert.equal(await page.evaluate(()=>JSON.stringify(window.SXAdaptiveBlocks.active())),planBeforeView,'View cycle never modifies the programme');
+assert(!(await page.locator('#activeWorkout').evaluate(el=>el.classList.contains('active'))),'View does not start a workout');
+await page.locator('[data-action=back]').click();
+await page.waitForSelector('#workout.active');
 await page.locator('#sxAdaptivePowerliftingCard [data-block-menu]').click();
-assert(await page.locator('#sxBlockOptions').isVisible());
 await page.keyboard.press('Escape');assert(await page.locator('#sxBlockOptions').isHidden());
 await page.locator('#sxAdaptivePowerliftingCard [data-block-menu]').click();
 await page.locator('#sxBlockOptions [data-block-manage]').click();

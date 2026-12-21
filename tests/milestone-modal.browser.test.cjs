@@ -100,6 +100,21 @@ const {chromium}=require('playwright');
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#sxMilestoneOverlay').isVisible()),'Escape closes dialog');
   assert(await opener.evaluate(el=>el===document.activeElement),'Keyboard focus returns to the trigger');
+  await page.evaluate(()=>{
+   db.measurements=[{id:'measure-fixture',date:'2026-11-16',values:{bodyweight:92.2}}];
+   db.sessions.push({id:'secondary-fixture',date:'2026-12-19T14:21:00Z',exercises:[
+    {name:'Back Squat',sxPowerbuildingSupport:{weakPointTechnique:true},sets:[{weight:160,reps:1,type:'Working Set',done:true}]},
+    {name:'Overhead Press',sets:[{weight:80,reps:1,type:'Working Set',done:true}]}
+   ]});
+  });
+  await opener.click();
+  const squat=page.locator('[data-milestone-id="squat"]');
+  assert.equal(await squat.locator('.sx-milestone-count').innerText(),'≈1.74 / 2× BW');
+  assert.match(await squat.locator('.sx-milestone-count').getAttribute('title'),/92.2 kg \(2026-11-16\)/);
+  assert.equal(await squat.locator('.sx-milestone-tier.is-earned').count(),2);
+  assert.match(await page.locator('[data-milestone-id="ohp"] .sx-milestone-count').innerText(),/^≈0.87 /);
+  assert.equal(await bench.locator('.sx-strength-percent').innerText(),'81.5%','Captured weight remains authoritative');
+  await page.keyboard.press('Escape');
   console.log('PASS: no-nav full-screen milestone popup, four tiers on all eleven paths, actual-single progress, focus return and mobile geometry');
   if(errors.length)console.log('Browser warnings:',errors.slice(0,5));
  }catch(e){try{await page.screenshot({path:'milestone-modal-failure.png'})}catch(_){}

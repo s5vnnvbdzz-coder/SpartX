@@ -28,7 +28,7 @@ try:
  run("document.getElementById('openMeasures').click()")
  wait.until(lambda _:run("return document.getElementById('measuresOverlay').classList.contains('active')"))
  # Wait for the screen transition and scroll restoration to settle; the clearance remains mandatory.
- wait.until(lambda _:run("return window.scrollY===0"))
+ wait.until(lambda _:run("return window.scrollY===0 && document.querySelector('#measuresOverlay .sx-measure-overview-head').getBoundingClientRect().top >= document.querySelector('#measuresOverlay .sx-measure-page-head').getBoundingClientRect().bottom"))
  print('MEASURES GEOMETRY:',run("return {width:innerWidth,y:scrollY,heading:document.querySelector('#measuresOverlay .sx-measure-page-head').getBoundingClientRect().top,mainPadding:getComputedStyle(document.querySelector('main')).paddingTop,pagePadding:getComputedStyle(document.querySelector('#measuresOverlay')).paddingTop,headingMargin:getComputedStyle(document.querySelector('#measuresOverlay .sx-measure-page-head')).marginTop}"),flush=True)
  layout=run("""
   const app=document.getElementById('measuresOverlay');
@@ -37,7 +37,7 @@ try:
    isScreen:app.classList.contains('screen'),
    notDialog:!app.hasAttribute('role'),
    navHidden:getComputedStyle(document.getElementById('trackerNav')).display==='none',
-   headingClear:heading.top>=60,
+   headingClear:Math.abs(heading.top)<2&&app.querySelector('.sx-measure-page-head > div').getBoundingClientRect().top>=42&&app.querySelector('.sx-measure-overview-head').getBoundingClientRect().top>=heading.bottom,
    withinViewport:heading.left>=0&&heading.right<=document.documentElement.clientWidth+1,
    displaysOldWeight:document.getElementById('sxMeasuresCurrent').textContent.includes('91')
   };
@@ -84,6 +84,7 @@ try:
  print('PASS iPhone date-range bottom sheet, 3 months / 1 year / all time, outside-tap close',flush=True)
  run("document.getElementById('sxMeasureLatestOpen').click()")
  wait.until(lambda _:run("return document.getElementById('sxMeasureLogPage').classList.contains('active')"))
+ wait.until(lambda _:run("return document.querySelector('#sxMeasureLogPage .sx-measure-date-single-row').getBoundingClientRect().top >= document.querySelector('#sxMeasureLogPage .sx-measure-page-head').getBoundingClientRect().bottom"))
  assert run("return document.querySelectorAll('#sxMeasureLogPage .sx-measure-date-single-row label').length")==1
  assert run("return document.querySelector('#sxMeasureLogPage .sx-measure-date-single-row label').textContent.trim()")=='Entry Date'
  assert run("return document.querySelectorAll('#sxMeasureLogPage .sx-measure-photo-section .sx-measure-section-title').length")==1
@@ -134,6 +135,20 @@ try:
  """)
  assert run("return document.getElementById('sxMeasuresChart').querySelectorAll('.chart-point').length")==2
  print('PASS metric charts include multiple dated values; backdated measurements do not overwrite current bodyweight',flush=True)
+ # Verify actual populated chart and summary at narrow and wide phone sizes.
+ for width in [320,375,390,430,768]:
+  browser.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':width,'height':844,'deviceScaleFactor':3,'mobile':True})
+  wait.until(lambda _:run("return Math.abs(innerWidth-arguments[0])<2",width))
+  print('MEASURES WIDTH',width,run("""const app=document.getElementById('measuresOverlay');return Object.fromEntries(['.sx-measure-page-head','.sx-measure-overview-head','#sxMeasuresChart','#sxMeasureRangeOpen','#sxMeasureLatestOpen','#sxMeasuresCurrent','#sxMeasuresCurrentDate'].map(sel=>[sel,app.querySelector(sel).getBoundingClientRect().toJSON()]));"""),flush=True)
+  wait.until(lambda _:run("""
+   const app=document.getElementById('measuresOverlay'),r=id=>app.querySelector(id).getBoundingClientRect();
+   const head=r('.sx-measure-page-head'),summary=r('.sx-measure-overview-head'),chart=r('#sxMeasuresChart'),range=r('#sxMeasureRangeOpen'),latest=r('#sxMeasureLatestOpen'),reading=r('#sxMeasuresCurrent'),date=r('#sxMeasuresCurrentDate');
+   return Math.abs(head.top)<2 && summary.top>=head.bottom && chart.top>=summary.bottom &&
+    latest.right<=range.left+1 && reading.right<=range.left+1 && date.right<=range.left+1 &&
+    chart.right<=innerWidth+1 && document.documentElement.scrollWidth<=innerWidth+1;
+  """))
+  print('PASS populated Measures layout at',width,'CSS px',flush=True)
+ browser.execute_cdp_cmd('Emulation.setDeviceMetricsOverride',{'width':390,'height':844,'deviceScaleFactor':3,'mobile':True})
  # Progress photo is optional, but must persist separately from workout JSON.
  run("document.querySelector('#sxMeasuresHistory button[data-measure-edit]').click()")
  wait.until(lambda _:run("return document.getElementById('sxMeasureLogPage').classList.contains('active')"))

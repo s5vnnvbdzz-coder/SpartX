@@ -105,3 +105,45 @@ console.log('Build 555 feedback, scope and recovery regression checks passed');
  assert.equal(JSON.stringify(logged),snapshot);
 }
 console.log('Build 556 single-cycle management, revisions, preserved history and draft guards passed');
+
+// Build 563: saved main lift is the qualifying exposure; optional assistance
+// can be skipped without replaying the primary day. Workouts remain read-only.
+{
+ const q=M.create({periodisedVersion:1,methodologyVersion:2,lifts:M.LIFTS,days:4,oneRms:{'Back Squat':180,'Bench Press':160,Deadlift:215}});
+ const full=record(q,1,'squat');
+ const primary=full.exercises.find(e=>e.programmeLink.role==='primary');
+ const missingAssistance=structuredClone(full);
+ missingAssistance.exercises.pop();
+ assert(missingAssistance.exercises.length<primary.programmeLink.expected.length);
+ const primaryOnly={...full,exercises:[primary]};
+ const original=JSON.stringify([q,missingAssistance,primaryOnly]);
+ for(const session of [missingAssistance,primaryOnly]){
+  const g=M.progress(q,[session]);assert.equal(g.completed,1);assert.equal(g.next.week,1);assert.equal(g.next.day.id,'bench');
+  assert.equal(M.progress(q,[session,structuredClone(session)]).completed,1,'Duplicate saved session cannot double count');
+ }
+ assert.equal(JSON.stringify([q,missingAssistance,primaryOnly]),original);
+ const incomplete=structuredClone(primaryOnly);incomplete.exercises[0].sets=incomplete.exercises[0].sets.slice(0,-1);
+ assert.equal(M.progress(q,[incomplete]).completed,0,'Incomplete prescribed primary work must not advance');
+ const warmupOnly=structuredClone(primaryOnly);warmupOnly.exercises[0].sets=warmupOnly.exercises[0].sets.filter(s=>s.type==='Warm-up');
+ assert.equal(M.progress(q,[warmupOnly]).completed,0);
+ const unchecked=structuredClone(primaryOnly);unchecked.exercises[0].sets.forEach(s=>s.done=false);
+ assert.equal(M.progress(q,[unchecked]).completed,0);
+ const foreign=structuredClone(primaryOnly);foreign.exercises[0].programmeLink.programmeId='different-cycle';
+ assert.equal(M.progress(q,[foreign]).completed,0);
+ const replaced=structuredClone(primaryOnly);replaced.exercises[0].name='Front Squat';
+ assert.equal(M.progress(q,[replaced]).completed,0);
+ const assistanceOnly={...full,exercises:full.exercises.filter(e=>e.programmeLink.role==='assistance')};
+ assert.equal(M.progress(q,[assistanceOnly]).completed,0,'Assistance alone cannot complete the squat day');
+ const support=M.template(q,1).find(d=>d.id.startsWith('support-'));
+ const supportFull=record(q,1,support.id);
+ const technique=supportFull.exercises.filter(e=>e.programmeLink.role==='secondary');
+ const supportReduced={...supportFull,exercises:technique.length?technique:[supportFull.exercises[0]]};
+ assert.equal(M.progress(q,[supportReduced]).completed,1,'Support day can omit optional accessories');
+ const supportWarmup={...supportReduced,exercises:supportReduced.exercises.map(e=>({...e,sets:e.sets.map(s=>({...s,type:'Warm-up'}))}))};
+ assert.equal(M.progress(q,[supportWarmup]).completed,0);
+ for(const mode of ['powerlifting','powerbuilding']){
+  const oldPlan=M.create({mode,days:4,tms}),oldLog=record(oldPlan,1,'bench');
+  oldLog.exercises.pop();assert.equal(M.progress(oldPlan,[oldLog]).completed,0,'Unrelated legacy programme policy unchanged');
+ }
+}
+console.log('Build 563 optional assistance and protected primary progression passed');

@@ -194,7 +194,21 @@ function sessionComplete(session,p,w,day){
  // Snapshot the exact prescribed exercises at import; later exclusions cannot rewrite history.
  const expected=meta.expected;
  if(!Array.isArray(expected)||!expected.length||!expected.some(x=>x.role==='primary'||x.role==='secondary'||x.role==='assistance'))return false;
- return expected.every(x=>linked.some(e=>matches(e,p.id,w,day.id,x.name)&&setsFor(e).length>=x.count));
+ const completed=x=>linked.some(e=>matches(e,p.id,w,day.id,x.name)&&setsFor(e).length>=x.count);
+ if(modern(p)&&p.mode==='powerlifting'){
+  // A saved main-lift session advances when its prescribed primary work is
+  // complete. Omitted optional assistance must not force the athlete to repeat
+  // that exposure. Preserve exact historical slot and exercise identities.
+  const primary=expected.filter(x=>x.role==='primary');
+  if(primary.length)return primary.every(completed);
+  // On support-only days require an actual logged support exposure, not just
+  // an empty or warm-up-only save. Technique-led slots retain their prescribed
+  // secondary working sets; other assistance is optional.
+  const secondary=expected.filter(x=>x.role==='secondary');
+  if(secondary.length)return secondary.every(completed);
+  return expected.some(x=>x.role==='assistance'&&linked.some(e=>matches(e,p.id,w,day.id,x.name)&&setsFor(e).length>0));
+ }
+ return expected.every(completed);
 }
 function progress(p,history=[]){
  let total=0,completed=0,next=null;

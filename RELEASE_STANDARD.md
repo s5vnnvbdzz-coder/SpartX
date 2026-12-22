@@ -14,6 +14,7 @@ Before merging a functional change:
 - [ ] Verify data integrity: active cycles, TM/1RM, completed sessions, draft workouts, routines, PBs, XP/prestige and sync must not be reset, duplicated or overwritten unexpectedly.
 - [ ] Verify all applicable unit/integration and browser regression suites against the exact candidate commit. Run the wider affected suites as well as the new feature tests.
 - [ ] Verify mobile and desktop geometry, safe areas, modal ownership, scroll restoration, navigation, themes and touch targets.
+- [ ] For shared shell or workout changes, run the Chromium and WebKit viewport regression before merge. Header and bottom navigation stay stationary throughout active-workout scrolling; the phone workout pane is the sole scroll owner, rest timer must not shift the tabs, and modal dismissal/Back must restore the workout scroll position. No duplicate per-screen navigation styling or scroll-offset patches.
 - [ ] Check cache/version invalidation for changed runtime assets and service worker as needed.
 - [ ] Resolve failed checks. A stale assertion may be corrected only when the intended product behaviour is established; preserve or strengthen functional coverage. Do not delete/skip tests or loosen requirements merely to obtain green results. Record the reason for each changed expectation.
 - [ ] Record test evidence, any remaining limitations, and the rollback reference. Missing, queued, cancelled or unrun required checks are not passes.

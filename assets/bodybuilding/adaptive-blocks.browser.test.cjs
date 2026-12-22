@@ -199,4 +199,42 @@ assert(await page.locator('#workout').evaluate(el=>el.classList.contains('active
 assert(await page.evaluate(()=>{const M=window.SXAdaptiveBlocks,p=M.active();try{M.deleteCycle(M.read(),p.id,window.SpartanXAdaptiveBlockDrafts());return false;}catch(e){return /draft|active workout/i.test(e.message);}}),'Engine still rejects deleting a cycle with an active workout draft');
 assert.equal(await page.evaluate(()=>window.SXAdaptiveBlocks.active().id),plan.id);
 console.log('PASS consistent layout, 6×2 week grid, clean preview, one cycle, edit/delete, duplicate cleanup and draft protection');
+// Save the actual native workout with the primary completed and every
+// accessory unchecked. The logger naturally drops those skipped exercises.
+await page.evaluate(()=>window.spartanxNavigateScreen('activeWorkout',{instant:true}));
+await page.waitForSelector('#activeWorkout.active');
+const primaryCard=page.locator('#exerciseList .exercise-card').filter({has:page.getByRole('button',{name:'View statistics for Back Squat',exact:true})});
+assert.equal(await primaryCard.count(),1);
+const boxes=primaryCard.locator('input.done');
+const plannedCount=await boxes.count();
+assert(plannedCount>=5);
+for(let i=0;i<plannedCount;i++)await boxes.nth(i).check();
+assert(await page.locator('#exerciseList .exercise-card').count()>1);
+assert.equal(await page.locator('#exerciseList .exercise-card').filter({hasNot:page.getByRole('button',{name:'View statistics for Back Squat',exact:true})}).locator('input.done:checked').count(),0);
+await page.locator('#finishWorkoutBottom').click();
+await page.waitForSelector('#workoutSaveReview.active');
+await page.locator('#sxSaveReviewConfirm').click();
+await page.waitForFunction(()=>window.SpartanXAdaptiveBlockHistory().some(s=>s.exercises.some(e=>e.programmeLink?.programmeId===window.SXAdaptiveBlocks.active().id)));
+const savedProgress=await page.evaluate(()=>{
+ const M=window.SXAdaptiveBlocks,p=M.active(),history=window.SpartanXAdaptiveBlockHistory();
+ const s=history.find(s=>s.exercises.some(e=>e.programmeLink?.programmeId===p.id));
+ const g=M.progress(p,history);
+ return {completed:g.completed,next:g.next.day.id,week:g.next.week,exercises:s.exercises.map(e=>e.name),id:p.id,expected:s.exercises[0].programmeLink.expected.length};
+});
+assert.equal(savedProgress.completed,1);assert.equal(savedProgress.next,'bench');assert.equal(savedProgress.week,1);
+assert.deepEqual(savedProgress.exercises,['Back Squat']);assert(savedProgress.expected>1);
+assert.equal(savedProgress.id,plan.id);
+await page.reload({waitUntil:'domcontentloaded'});
+await page.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXAdaptiveBlockHistory);
+await page.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
+await page.waitForFunction(()=>document.querySelector('#sxAdaptivePowerliftingCard')?.textContent.includes('Next: Bench Press'));
+await page.locator('#sxAdaptivePowerliftingCard button.sx-programme-continue').click();
+await page.waitForSelector('#sxAdaptiveBlockScreen.active');
+assert.match(await page.locator('.sx-block-next').innerText(),/Bench Press/);
+assert.match(await page.locator('.sx-block-summary-meta').innerText(),/1 \/ /);
+await page.locator('[data-action=start]').click();
+await page.waitForSelector('#activeWorkout.active');
+assert.match(await page.locator('#activeWorkoutName').innerText(),/AscensionX Periodised.*Bench Press.*Week 1/);
+console.log('PASS skipped assistance native save, persisted progression, Hub Continue and next bench import');
+
 }finally{await browser.close();}})().catch(e=>{console.error(e.stack);process.exitCode=1;});

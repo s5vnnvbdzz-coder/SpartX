@@ -391,7 +391,7 @@ if(failures.length)process.exitCode=1;
  const M=context.SXAdaptiveBlocks,max={'Back Squat':185,'Bench Press':160,'Deadlift':215,'Overhead Press':105};
  const input={periodisedVersion:1,methodologyVersion:2,lifts:M.LIFTS,oneRms:max,days:5,experience:'advanced',trainingDays:['Mon','Tue','Thu','Fri','Sat']};
  const p=M.create(input),phases=['Accumulation','Accumulation','Accumulation','Deload','Intensification','Intensification','Intensification','Recovery','Peak preparation','Peak preparation','Taper','Assessment'];
- const tops=[4,4,3,5,3,3,2,3,2,1,1,1],backs=[4,4,4,2,4,3,3,1,2,2,1,0],br=[6,6,5,5,4,3,3,3,3,2,2,0],caps=[80,80,80,65,87.5,87.5,87.5,65,92.5,92.5,80,92.5];
+ const tops=[4,4,4,5,3,3,2,3,2,1,1,1],backs=[4,4,4,2,4,3,3,1,2,2,1,0],br=[6,6,6,5,4,3,3,3,3,2,2,0],caps=[80,80,80,65,87.5,87.5,87.5,65,92.5,92.5,80,92.5];
  const getPrimary=(plan,w,lift,h=[])=>M.prescribeWeek(plan,w,h).sessions.flatMap(d=>d.exercises).find(e=>e.role==='primary'&&e.lift===lift);
  for(let w=1;w<=12;w++){
   const week=M.prescribeWeek(p,w,[]);assert.equal(M.phaseFor(p,w),phases[w-1]);
@@ -425,3 +425,4 @@ if(failures.length)process.exitCode=1;
  }
  console.log('Phase-aware 12-week live generator, phase ceilings, legacy isolation, logger, independent duplication and low-readiness checks passed.');
 })();
+

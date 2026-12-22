@@ -237,4 +237,61 @@ await page.waitForSelector('#activeWorkout.active');
 assert.match(await page.locator('#activeWorkoutName').innerText(),/AscensionX Periodised.*Bench Press.*Week 1/);
 console.log('PASS skipped assistance native save, persisted progression, Hub Continue and next bench import');
 
+
+// Build 564: native assessment control is offered only after a logged single,
+// does not collapse the card prematurely, and persists an unchecked attempt.
+const assessPage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+assessPage.on('dialog',d=>d.accept());
+await assessPage.goto('http://127.0.0.1:4173/index.html',{waitUntil:'domcontentloaded'});
+await assessPage.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXAdaptiveBlockHistory);
+await assessPage.evaluate(()=>{
+ const M=window.SXAdaptiveBlocks;
+ const p=M.create({periodisedVersion:1,methodologyVersion:2,lifts:['Bench Press'],days:3,experience:'advanced',oneRms:{'Bench Press':160}});
+ const sessions=[];
+ for(let w=1;w<=11;w++){
+  const prescribed=M.prescribeWeek(p,w,[]);
+  for(const day of prescribed.sessions){
+   const exercises=M.logger(p,day);
+   for(const e of exercises)for(const z of e.sets){z.done=true;z.rpe=7;if(z.weight==='')z.weight='20';}
+   sessions.push({id:'assessment-fixture-'+w+'-'+day.id,date:new Date(Date.UTC(2026,0,w)).toISOString(),name:day.name,exercises});
+  }
+ }
+ M.save({version:1,activeId:p.id,programmes:[p]});
+ const db=JSON.parse(localStorage.getItem('spartx_db')||'{}');db.sessions=sessions;localStorage.setItem('spartx_db',JSON.stringify(db));
+});
+await assessPage.reload({waitUntil:'domcontentloaded'});
+await assessPage.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXAdaptiveBlockHistory);
+await assessPage.evaluate(()=>window.spartanxNavigateScreen('workout',{instant:true}));
+await assessPage.locator('#sxAdaptivePowerliftingCard button.sx-programme-continue').click();
+await assessPage.waitForSelector('#sxAdaptiveBlockScreen.active');
+assert.match(await assessPage.locator('.sx-block-summary-head').innerText(),/Week 12/);
+assert.match(await assessPage.locator('.sx-block-preview').innerText(),/Opening single/);
+await assessPage.locator('[data-action=start]').click();
+await assessPage.waitForSelector('#activeWorkout.active');
+const assessment=assessPage.locator('.sx-assessment-panel');
+assert(await assessment.isVisible());
+assert.equal(await assessment.getByRole('button',{name:/^Add /}).count(),0);
+const assessmentRows=assessPage.locator('#exerciseList .exercise-card').first().locator('.set-entry');
+const openingIndex=(await assessmentRows.count())-1;
+for(let j=0;j<openingIndex;j++)await assessmentRows.nth(j).locator('input.done').check();
+await assessPage.evaluate(j=>window.setVal(0,j,2,'6.5'),openingIndex);
+await assessmentRows.nth(openingIndex).locator('input.done').check();
+const nextAttempt=assessment.getByRole('button',{name:/^Add .* kg × 1$/});
+assert(await nextAttempt.isVisible(),'Completed opener and RPE must reveal optional next attempt');
+await nextAttempt.click();
+assert.equal(await assessmentRows.count(),openingIndex+2);
+assert.equal(await assessmentRows.last().locator('input.done').isChecked(),false);
+assert.equal(await assessment.getByRole('button',{name:/^Add /}).count(),0);
+await assessPage.reload({waitUntil:'domcontentloaded'});
+await assessPage.waitForFunction(()=>window.SXAdaptiveBlockUI&&window.SpartanXAdaptiveBlockHistory);
+await assessPage.evaluate(()=>window.spartanxNavigateScreen('activeWorkout',{instant:true}));
+await assessPage.waitForSelector('.sx-assessment-panel');
+assert.equal(await assessmentRows.count(),openingIndex+2);
+assert.equal(await assessmentRows.last().locator('input.done').isChecked(),false);
+await assessPage.evaluate(j=>window.setVal(0,j,2,'9'),openingIndex+1);
+await assessmentRows.last().locator('input.done').check();
+assert.equal(await assessment.getByRole('button',{name:/^Add /}).count(),0);
+await assessPage.close();
+console.log('PASS adaptive assessment native logger, unchecked attempt and draft restoration');
+
 }finally{await browser.close();}})().catch(e=>{console.error(e.stack);process.exitCode=1;});

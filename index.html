@@ -951,7 +951,7 @@ body.completed-workout-open #trackerNav{display:none!important}
 <link rel="stylesheet" href="./assets/ascension/quick-access.css">
 <link rel="stylesheet" href="./assets/workouts/programme-cards.css?v=285">
 <link rel="stylesheet" href="./assets/bodybuilding/programme-builder.css?v=457">
-<link rel="stylesheet" href="./assets/bodybuilding/adaptive-blocks.css?v=556">
+<link rel="stylesheet" href="./assets/bodybuilding/adaptive-blocks.css?v=564">
 <link rel="stylesheet" href="./assets/bodybuilding/decision-panels.css?v=306">
 <link rel="stylesheet" href="./assets/workouts/active-exercise-actions.css?v=302">
 <style>
@@ -3468,7 +3468,8 @@ document.addEventListener('keydown',event=>{
 function sxExerciseCompletion(exercise,active,editing,validSet){
  const sets=Array.isArray(exercise?.sets)?exercise.sets:[];
  const completed=sets.filter(s=>s?.done===true&&validSet(s,exercise.name)).length;
- const complete=active&&!editing&&sets.length>0&&completed===sets.length;
+ const assessing=active&&!editing&&globalThis.SXAdaptiveBlocks?.assessmentNext?.(exercise);
+ const complete=active&&!editing&&sets.length>0&&completed===sets.length&&(!assessing||assessing.status==='stop');
  if(!complete&&exercise)delete exercise.sxCompletedCardExpanded;
  return {completed,total:sets.length,complete,collapsed:complete&&exercise.sxCompletedCardExpanded!==true};
 }
@@ -3500,6 +3501,36 @@ function syncCompletedExerciseCards(){
  });
 }
 
+// Periodised assessment: suggestions are opt-in and each attempt is logged
+// using the native set controls, never automatically marked completed.
+function sxAssessmentPanel(e,i){
+ if(!sessionActive||editingSessionId!==null)return '';
+ const M=window.SXAdaptiveBlocks,c=M?.assessmentConfig(e),n=M?.assessmentNext(e);
+ if(!c||!n)return '';
+ const untouched=e.sets.filter(s=>s.type!=='Warm-up').every(s=>!s.done);
+ const maxButton=n.canMax&&!n.maxMode&&untouched&&n.status!=='stop'?'<button type="button" class="secondary" onclick="sxAssessmentAction('+i+',\'max\')">Enable max test</button>':'';
+ const add=n.status==='ready'?'<button type="button" class="secondary" onclick="sxAssessmentAction('+i+',\'add\')">Add '+esc(n.weight)+' kg × 1</button>':'';
+ const stop=n.status!=='stop'?'<button type="button" class="secondary" onclick="sxAssessmentAction('+i+',\'stop\')">Stop attempts</button>':'';
+ return '<div class="sx-assessment-panel" data-sx-assessment-index="'+i+'"><strong>'+(n.maxMode?'Max test':'Strength assessment')+'</strong><small role="status">'+esc(n.reason)+'</small><div class="sx-assessment-actions">'+maxButton+add+stop+'</div></div>';
+}
+function sxRefreshAssessmentPanel(i){
+ const old=document.querySelector('[data-sx-assessment-index="'+i+'"]');
+ if(old&&work[i])old.outerHTML=sxAssessmentPanel(work[i],i);
+}
+window.sxAssessmentAction=(i,action)=>{
+ if(!sessionActive||editingSessionId!==null)return;
+ const e=work[i],M=window.SXAdaptiveBlocks,c=M?.assessmentConfig(e),n=M?.assessmentNext(e);
+ if(!c||!n||n.status==='stop')return;
+ if(action==='max'){
+  if(!n.canMax||n.maxMode||e.sets.some(s=>s.type!=='Warm-up'&&s.done))return;
+  if(!confirm('Only enable a max test if you are recovered, pain-free and have appropriate safeties or a spotter. Stop at the effort limit or earlier. Enable?'))return;
+  e.sxAssessmentMaxTest=true;
+ }else if(action==='add'){
+  if(n.status!=='ready')return;
+  e.sets.push({weight:String(n.weight),reps:'1',rpe:'',type:'Top Set',done:false,sxAssessmentAttempt:n.attempt});
+ }else if(action==='stop'){e.sxAssessmentStopped=true;}else return;
+ renderWork();saveDraft();
+};
 function renderWork(){
  // An indexed snapshot keeps per-set comparisons quick even with long workout histories.
  const rpeHistory=window.SpartanXRpeTrend?.historyIndex(db.sessions||[]);
@@ -3529,7 +3560,7 @@ function renderWork(){
    const normalNumber=e.sets.slice(0,j+1).filter(x=>!['Warm-up','Backdown Set','Failure Set'].includes(x.type)).length;
    return '<div class="set-entry '+(s.done?'is-complete':'')+'"><div class="set-row"><span class="set-type-wrap"><button type="button" class="set-number set-type-picker set-type-trigger" aria-label="Choose set type" onclick="openSetTypeSheet('+i+','+j+')">'+(marker||normalNumber)+'</button><span class="set-type-display">'+(marker||normalNumber)+'</span></span><span class="previous-value">'+esc(previousText)+'</span><button type="button" class="set-number-pad-trigger" aria-label="'+(isBandExercise(e.name)?'Edit band resistance':'Edit weight')+'" onclick="'+(isBandExercise(e.name)?'editBandResistance('+i+','+j+')':'openNumberPad('+i+','+j+',0)')+'">'+esc(isBandExercise(e.name)?s.bandResistance||'Select':weightValueFromKg(+s.weight||0)||'—')+'</button><button type="button" class="set-number-pad-trigger" aria-label="'+(isBenchStaticHold(e.name)?'Edit hold seconds':'Edit reps')+'" onclick="openNumberPad('+i+','+j+',1)">'+esc((isBenchStaticHold(e.name)?s.durationSeconds:s.reps)||'—')+'</button><button type="button" class="set-rpe-trigger'+trendAttrs+' onclick="openRpeSheet('+i+','+j+')"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 17a9 9 0 1 1 15.6 0"/><path d="M12 14.5 16.5 8"/><circle cx="12" cy="14.5" r="1.5"/></svg><span>'+(s.rpe!==''&&s.rpe!=null?esc(s.rpe):'')+'</span></button><input class="done" type="checkbox" '+(s.done?'checked':'')+' aria-label="Complete set" onchange="completeSet('+i+','+j+',this.checked)"></div></div>';
   }).join('');
-  return '<article class="exercise-card"><div class="exercise-title-row"><div class="exercise-avatar">🏋️</div><button type="button" class="exercise-title sx-exercise-stats-link" data-live-exercise-link="'+esc(e.name)+'" aria-label="View statistics for '+esc(e.name)+'">'+esc(e.name)+'</button><span class="sx-live-pr-slot" data-sx-live-pr-slot>'+sxLiveAchievementButton(i,e.name,newRecords)+'</span><button type="button" class="exercise-menu secondary small sx-exercise-menu-trigger" onclick="openExerciseActions('+i+')" aria-label="Options for '+esc(e.name)+'" aria-haspopup="dialog">⋮</button></div>'+supersetBannerFor(i)+'<textarea class="exercise-notes" placeholder="Add notes here..." oninput="setNotes('+i+',this.value)">'+esc(e.notes||'')+'</textarea>'+(e.sxAdaptiveTarget?'<div class="tiny muted">Adaptive target · '+esc(e.sxAdaptiveTarget.repsMin)+' reps · RPE '+esc(e.sxAdaptiveTarget.targetRpe)+'</div>':'')+'<div class="rest-duration-setting"><label for="restDuration-'+i+'">BASE REST INTERVAL'+(ascensionRestPlan(i,e.sets.findIndex(s=>isNumberedWorkoutSet(s))).seconds>displayRest?' · MAIN SETS +1:00':'')+'</label><select id="restDuration-'+i+'" aria-label="Rest interval for '+esc(e.name)+'" onchange="setRest('+i+',this.value)">'+Array.from(new Set([...Array.from({length:20},(_,k)=>(k+1)*15),...Array.from({length:14},(_,k)=>330+k*30),displayRest])).sort((a,b)=>a-b).map(v=>'<option value="'+v+'" '+(displayRest===v?'selected':'')+'>'+fmtTime(v)+'</option>').join('')+'</select></div><div class="set-table"><div class="set-head"><span>SET</span><span>PREV</span><span>'+(isBandExercise(e.name)?'BAND':'KG')+'</span><span>'+(isBenchStaticHold(e.name)?'SEC':'REPS')+'</span><span>RPE</span><span>✓</span></div>'+rows+'</div><button class="add-set-button secondary" onclick="addSet('+i+')">＋ Add Set</button></article>';
+  return '<article class="exercise-card"><div class="exercise-title-row"><div class="exercise-avatar">🏋️</div><button type="button" class="exercise-title sx-exercise-stats-link" data-live-exercise-link="'+esc(e.name)+'" aria-label="View statistics for '+esc(e.name)+'">'+esc(e.name)+'</button><span class="sx-live-pr-slot" data-sx-live-pr-slot>'+sxLiveAchievementButton(i,e.name,newRecords)+'</span><button type="button" class="exercise-menu secondary small sx-exercise-menu-trigger" onclick="openExerciseActions('+i+')" aria-label="Options for '+esc(e.name)+'" aria-haspopup="dialog">⋮</button></div>'+supersetBannerFor(i)+'<textarea class="exercise-notes" placeholder="Add notes here..." oninput="setNotes('+i+',this.value)">'+esc(e.notes||'')+'</textarea>'+(e.sxAdaptiveTarget?'<div class="tiny muted">Adaptive target · '+esc(e.sxAdaptiveTarget.repsMin)+' reps · RPE '+esc(e.sxAdaptiveTarget.targetRpe)+'</div>':'')+'<div class="rest-duration-setting"><label for="restDuration-'+i+'">BASE REST INTERVAL'+(ascensionRestPlan(i,e.sets.findIndex(s=>isNumberedWorkoutSet(s))).seconds>displayRest?' · MAIN SETS +1:00':'')+'</label><select id="restDuration-'+i+'" aria-label="Rest interval for '+esc(e.name)+'" onchange="setRest('+i+',this.value)">'+Array.from(new Set([...Array.from({length:20},(_,k)=>(k+1)*15),...Array.from({length:14},(_,k)=>330+k*30),displayRest])).sort((a,b)=>a-b).map(v=>'<option value="'+v+'" '+(displayRest===v?'selected':'')+'>'+fmtTime(v)+'</option>').join('')+'</select></div><div class="set-table"><div class="set-head"><span>SET</span><span>PREV</span><span>'+(isBandExercise(e.name)?'BAND':'KG')+'</span><span>'+(isBenchStaticHold(e.name)?'SEC':'REPS')+'</span><span>RPE</span><span>✓</span></div>'+rows+'</div>'+sxAssessmentPanel(e,i)+'<button class="add-set-button secondary" onclick="addSet('+i+')">＋ Add Set</button></article>';
  }).join('');
  updateLiveStats();
 }
@@ -3619,7 +3650,7 @@ window.openExerciseActions=i=>{
  sxActiveActionsUI?.openMenu(i);
 };
 window.editBandResistance=(i,j)=>{const set=work[i]?.sets[j];if(!set||!isBandExercise(work[i].name))return;const value=prompt('Band resistance: enter colour, level or identifying label. Use the same label and setup for comparable sessions.',set.bandResistance||'');if(value===null)return;set.bandResistance=value.trim().slice(0,32);set.weight='0';if(!set.bandResistance)set.done=false;renderWork();updateLiveStats();saveDraft();};
-window.setVal=(i,j,k,v)=>{if(k===0&&editingSessionId===null&&!work[i].sets[j].done){const row=work[i].sets[j];if(row.sxAdaptiveFrom)row.sxAdaptiveOverride=true;row.sxManualWeight=true;delete row.sxAdaptiveFrom;}if(isBenchStaticHold(work[i].name)&&k===1){const s=work[i].sets[j];s.durationSeconds=v===''?'':Math.min(600,Math.max(0,Math.floor(Number(v)||0)));s.reps=0;s.type='Isometric Hold';saveDraft();updateLiveStats();return;}work[i].sets[j][['weight','reps','rpe'][k]]=k===0?(v===''?'':weightValueToKg(+v).toFixed(3)):v;if(k===2&&!isBandExercise(work[i].name)&&editingSessionId===null&&work[i].sets[j].done&&sxApplyContinuousLoading(i,j))renderWork();saveDraft();updateLiveStats();refreshLiveAchievementBadge(i)};
+window.setVal=(i,j,k,v)=>{if(k===0&&editingSessionId===null&&!work[i].sets[j].done){const row=work[i].sets[j];if(row.sxAdaptiveFrom)row.sxAdaptiveOverride=true;row.sxManualWeight=true;delete row.sxAdaptiveFrom;}if(isBenchStaticHold(work[i].name)&&k===1){const s=work[i].sets[j];s.durationSeconds=v===''?'':Math.min(600,Math.max(0,Math.floor(Number(v)||0)));s.reps=0;s.type='Isometric Hold';saveDraft();updateLiveStats();return;}work[i].sets[j][['weight','reps','rpe'][k]]=k===0?(v===''?'':weightValueToKg(+v).toFixed(3)):v;if(k===2&&!isBandExercise(work[i].name)&&editingSessionId===null&&work[i].sets[j].done&&sxApplyContinuousLoading(i,j))renderWork();saveDraft();updateLiveStats();refreshLiveAchievementBadge(i);sxRefreshAssessmentPanel(i)};
 let pendingSetType=null;window.openSetTypeSheet=(i,j)=>{pendingSetType={i,j};const sheet=$('setTypeSheet');sheet.classList.add('is-open');sheet.setAttribute('aria-hidden','false');};window.closeSetTypeSheet=()=>{const sheet=$('setTypeSheet');sheet.classList.remove('is-open');sheet.setAttribute('aria-hidden','true');pendingSetType=null;};$('setTypeSheet').querySelectorAll('[data-set-type]').forEach(btn=>btn.addEventListener('click',()=>{if(!pendingSetType)return;const {i,j}=pendingSetType;closeSetTypeSheet();window.setType(i,j,btn.dataset.setType);}));
 function updateRpeComparisonPreview(value){
  const status=$('rpeSheetComparison');
@@ -3813,7 +3844,7 @@ function updateFloatingRestTimer(){
   'REST · '+(work[activeRestExercise]?.name||'WORKOUT')+(timer.phase?' · '+timer.phase:'');
 }
 function sxApplyContinuousLoading(i,j){
- if(editingSessionId!==null||!sessionActive)return false;
+ if(editingSessionId!==null||!sessionActive||window.SXAdaptiveBlocks?.assessmentConfig(work[i]))return false;
  // Also protect unlinked exercises added to a recovery session.
  if(Number(activeCycle?.week)===4||work.some(e=>Number(e.ascensionLink?.week)===6))return false;
  return window.SXAdaptiveSetGuidance?.adjustNext(work[i],j)===true;
@@ -3837,7 +3868,7 @@ window.completeSet=(i,j,done)=>{
  if(done&&editingSessionId===null&&(!window.SpartanXCardio?.isCardio(work[i].name)||
   window.SXActiveExerciseActions?.badge(work,i)))startRest(i,j);
  if(!isBandExercise(work[i].name)&&sxApplyContinuousLoading(i,j))renderWork();
- refreshLiveAchievementBadge(i);
+ refreshLiveAchievementBadge(i);sxRefreshAssessmentPanel(i);
  updateLiveStats();saveDraft();
 };
 function isNumberedWorkoutSet(set){
@@ -5555,7 +5586,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=563',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=564',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=548"></script><script src="./tools/531-native.js?v=488"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=542"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -5971,7 +6002,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=563;
+ const BUILD=564;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};
@@ -6221,7 +6252,11 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 <script src="./assets/bodybuilding/decision-engine.js?v=457"></script>
 <script src="./assets/bodybuilding/decision-policy.js?v=306"></script>
 <script src="./assets/bodybuilding/decision-panels.js?v=457"></script>
-<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./intelligence/athlete-observations.js?v=534"></script><script src="./intelligence/athlete-intelligence-layer.js?v=536"></script><script src="./assets/core/core-runtime-0.4.0.js?v=553"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=563"></script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=558"></script><script src="./assets/bodybuilding/physique-programmes.js?v=557"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=485"></script>
+<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./intelligence/athlete-observations.js?v=534"></script><script src="./intelligence/athlete-intelligence-layer.js?v=536"></script><script src="./assets/core/core-runtime-0.4.0.js?v=553"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=564"></script><script>
+// The native draft is restored before the Periodised engine loads.
+// Rehydrate assessment controls without modifying the saved draft or timer.
+if(sessionActive&&editingSessionId===null&&work.some(e=>window.SXAdaptiveBlocks?.assessmentConfig(e)))renderWork();
+</script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=564"></script><script src="./assets/bodybuilding/physique-programmes.js?v=557"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=485"></script>
 <script src="./assets/ranks/prestige-showcase.js?v=498"></script>
 <script id="sx-ascension-native-workout-handoff">
 (function(){

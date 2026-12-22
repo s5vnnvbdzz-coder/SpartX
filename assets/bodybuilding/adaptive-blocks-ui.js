@@ -12,7 +12,14 @@ const label=m=>m==='powerlifting'?'AscensionX Periodised':'Powerbuilding';
 const subtitle=m=>m==='powerlifting'?'12-week strength programme':'12 weeks · Hypertrophy / Strength & size / Hybrid';
 const history=()=>window.SpartanXAdaptiveBlockHistory?.()||[];
 const drafts=()=>window.SpartanXAdaptiveBlockDrafts?.()||[];
-const current=(s=M.read())=>M.periodisedPlans(s).find(p=>p.id===s.activeId)||null;
+const readPlans=()=>{
+ const original=M.read();
+ if(typeof window.SpartanXAdaptiveBlockHistory!=='function'||typeof window.SpartanXAdaptiveBlockDrafts!=='function')return original;
+ const upgraded=M.upgradePhasePlans(original,history(),drafts());
+ if(upgraded!==original){try{M.save(upgraded);}catch(_){return original;}}
+ return upgraded;
+};
+const current=(s=readPlans())=>M.periodisedPlans(s).find(p=>p.id===s.activeId)||null;
 const action=(text,id,cls='',attrs='')=>'<button type="button" class="sx-block-action '+cls+'" data-action="'+id+'" '+attrs+'>'+text+'</button>';
 let view='overview',editId=null,editorFromHub=false;
 
@@ -36,7 +43,7 @@ for(const m of ['powerlifting']){
 legacy.hidden=true;legacy.style.display='none';
 document.addEventListener('click',event=>{for(const card of Object.values(cards)){const menu=card.querySelector('.sx-programme-options');if(menu&&!menu.hidden&&!card.contains(event.target)){menu.hidden=true;card.querySelector('[data-block-menu]')?.setAttribute('aria-expanded','false');}}});
 function refreshCards(){
- const s=M.read(),p=current(s),saved=M.periodisedPlans(s);
+ const s=readPlans(),p=current(s),saved=M.periodisedPlans(s);
  for(const [m,card] of Object.entries(cards)){
  const g=p?.mode===m?M.progress(p,history()):null;
  const signature=JSON.stringify([p?.id,g?.completed,g?.total,g?.next?.week,g?.next?.day?.name,saved.length]);if(card.dataset.signature===signature)continue;card.dataset.signature=signature;
@@ -80,12 +87,12 @@ function dashboard(p){
  const h=history(),g=M.progress(p,h),currentWeek=g.next?.week||p.weeks,c=M.settingsAt(p,currentWeek);
  if(!previewWeek)previewWeek=currentWeek;
  const w=previewWeek,plan=M.prescribeWeek(p,w,h),percent=Math.round(100*g.completed/g.total);
- const rows=plan.sessions.map(d=>'<details class="sx-block-day" '+(g.next?.day.id===d.id&&g.next?.week===w?'open':'')+'><summary>'+esc(d.name)+'</summary>'+d.exercises.map(e=>'<div class="sx-block-ex"><strong>'+esc(e.name)+'</strong><small>'+esc(e.role==='primary'?(e.oneRM?'1RM '+e.oneRM+' kg · '+e.topPercent+'% · ':'TM '+e.tm+' kg · '):'')+'RPE '+esc(e.targetRpe)+'</small><div class="sx-block-sets">'+e.sets.filter(s=>s.type!=='Warm-up').map(s=>'<span class="sx-block-set">'+esc((s.weight!==''&&s.weight!=null?s.weight+' kg × ':'')+s.reps)+'</span>').join(' - ')+'</div></div>').join('')+'</details>').join('');
+ const rows=plan.sessions.map(d=>'<details class="sx-block-day" '+(g.next?.day.id===d.id&&g.next?.week===w?'open':'')+'><summary>'+esc(d.name)+'</summary>'+d.exercises.map(e=>'<div class="sx-block-ex"><strong>'+esc(e.name)+'</strong><small>'+esc(e.role==='primary'?(e.oneRM?'1RM '+e.oneRM+' kg · '+e.topPercent+'% · ':'TM '+e.tm+' kg · '):'')+'RPE '+esc(e.targetRpe)+'</small><div class="sx-block-sets">'+e.sets.filter(s=>s.type!=='Warm-up').map(s=>'<span class="sx-block-set">'+esc((s.weight!==''&&s.weight!=null?s.weight+' kg × ':'')+s.reps)+'</span>').join(' - ')+'</div>'+(e.assessment?'<small>Opening single · adaptive attempts</small>':'')+'</div>').join('')+'</details>').join('');
  const blocked=g.next&&M.prescribe(p,g.next.week,g.next.day.id,h).blocked;
  return '<article class="card sx-block-summary"><div class="sx-block-summary-head"><div><small>Week '+currentWeek+' of 12</small><h2>'+esc(g.finished?'Programme complete':M.phaseFor(p,currentWeek))+'</h2></div><strong>'+percent+'%</strong></div><div class="sx-block-progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"><span style="width:'+percent+'%"></span></div><div class="sx-block-summary-meta"><span>'+g.completed+' / '+g.total+' sessions</span><span>'+c.days+' sessions / week</span></div>'+(g.next?'<div class="sx-block-next"><span>Next session</span><strong>'+esc(g.next.day.name)+'</strong></div>':'')+'<div class="sx-block-actions sx-block-start-actions">'+(g.next?action('Start workout','start','',blocked?'disabled':''):'')+action('Edit','edit','','data-id="'+esc(p.id)+'"')+'</div>'+(blocked?'<p class="muted">This session has a previously paused or excluded movement. '+action('Clear prior restrictions','clear-restrictions')+'</p>':'')+'</article><article class="card sx-block-preview"><div class="sx-block-preview-head"><h2>Programme preview</h2><small>Week '+w+'</small></div>'+timeline(p)+'<h3>'+esc(M.phaseFor(p,w))+'</h3>'+rows+'</article>'+athleteFeedback(p,h);
 }
 function render(){
- const s=M.read(),p=current(s),plans=M.periodisedPlans(s);
+ const s=readPlans(),p=current(s),plans=M.periodisedPlans(s);
  if(view==='editor'&&editId&&!plans.some(p=>p.id===editId)){view='overview';editId=null;}
  if(view==='overview'&&!p&&plans.length)view='cleanup';
  screen.innerHTML=header()+(view==='cleanup'?cleanup(s):view==='editor'?setup(plans.find(p=>p.id===editId)):p?dashboard(p):setup(null));
@@ -93,7 +100,7 @@ function render(){
 }
 function open(m,dest='overview'){mode=m;view=dest;editId=null;previewWeek=null;render();if(!screen.classList.contains('active'))window.spartanxNavigateScreen?.(screen.id,{instant:true});}
 function edit(id,fromHub=false){
- const p=M.periodisedPlans(M.read()).find(p=>p.id===id);if(!p)return;
+ const p=M.periodisedPlans(readPlans()).find(p=>p.id===id);if(!p)return;
  if(M.hasDraft(id,drafts())){alert('Finish or discard the active workout before editing.');return;}
  view='editor';editId=id;editorFromHub=fromHub;render();
  if(!screen.classList.contains('active'))window.spartanxNavigateScreen?.(screen.id,{instant:true});
@@ -101,16 +108,16 @@ function edit(id,fromHub=false){
 function deletePlan(id,inScreen=true){
  if(!id)return;
  try{
-  M.deleteCycle(M.read(),id,drafts());
+  M.deleteCycle(readPlans(),id,drafts());
   if(!confirm('Delete this Periodised cycle? Your logged workouts will be kept.'))return;
-  M.save(M.deleteCycle(M.read(),id,drafts()));view='overview';editId=null;previewWeek=null;
+  M.save(M.deleteCycle(readPlans(),id,drafts()));view='overview';editId=null;previewWeek=null;
   if(inScreen||screen.classList.contains('active'))render();else refreshCards();
  }catch(e){alert(e.message);}
 }
 screen.addEventListener('submit',event=>{
  const form=event.target;
  if(form.matches('.sx-block-feedback-form')){
-  event.preventDefault();try{const s=M.read(),p=current(s),f=new FormData(form);if(!p||p.periodisedVersion!==1)return;
+  event.preventDefault();try{const s=readPlans(),p=current(s),f=new FormData(form);if(!p||p.periodisedVersion!==1)return;
   const input={lift:form.dataset.lift,ids:f.getAll('weak')};
   const result=M.setFeedback(p,history(),input);s.programmes=s.programmes.map(x=>x.id===p.id?result.plan:x);M.save(s);render();
   const details=screen.querySelector('.sx-block-feedback>details');if(details)details.open=true;
@@ -121,7 +128,7 @@ screen.addEventListener('submit',event=>{
  const f=new FormData(form);try{
  const input={lifts:f.getAll('lift'),days:Number(f.get('days')),experience:f.get('experience')};
  const values=Object.fromEntries(input.lifts.map(l=>[l,Number(String(f.get(l)).replace(',','.'))]));
- const s=M.read();
+ const s=readPlans();
  if(form.dataset.editId){
   const p=M.periodisedPlans(s).find(x=>x.id===form.dataset.editId);if(!p)throw Error('Cycle not found.');
   const result=M.editCycle(p,{...input,oneRms:values,tms:values},history(),drafts());
@@ -133,7 +140,7 @@ screen.addEventListener('submit',event=>{
 });
 screen.addEventListener('click',event=>{
  const b=event.target.closest('[data-action]');if(!b)return;
- const a=b.dataset.action,s=M.read(),p=current(s);
+ const a=b.dataset.action,s=readPlans(),p=current(s);
  if(a==='back'){if(view==='editor'&&editId&&!editorFromHub||view==='cleanup'&&p){view='overview';editId=null;render();return;}window.spartanxReturnToScreen?.('workout');return;}
  if(a==='edit'){edit(b.dataset.id||p?.id);return;}
  if(a==='delete'){deletePlan(b.dataset.id||p?.id);return;}
@@ -161,11 +168,11 @@ const workout=document.getElementById('workout');
 if(workout)new MutationObserver(()=>{if(workout.classList.contains('active'))refreshCards();}).observe(workout,{attributes:true,attributeFilter:['class']});
 function importClassic(){
  try{
-  if(M.periodisedPlans(M.read()).length){alert('A Periodised cycle already exists. Edit or delete it first.');open('powerlifting');return;}
+  if(M.periodisedPlans(readPlans()).length){alert('A Periodised cycle already exists. Edit or delete it first.');open('powerlifting');return;}
   const state=JSON.parse(localStorage.getItem('ascensionx_strength_v1')||'null'),prefs=window.SXAscensionAdaptive?.read?.(state?.cycle?.created)||{};
   const p=M.duplicateClassic(state,{...prefs,trainingDays:[],methodologyVersion:2,feedbackVersion:1},history());
   if(!confirm('Duplicate Classic AscensionX into a new 12-week programme? Current 1RMs, training maxes, selected lifts and available preferences are retained. '+p.sourceCompleted+' completed primary exposures stay in the original history; '+(p.successor?.knownEffort||0)+' qualified effort exposures inform the successor review. No completed weeks are copied. Classic stays unchanged.'))return;
-  M.save(M.addCycle(M.read(),p));open('powerlifting');
+  M.save(M.addCycle(readPlans(),p));open('powerlifting');
  }catch(e){alert(e.message);}
 }
 const menu=document.getElementById('sxAscensionOptionsMenu');

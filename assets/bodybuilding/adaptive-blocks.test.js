@@ -147,3 +147,54 @@ console.log('Build 556 single-cycle management, revisions, preserved history and
  }
 }
 console.log('Build 563 optional assistance and protected primary progression passed');
+
+// Build 564: progressive accumulation after rounding, forward-only migration,
+// and a bounded, genuinely logged assessment. No estimated max is logged.
+{
+ const q=M.create({periodisedVersion:1,methodologyVersion:2,feedbackVersion:1,lifts:M.LIFTS,days:4,experience:'advanced',oneRms:{'Back Squat':185,'Bench Press':160,Deadlift:215}});
+ const main=(p,w,l,h=[])=>M.prescribeWeek(p,w,h).sessions.flatMap(d=>d.exercises).find(e=>e.role==='primary'&&e.lift===l);
+ const sets=e=>e.sets.filter(s=>s.type!=='Warm-up');
+ const volume=e=>sets(e).reduce((v,s)=>v+s.weight*s.reps,0);
+ const expected={'Back Squat':[[140,120,4],[145,125,4],[145,130,4]],'Bench Press':[[120,105,4],[125,110,4],[125,115,4]],Deadlift:[[160,140,3],[165,145,3],[170,155,3]]};
+ for(const l of M.LIFTS)for(let w=1;w<=3;w++){
+  const e=main(q,w,l),[t,b,n]=expected[l][w-1];
+  assert.deepEqual(sets(e).map(s=>[s.weight,s.reps]),[[t,4],...Array.from({length:n},()=>[b,6])]);
+  assert(e.prescribedKg<=q.oneRms[l]*.8);if(w>1)assert(volume(e)>volume(main(q,w-1,l)));
+ }
+ const light=M.create({periodisedVersion:1,methodologyVersion:2,lifts:['Bench Press'],days:3,oneRms:{'Bench Press':60}});
+ assert(volume(main(light,3,'Bench Press'))>volume(main(light,2,'Bench Press')));
+ assert(volume(main(light,2,'Bench Press'))>volume(main(light,1,'Bench Press')));
+ const hard=record(q,2,'bench',[],ex=>{top(ex).rpe=10;top(ex).reps='2'});
+ assert(sets(main(q,3,'Bench Press',[hard])).filter(s=>s.type==='Backdown Set').every(s=>s.reps<=5));
+ const old={...q};delete old.phaseRevision;delete old.phaseRevisionFromWeek;
+ const h=[record(old,1,'squat')],s={version:1,activeId:old.id,programmes:[old,p]},snapshot=JSON.stringify([s,h]);
+ const upgraded=M.upgradePhasePlans(s,h,[]),updated=upgraded.programmes[0];
+ assert.equal(updated.phaseRevisionFromWeek,2);assert.equal(upgraded.activeId,old.id);assert.equal(upgraded.programmes[1],p);
+ assert.deepEqual(M.prescribeWeek(updated,1,h),M.prescribeWeek(old,1,h));
+ assert.equal(main(old,3,'Bench Press').prescribedReps,3);assert.equal(main(updated,3,'Bench Press').prescribedReps,4);
+ assert.equal(M.upgradePhasePlans(upgraded,h,[]),upgraded);
+ const draft=M.upgradePhasePlans(s,h,[{system:'adaptive-block',programmeId:old.id,week:3}]).programmes[0];
+ assert.equal(draft.phaseRevisionFromWeek,4);assert.deepEqual(sets(main(draft,3,'Bench Press')),sets(main(old,3,'Bench Press')));
+ assert.equal(JSON.stringify([s,h]),snapshot);
+ const assessment=(history=[])=>M.logger(q,M.prescribe(q,12,'bench',history))[0];
+ const a=assessment(),open=a.sets.find(s=>s.sxAssessmentAttempt===1);
+ assert.equal(open.weight,'145');assert.equal(open.done,false);assert.equal(M.assessmentConfig(a).maxLimit,0);
+ assert.equal(M.assessmentNext(a).status,'wait');
+ open.done=true;assert.equal(M.assessmentNext(a).status,'wait');
+ open.rpe='6.5';let n=M.assessmentNext(a);assert.equal(n.status,'ready');assert.equal(n.weight,150);
+ a.sets.push({weight:String(n.weight),reps:'1',rpe:'',type:'Top Set',done:false,sxAssessmentAttempt:n.attempt});
+ assert.equal(M.assessmentNext(a).status,'wait');a.sets.at(-1).done=true;a.sets.at(-1).rpe='8';
+ assert.equal(M.assessmentNext(a).status,'stop');
+ const history=[record(q,9,'bench',[],ex=>{top(ex).weight='145';top(ex).rpe=7;}),record(q,10,'bench',[],ex=>{top(ex).weight='150';top(ex).rpe=7;})];
+ const max=assessment(history),cfg=M.assessmentConfig(max);
+ assert(cfg.maxLimit>=160&&cfg.maxLimit<=168);assert.equal(M.assessmentNext(max).maxMode,false);
+ max.sxAssessmentMaxTest=true;const first=max.sets.find(s=>s.sxAssessmentAttempt===1);first.done=true;first.rpe='6.5';
+ n=M.assessmentNext(max);assert(n.weight>Number(first.weight)&&n.weight<=cfg.maxLimit&&n.target===9);
+ const fail=structuredClone(max);fail.sets.find(s=>s.sxAssessmentAttempt===1).failed=true;assert.equal(M.assessmentNext(fail).status,'stop');
+ const warm=structuredClone(max);warm.sets[0].done=true;warm.sets[0].rpe=8;assert.equal(M.assessmentNext(warm).status,'stop');
+ const manual=structuredClone(max);manual.sets.push({type:'Working Set',weight:'155',reps:1,done:false});assert.equal(M.assessmentNext(manual).status,'stop');
+ const limited=assessment([record(q,10,'bench',[],ex=>{top(ex).rpe=10;})]);assert.equal(M.assessmentConfig(limited).maxLimit,0);assert.equal(M.assessmentNext(limited).status,'stop');
+ assert.equal(M.assessmentConfig(assessment(history.slice(1))).maxLimit,0);
+ const legacy=M.logger(old,M.prescribe(old,12,'bench'))[0];assert.equal(M.assessmentConfig(legacy),null);
+}
+console.log('Build 564 rounded accumulation, migration, assessment gates and legacy preservation passed');

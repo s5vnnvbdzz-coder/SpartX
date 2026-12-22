@@ -92,3 +92,9 @@ html body #sxAdaptiveBlockScreen .sx-block-old-row small{font-size:11px;color:va
 
 html body #sxAdaptiveBlockScreen .sx-block-sets .sx-block-set{white-space:nowrap;display:inline-block}
 html body #sxAdaptiveBlockScreen .sx-block-action.sx-block-danger{border-color:#87464c!important;color:#ef7783!important}
+
+/* Assessment actions match native workout secondary buttons. */
+#activeWorkout .sx-assessment-panel{border-top:1px solid var(--line,#35373c);padding:12px 0 6px;display:flex;flex-direction:column;gap:8px;text-align:left}
+#activeWorkout .sx-assessment-panel small{color:var(--muted,#a3a6ad);font-size:12px;line-height:1.4}
+#activeWorkout .sx-assessment-actions{display:flex;flex-wrap:wrap;gap:8px}
+#activeWorkout .sx-assessment-actions button{flex:1 1 130px;min-height:44px;margin:0;font-size:13px;letter-spacing:normal;text-transform:none}

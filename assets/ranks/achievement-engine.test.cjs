@@ -89,7 +89,8 @@ for(const threshold of [500,600,700]){
 const largeSet=dated('2026-05-04T12:00:00Z','Deadlift',350,8);
 assert.equal(badge(evalA([...splitSingles(490),largeSet]),'club500').unlocked,false,'Neither a heavier working set nor e1RM replaces an actual single');
 assert.equal(badge(evalA(splitSingles(700).slice(0,2)),'club500').unlocked,false,'All three main lifts required');
-assert.equal(badge(evalA([...splitSingles(490),dated('2026-05-04T12:00:00Z','Deadlift',400,1,'Warm-up')]),'club500').unlocked,false);
+assert.equal(badge(evalA([...splitSingles(490),dated('2026-05-04T12:00:00Z','Deadlift',400,1,'Warm-up')]),'club500').unlocked,true,'Verified warm-up singles qualify for kg clubs');
+assert.equal(badge(evalA([...splitSingles(490),dated('2026-05-04T12:00:00Z','Deadlift',400,2,'Warm-up')]),'club500').unlocked,false,'Warm-up doubles do not qualify');
 assert.equal(get(evalA([{...dated('2026-05-01T12:00:00Z','Squat',180,1,'Top Set'),achievementBodyweightKg:100}]),'squat').value,1.8,'Canonical aliases and top singles feed ratio medals with real bodyweight evidence');
 assert.equal(badge(evalA([before,session('2026-02-05T12:00:00Z',[250,200,300],12,true)]),'trifecta').unlocked,false,'High rep actual weights still cannot feed estimated-max comparison');
 const previousStance=session('2026-01-02T12:00:00Z',[180,140,200],3);
@@ -119,7 +120,7 @@ for(const meta of [{sxPrimarySubstitution:true},{sxStrengthSizeCompanion:{weakPo
 const legacySet=dated('2026-12-20T12:00:00Z','Standing Barbell Overhead Press',80,1);
 delete legacySet.exercises[0].sets[0].done;
 assert.equal(get(evalA([legacySet],{measurements}),'ohp').value,80/92.2);
-for(const set of [{failed:true},{completed:false},{type:'Static Hold'},{type:'Warm-up 2'}]){
+for(const set of [{failed:true},{completed:false},{type:'Static Hold'},{type:'Failed Attempt'}]){
  const x=JSON.parse(JSON.stringify(secondary));Object.assign(x.exercises[0].sets[0],set);
  assert.equal(get(evalA([x],{measurements}),'squat').value,0);
 }
@@ -129,6 +130,40 @@ assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,sourceSessio
 assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,source:'SpartanX'}]}}),'deadlift').value,0);
 assert.equal(get(evalA([],{measurements,ascension:{logs:[{...direct,setsComplete:false,sets:[{weight:190,reps:1}]}]}}),'deadlift').value,0);
 assert.equal(badge(evalA([before,{...after,exercises:after.exercises.map(ex=>({...ex,sxPowerbuildingSupport:{weakPointTechnique:true}}))}]),'trifecta').unlocked,false,'Technical sessions are still excluded from progression comparisons');
+// A completed warm-up single is actually lifted weight. The classification
+// still excludes it from Forged in Iron, training time, weeks and progression.
+const capture=(x)=>({...x,achievementBodyweightKg:100});
+for(const type of ['Warm-up','Warm Up','Warm-up 2','W']){
+ const warm=capture(dated('2026-06-01T12:00:00Z','Deadlift',180,1,type));
+ const model=evalA([warm,priorSquat,priorBench]);
+ assert.equal(get(model,'deadlift').value,1.8);
+ assert.equal(get(model,'deadlift').currentTier,'Silver');
+ assert.equal(badge(model,'forged').unlocked,false,'Warm-up must not count towards working-weight achievement');
+ assert.equal(get(evalA([{...warm,duration:3600}]),'hours').value,0,'Warm-up only does not qualify as training time');
+}
+const actualWarm=capture(dated('2026-06-02T12:00:00Z','Deadlift',180,1,'Warm-up'));
+for(const patch of [{done:false},{done:undefined},{done:null},{failed:true},{completed:false},{reps:2},{reps:0},{reps:1.5},{type:'Static Hold'},{type:'Failed Attempt'}]){
+ const bad=JSON.parse(JSON.stringify(actualWarm));Object.assign(bad.exercises[0].sets[0],patch);
+ assert.equal(get(evalA([bad]),'deadlift').value,0,'Reject unverified single: '+JSON.stringify(patch));
+}
+const completedFlag=JSON.parse(JSON.stringify(actualWarm));
+delete completedFlag.exercises[0].sets[0].done;completedFlag.exercises[0].sets[0].completed=true;
+assert.equal(get(evalA([completedFlag]),'deadlift').value,1.8);
+const warmComparison={...after,exercises:after.exercises.map(ex=>({...ex,sets:[{weight:500,reps:1,type:'Warm-up',done:true}]}))};
+assert.equal(badge(evalA([before,warmComparison]),'trifecta').unlocked,false,'Warm-up singles do not influence CORE-compatible estimated progression');
+const warmReturn=capture(dated('2026-08-01T12:00:00Z','Conventional Deadlift',200,1,'Warm-up'));
+assert.equal(badge(evalA([older,warmReturn]),'renaissance').unlocked,false,'Warm-up singles do not change return-PR award');
+const warmStandalone={...direct,achievementBodyweightKg:100,sets:[{weight:180,reps:1,type:'Warm-up',done:true}]};
+assert.equal(get(evalA([],{ascension:{logs:[warmStandalone]}}),'deadlift').value,1.8);
+assert.equal(get(evalA([],{ascension:{logs:[{...warmStandalone,sets:[{weight:180,reps:1,type:'Warm-up'}]}]}}),'deadlift').value,0,'Unmarked legacy warm-up is not verified');
+const actualTotal=evalA(splitSingles(490).map(capture).concat(actualWarm));
+assert.equal(get(actualTotal,'ohp').missingSingle,true);
+const noWeight=evalA([dated('2026-06-01T12:00:00Z','Overhead Press',80,1,'Warm-up')]);
+assert.equal(get(noWeight,'ohp').missingBodyweight,true);
+assert.equal(get(noWeight,'ohp').missingSingle,undefined,'A valid single with missing bodyweight is not a missing single');
+const totalsWithWarm=evalA([capture(dated('2026-06-01T12:00:00Z','Squat',180,1)),capture(dated('2026-06-02T12:00:00Z','Bench',150,1)),capture(dated('2026-06-03T12:00:00Z','Deadlift',180,1,'Warm-up'))]);
+assert.equal(get(totalsWithWarm,'total').value,1.8+1.5+1.8);
+assert.equal(badge(totalsWithWarm,'club500').unlocked,true);
 const storedData=new Map(),storage={getItem:k=>storedData.get(k)??null,setItem:(k,v)=>storedData.set(k,v)};
 const historyBefore=JSON.stringify(historic);
 const afterRecheck=A.read(storage,{sessions:historic,profile});

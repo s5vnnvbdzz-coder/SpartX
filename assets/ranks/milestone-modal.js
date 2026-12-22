@@ -28,7 +28,7 @@
  }
  function strengthCard(c){
   const lift={squat:'Back squat',bench:'Bench press',deadlift:'Deadlift',ohp:'Overhead press',total:'Squat, bench & deadlift'}[c.id];
-  const subtitle=lift+(c.id==='total'?' - best logged singles':' - heaviest single')+(c.referenceApproximate?' · dated BW':c.missingBodyweight?' · no dated BW':'');
+  const subtitle=lift+(c.id==='total'?' - best logged singles':c.missingSingle?' - no single logged':' - heaviest single')+(c.referenceApproximate?' · dated BW':c.missingBodyweight?' · no dated BW':'');
   const goal=c.nextGoal??c.tiers.at(-1);
   const pct=Math.round(c.progress*1000)/10;
   const current=(c.referenceApproximate?'≈':'')+Number(c.value).toFixed(2)+' / '+String(Number(goal))+'× BW';

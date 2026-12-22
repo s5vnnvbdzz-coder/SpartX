@@ -825,7 +825,7 @@ if(!window.SXAdaptiveSetGuidance){
   const s=ex.sets[index];
   if(!s)return false;
   if(valid(s)&&ctx.target===null){initManual(ex);ctx=context(ex);}
-  if(!ctx.loadRule)return false; // Advisory arrow only; never invent a machine increment.
+  // Unknown increments prohibit increases, not synchronisation of an actual load.
   if(ex.sets.slice(index+1).some(x=>working(x)&&x.done))return false;
   const weight=number(s.weight),reps=number(s.reps),rpe=number(s.rpe);
   const candidates=ex.sets.slice(index+1).filter(next=>working(next)&&!next.done&&(next.rpe===''||next.rpe==null));
@@ -845,11 +845,11 @@ if(!window.SXAdaptiveSetGuidance){
   const first=ex.sets.find(valid),base=number(first?.weight);
   if(!(base>0&&weight>0))return false;
   const rule=ctx.loadRule;
-  const to=increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{
+  const to=rule?increaseKg(ex.name,weight,reps,rpe,ctx.min,ctx.max,ctx.target,{
    late:ctx.week===4||ctx.week===5,
    ceiling:ctx.weakPoint?Math.min(base*1.10,weight*1.05):base*1.2,
    step:rule.step,
-   offset:rule.offset});
+   offset:rule.offset}):weight;
   for(const next of candidates){
    const old=next.sxAdaptiveFrom,current=number(next.weight);
    if(old&&current!==old.to)continue;
@@ -862,7 +862,7 @@ if(!window.SXAdaptiveSetGuidance){
    }
    // Preserve an already higher planned load with no adaptive source;
    // otherwise carry the latest working prescription through pending rows.
-   if(!old&&Number.isFinite(current)&&current>to)continue;
+   // Untouched historical prescriptions are rebased to the completed load.
    if(to===current)continue;
    // At target, carry the last successfully used load only to comparable
    // or previously auto-filled rows; no automatic upward progression.

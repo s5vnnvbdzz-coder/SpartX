@@ -3468,7 +3468,7 @@ document.addEventListener('keydown',event=>{
 function sxExerciseCompletion(exercise,active,editing,validSet){
  const sets=Array.isArray(exercise?.sets)?exercise.sets:[];
  const completed=sets.filter(s=>s?.done===true&&validSet(s,exercise.name)).length;
- const assessing=active&&!editing&&window.SXAdaptiveBlocks?.assessmentNext(exercise);
+ const assessing=active&&!editing&&globalThis.SXAdaptiveBlocks?.assessmentNext?.(exercise);
  const complete=active&&!editing&&sets.length>0&&completed===sets.length&&(!assessing||assessing.status==='stop');
  if(!complete&&exercise)delete exercise.sxCompletedCardExpanded;
  return {completed,total:sets.length,complete,collapsed:complete&&exercise.sxCompletedCardExpanded!==true};
@@ -6252,7 +6252,11 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
 <script src="./assets/bodybuilding/decision-engine.js?v=457"></script>
 <script src="./assets/bodybuilding/decision-policy.js?v=306"></script>
 <script src="./assets/bodybuilding/decision-panels.js?v=457"></script>
-<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./intelligence/athlete-observations.js?v=534"></script><script src="./intelligence/athlete-intelligence-layer.js?v=536"></script><script src="./assets/core/core-runtime-0.4.0.js?v=553"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=564"></script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=564"></script><script src="./assets/bodybuilding/physique-programmes.js?v=557"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=485"></script>
+<script src="./assets/bodybuilding/split-audit.js?v=439"></script><script src="./assets/bodybuilding/programme-builder.js?v=457"></script><script src="./intelligence/athlete-observations.js?v=534"></script><script src="./intelligence/athlete-intelligence-layer.js?v=536"></script><script src="./assets/core/core-runtime-0.4.0.js?v=553"></script><script src="./assets/bodybuilding/adaptive-blocks.js?v=564"></script><script>
+// The native draft is restored before the Periodised engine loads.
+// Rehydrate assessment controls without modifying the saved draft or timer.
+if(sessionActive&&editingSessionId===null&&work.some(e=>window.SXAdaptiveBlocks?.assessmentConfig(e)))renderWork();
+</script><script src="./assets/bodybuilding/adaptive-blocks-ui.js?v=564"></script><script src="./assets/bodybuilding/physique-programmes.js?v=557"></script><script src="./assets/ui/motion-core.js?v=440"></script><script src="./assets/ui/motion-analysis.js?v=485"></script>
 <script src="./assets/ranks/prestige-showcase.js?v=498"></script>
 <script id="sx-ascension-native-workout-handoff">
 (function(){

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify actual native document scroll stops just above the visible fixed chrome."""
+"""Verify the native active-workout scroll owner and stationary shared chrome."""
 import os
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -11,7 +11,7 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
  opts=Options()
  for arg in ['--headless=new','--no-sandbox','--disable-dev-shm-usage']:
   opts.add_argument(arg)
- opts.add_experimental_option('mobileEmulation',{'deviceMetrics':{'width':width,'height':height,'pixelRatio':3}})
+ opts.add_experimental_option('mobileEmulation',{'deviceMetrics':{'width':width,'height':height,'pixelRatio':3,'mobile':True,'touch':True}})
  driver=webdriver.Chrome(options=opts)
  run=lambda code,*args:driver.execute_script(code,*args)
  wait=WebDriverWait(driver,20)
@@ -24,15 +24,16 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
     switchScreen('activeWorkout',{instant:true});renderWork();
   """)
   measure="""
-    window.scrollTo(0,1e7);
+    sxScrollActiveWorkoutTo(1e7);
     const b=document.getElementById('finishWorkoutBottom').getBoundingClientRect();
     const d=document.getElementById('discardWorkout').getBoundingClientRect();
     const nav=document.getElementById('trackerNav').getBoundingClientRect();
     const rest=document.getElementById('floatingRestTimer'),r=rest.getBoundingClientRect();
     const running=!rest.classList.contains('hidden')&&r.height>0;
     const boundary=running?Math.min(r.top,nav.top):nav.top;
-    const root=document.scrollingElement;
-    return {gap:boundary-Math.max(b.bottom,d.bottom),scroll:window.scrollY,max:root.scrollHeight-root.clientHeight,
+    const root=sxActiveWorkoutScrollOwner();
+    return {gap:boundary-Math.max(b.bottom,d.bottom),scroll:sxActiveWorkoutScrollTop(),max:root.scrollHeight-root.clientHeight,
+      owner:root.id||root.tagName,windowScroll:window.scrollY,headerTop:document.querySelector("body>header").getBoundingClientRect().top,navBottom:nav.bottom,viewport:innerHeight,navHeight:nav.height,
       visible:running,nav:nav.top,rest:r.top,button:b.bottom,footer:getComputedStyle(document.querySelector('#activeWorkout>.spartanx-page-footer')).display,
       active:document.querySelector('.screen.active').id};
   """
@@ -45,6 +46,11 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
    except Exception:
     raise AssertionError(f'{width}px rest={running}: {run(measure)}')
    assert m['footer']=='none' and m['scroll']>0,m
+   assert abs(m['headerTop'])<=2 and abs(m['navBottom']-m['viewport'])<=2,m
+   if width<768:
+    assert m['owner']=='activeWorkout' and abs(m['windowScroll'])<=1,m
+   else:
+    assert m['owner']!='activeWorkout',m
    print(f'PASS {width}px rest={running}: {m}',flush=True)
    return m
   without=check(False)
@@ -52,12 +58,13 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
   run("document.querySelector('#exerciseList input.done').click()")
   with_rest=check(True)
   assert with_rest['max']>without['max'],(with_rest,without)
+  assert abs(with_rest['navHeight']-without['navHeight'])<=1 and abs(with_rest['nav']-without['nav'])<=1,(with_rest,without)
   # Interior scrolling is still native, even when timer is running.
-  run("window.scrollTo(0,300)")
-  wait.until(lambda _: abs(run("return window.scrollY")-300)<2)
+  run("sxScrollActiveWorkoutTo(300)")
+  wait.until(lambda _: abs(run("return sxActiveWorkoutScrollTop()")-300)<2)
   run("document.getElementById('restClose').click()")
   wait.until(lambda _:run("return document.getElementById('floatingRestTimer').classList.contains('hidden')"))
-  assert abs(run("return window.scrollY")-300)<2,'Rest expiry/skip must not reposition an interior scroll'
+  assert abs(run("return sxActiveWorkoutScrollTop()")-300)<2,'Rest expiry/skip must not reposition an interior scroll'
   check(False)
   # No changes to the workout or completed sets from the scroll controller.
   assert run("return work.length===7&&work[0].sets[0].done===true&&work[0].sets[1].done===false")
@@ -66,7 +73,7 @@ for width,height in [(320,700),(390,844),(430,932),(768,900)]:
     const names=['Pause Squat','45° Back Extension','Leg Extension','Cable Crunch'];
     db.sessions=[{id:999,date:'2026-01-01',exercises:names.slice(0,2).map(name=>({name,sets:[{type:'Working Set',weight:10,reps:10,done:true}]}))}];
     work=names.map((name,i)=>({name,rest:120,notes:'',sets:[{type:'Working Set',weight:'25',reps:'10',rpe:'8',done:i!==3}]}));
-    window.scrollTo(0,0);renderWork();
+    sxScrollActiveWorkoutTo(0);renderWork();
   """)
   geometry=run("""
     return [...document.querySelectorAll('#exerciseList>.exercise-card>.exercise-title-row')].map(h=>{

@@ -57,6 +57,63 @@ const {chromium,webkit,devices}=require('playwright');
    assert(!(await page.locator('#trackerNav').isVisible()));
    await page.evaluate(()=>{const e=document.querySelector('#setTypeSheet');e.classList.remove('is-open');e.setAttribute('aria-hidden','true');window.SXModalViewport.refresh();});
    assert(!(await page.evaluate(()=>window.SXModalViewport.isOpen())));
+   // Regression for the iPhone screen recording: the workout moves, not
+   // the shared header, nav or document, even during repeated scrolling.
+   await page.evaluate(()=>{
+    work=['Back Squat','Bench Press','Deadlift','Leg Press','Triceps Pushdown','Rear Delt Reverse Fly','Machine Chest Fly'].map(name=>({name,rest:120,notes:'',sets:Array.from({length:3},()=>({type:'Working Set',weight:'25',reps:'15',rpe:'7',done:false}))}));
+    sessionActive=true;editingSessionId=null;activeCycle=null;sessionStarted=Date.now();renderWork();
+   });
+   await page.waitForFunction(()=>sxActiveWorkoutScrollOwner().id==='activeWorkout'&&document.querySelector('#activeWorkout').scrollHeight>document.querySelector('#activeWorkout').clientHeight+500);
+   const geometry=()=>page.evaluate(()=>{
+    const p=document.getElementById('activeWorkout'),n=document.getElementById('trackerNav').getBoundingClientRect(),h=document.querySelector('body>header').getBoundingClientRect();
+    const rest=document.getElementById('floatingRestTimer'),r=rest.getBoundingClientRect();
+    return {scroll:p.scrollTop,root:scrollY,navBottom:n.bottom,navTop:n.top,navHeight:n.height,headerTop:h.top,headerBottom:h.bottom,paneTop:p.getBoundingClientRect().top,paneBottom:p.getBoundingClientRect().bottom,viewport:innerHeight,restTop:rest.classList.contains('hidden')?null:r.top};
+   });
+   const initial=await geometry();
+   assert(initial.navHeight>0&&Math.abs(initial.navBottom-initial.viewport)<=2&&Math.abs(initial.headerTop)<=2,JSON.stringify(initial));
+   const verifyChrome=g=>{
+    assert(Math.abs(g.root)<=1&&Math.abs(g.navBottom-g.viewport)<=2&&Math.abs(g.headerTop)<=2,JSON.stringify(g));
+    assert(Math.abs(g.navTop-initial.navTop)<=2&&Math.abs(g.navHeight-initial.navHeight)<=1&&Math.abs(g.headerBottom-initial.headerBottom)<=2,JSON.stringify(g));
+    assert(Math.abs(g.paneTop-g.headerBottom)<=2&&Math.abs(g.paneBottom-(g.restTop??g.navTop))<=2,JSON.stringify(g));
+   };
+   verifyChrome(initial);
+   const samples=await page.evaluate(async()=>{
+    const pane=document.getElementById('activeWorkout'),nav=document.getElementById('trackerNav'),header=document.querySelector('body>header'),samples=[];
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    for(const top of [150,300,600,900,300,pane.scrollHeight,0,300]){
+     pane.scrollTop=top;
+     await frame();await frame();
+     const n=nav.getBoundingClientRect(),h=header.getBoundingClientRect(),p=pane.getBoundingClientRect();
+     samples.push({scroll:pane.scrollTop,root:scrollY,navBottom:n.bottom,navTop:n.top,navHeight:n.height,headerTop:h.top,headerBottom:h.bottom,paneTop:p.top,paneBottom:p.bottom,viewport:innerHeight,restTop:null});
+    }
+    return samples;
+   });
+   assert(Math.max(...samples.map(s=>s.scroll))>900&&samples.at(-1).scroll>=299,JSON.stringify(samples));
+   samples.forEach(verifyChrome);
+   await page.evaluate(()=>{openSetTypeSheet(0,0);window.SXModalViewport.refresh();});
+   assert(!(await page.locator('#trackerNav').isVisible()));
+   const locked=await page.evaluate(()=>{
+    const pane=document.getElementById('activeWorkout'),before=pane.scrollTop;
+    const event=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true,composed:true});
+    pane.dispatchEvent(event);return {blocked:event.defaultPrevented,offset:before,after:pane.scrollTop};
+   });
+   assert(locked.blocked&&locked.offset===locked.after);
+   await page.evaluate(()=>{closeSetTypeSheet();window.SXModalViewport.refresh();});
+   await page.waitForFunction(()=>!window.SXModalViewport.isOpen()&&document.querySelector('#trackerNav').getBoundingClientRect().height>0);
+   const afterSheet=await geometry();verifyChrome(afterSheet);assert(Math.abs(afterSheet.scroll-300)<=2,JSON.stringify(afterSheet));
+   await page.evaluate(()=>document.querySelector('#exerciseList input.done').click());
+   await page.waitForFunction(()=>{const r=document.getElementById('floatingRestTimer'),p=document.getElementById('activeWorkout');return !r.classList.contains('hidden')&&Math.abs(p.getBoundingClientRect().bottom-r.getBoundingClientRect().top)<=2;});
+   verifyChrome(await geometry());
+   await page.evaluate(()=>document.getElementById('restClose').click());
+   await page.waitForFunction(()=>Math.abs(document.getElementById('activeWorkout').getBoundingClientRect().bottom-document.getElementById('trackerNav').getBoundingClientRect().top)<=2);
+   const beforeHistory=await geometry();verifyChrome(beforeHistory);
+   await page.evaluate(()=>{sxScrollActiveWorkoutTo(300);showExercisePR('Back Squat');});
+   await page.waitForFunction(()=>document.querySelector('.screen.active').id==='exerciseHistoryScreen');
+   await page.evaluate(()=>document.getElementById('closeExerciseHistory').click());
+   await page.waitForFunction(()=>document.querySelector('.screen.active').id==='activeWorkout'&&Math.abs(sxActiveWorkoutScrollTop()-300)<=2);
+   verifyChrome(await geometry());
+   assert(await page.evaluate(()=>work.length===7&&work[0].sets[0].done&&!work[0].sets[1].done));
+   console.log('PASS stationary active-workout chrome, scroll, rest and history restoration '+device);
    console.log('PASS modal viewport '+device);
   }finally{await browser.close();}
  }

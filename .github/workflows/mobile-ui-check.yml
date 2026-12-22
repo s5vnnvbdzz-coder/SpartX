@@ -49,7 +49,7 @@ jobs:
           options.add_argument('--no-sandbox')
           options.add_argument('--disable-dev-shm-usage')
           options.add_argument('--disable-gpu')
-          options.add_experimental_option('mobileEmulation',{'deviceMetrics':{'width':390,'height':844,'pixelRatio':3},'userAgent':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'})
+          options.add_experimental_option('mobileEmulation',{'deviceMetrics':{'width':390,'height':844,'pixelRatio':3,'mobile':True,'touch':True},'userAgent':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'})
           options.set_capability('goog:loggingPrefs',{'browser':'ALL'})
           browser=webdriver.Chrome(options=options)
           wait=WebDriverWait(browser,20)
@@ -84,11 +84,14 @@ jobs:
             unlocked=browser.execute_script("""return {
               bodyPosition:document.body.style.position,
               htmlOverflow:document.documentElement.style.overflow,
+              owner:sxActiveWorkoutScrollOwner().id,
+              paneOverflow:getComputedStyle(document.querySelector("#activeWorkout")).overflowY,
+              modalOpen:document.documentElement.classList.contains("sx-modal-open"),
               chooserHidden:document.querySelector('#sessionOptionsMenu').hidden,
               active:document.querySelector('.screen.active')?.id
             }""")
             print('AFTER NEW WORKOUT TRANSITION:',unlocked)
-            assert unlocked['bodyPosition']!='fixed' and unlocked['htmlOverflow']!='hidden' and unlocked['chooserHidden'] and unlocked['active']=='activeWorkout', 'Workout must not remain scroll-locked after choosing New Workout'
+            assert unlocked['bodyPosition']!='fixed' and unlocked['htmlOverflow']!='hidden' and not unlocked['modalOpen'] and unlocked['owner']=='activeWorkout' and unlocked['paneOverflow'] in ['auto','scroll'] and unlocked['chooserHidden'] and unlocked['active']=='activeWorkout', 'Workout must not remain scroll-locked after choosing New Workout'
             # The compact summary keeps a clear timer/pause block, three readable
             # metrics and a diagram-only thumbnail at iPhone width.
             summary=browser.execute_script("""
@@ -116,23 +119,23 @@ jobs:
             browser.execute_script("""const spacer=document.createElement('div');
               spacer.id='sxSummaryRegressionSpacer';spacer.style.height='1500px';
               document.querySelector('#activeWorkout').appendChild(spacer);
-              window.scrollTo(0,500);""")
-            wait.until(lambda d:d.execute_script("""return window.scrollY>400&&
+              sxScrollActiveWorkoutTo(500);""")
+            wait.until(lambda d:d.execute_script("""return sxActiveWorkoutScrollTop()>400&&
               document.querySelector('#sessionSummarySticky').getBoundingClientRect().bottom<
               document.querySelector('body>header').getBoundingClientRect().bottom;"""))
             scrolled=browser.execute_script("""const wrapper=document.querySelector('#sessionSummarySticky');
               const card=wrapper.querySelector('.session-summary-bar');
               return {notFloating:!wrapper.classList.contains('is-floating'),
                 notFixed:!['fixed','sticky'].includes(getComputedStyle(card).position)&&!['fixed','sticky'].includes(getComputedStyle(wrapper).position),
-                unlocked:document.body.style.position!=='fixed'&&document.documentElement.style.overflow!=='hidden',
+                unlocked:document.body.style.position!=='fixed'&&document.documentElement.style.overflow!=='hidden'&&!document.documentElement.classList.contains('sx-modal-open')&&sxActiveWorkoutScrollOwner().id==='activeWorkout',
                 compact:card.getBoundingClientRect().height<120,
                 offscreen:card.getBoundingClientRect().bottom<=0};""")
             print('NON-FLOATING ACTIVE SESSION SUMMARY:',scrolled)
             assert all(scrolled.values()), 'Summary must scroll offscreen in normal flow without locking workout scrolling'
             browser.save_screenshot('/tmp/active-workout-scrolled.png')
-            browser.execute_script('window.scrollTo(0,0)')
+            browser.execute_script('sxScrollActiveWorkoutTo(0)')
             wait.until(lambda d:d.execute_script("""const bar=document.querySelector('#sessionSummarySticky');
-              return window.scrollY<5&&!bar.classList.contains('is-floating')&&bar.getBoundingClientRect().bottom>0;"""))
+              return sxActiveWorkoutScrollTop()<5&&!bar.classList.contains('is-floating')&&bar.getBoundingClientRect().bottom>0;"""))
             browser.execute_script("document.querySelector('#sxSummaryRegressionSpacer').remove()")
             # Active Workout now has a direct Finish & Save action in place of Options.
             active_actions=browser.execute_script("""return {
@@ -227,7 +230,7 @@ jobs:
             wait.until(lambda d:d.execute_script("return !location.pathname.includes('/AscensionX/') && !!document.querySelector('#resumeSession') && typeof sessionActive!=='undefined'"))
             assert browser.execute_script("return sessionActive && work[0].name==='Bench Press' && Number(work[0].sets[0].weight)===80 && work[0].sets[0].done===true")
             browser.execute_script("if(!document.querySelector('#activeWorkout').classList.contains('active'))document.querySelector('#resumeSession').click()")
-            wait.until(lambda d:d.execute_script("return document.querySelector('#activeWorkout').classList.contains('active') && getComputedStyle(document.documentElement).overflow!=='hidden'"))
+            wait.until(lambda d:d.execute_script("return document.querySelector('#activeWorkout').classList.contains('active') && !document.documentElement.classList.contains('sx-modal-open') && sxActiveWorkoutScrollOwner().id==='activeWorkout' && ['auto','scroll'].includes(getComputedStyle(document.querySelector('#activeWorkout')).overflowY)"))
             browser.execute_script('document.querySelector("#openExerciseLibrary").click()')
             wait.until(lambda d:d.execute_script('return document.querySelector("#exerciseLibraryScreen")?.classList.contains("active")'))
             result=browser.execute_script('''const h=document.querySelector("#sxHeaderExerciseControls"),brand=document.querySelector("#sxBrandHeader"),rect=h.getBoundingClientRect(),head=document.querySelector("body>header").getBoundingClientRect();return {title:h?.querySelector("h1")?.textContent,custom:document.querySelector("#openCustomExercise")?.textContent,back:document.querySelector("#closeExerciseLibrary")?.getAttribute("aria-label"),parent:h?.parentElement?.tagName,headerVisible:rect.height>0,brandHidden:getComputedStyle(brand).display==="none",headerTop:head.top,headerBottom:head.bottom,controlsTop:rect.top,controlsBottom:rect.bottom,controlsWidth:rect.width,viewportWidth:innerWidth};''')

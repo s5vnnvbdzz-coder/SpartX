@@ -1,10 +1,21 @@
 name: SpartanX modal viewport browser checks
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'AscensionX/index.html'
+      - 'assets/navigation/shared-app-shell.css'
+      - 'assets/ui/modal-viewport.*'
+      - 'assets/ascension/quick-access.js'
+      - 'tests/modal-viewport.browser.test.cjs'
+      - '.github/workflows/modal-viewport.yml'
   push:
     branches: [main]
     paths:
       - 'index.html'
       - 'AscensionX/index.html'
+      - 'assets/navigation/shared-app-shell.css'
       - 'assets/ui/modal-viewport.*'
       - 'assets/ascension/quick-access.js'
       - 'tests/modal-viewport.browser.test.cjs'

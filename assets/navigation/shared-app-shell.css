@@ -57,3 +57,35 @@ html body #sxToolDetailBack svg{width:var(--sx-shell-icon)!important;height:var(
 html body:has(>main>#sxToolDetail.screen.active) #trackerNav{display:none!important}
 html body:has(>main>#sxToolDetail.screen.active){padding-top:0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
 @media(max-width:390px){html body:has(>main>#sxToolDetail.screen.active)>header{padding-inline:10px!important}}
+
+
+/* Native workout shell. On desktop the document remains the scroll owner.
+   Mobile/WebKit instead scrolls the exercise pane, never the viewport that
+   owns the fixed header, tabs, rest bar and modal surfaces. */
+html body:has(>main>#activeWorkout.screen.active){
+ padding-bottom:calc(var(--sx-active-bottom-clearance,var(--sx-nav-live-height,82px)) + 12px)!important;
+}
+html body:has(>main>#activeWorkout.screen.active)>main{padding-bottom:0!important;margin-bottom:0!important;min-height:0!important}
+html body main>#activeWorkout.screen.active{padding-bottom:0!important;margin-bottom:0!important;min-height:0!important;height:auto!important}
+html body main>#activeWorkout.screen.active>.spartanx-page-footer{display:none!important}
+@media(max-width:767px) and (pointer:coarse){
+ html:has(>body>main>#activeWorkout.screen.active){
+  height:100%;min-height:0;overflow:hidden!important;overscroll-behavior:none!important;-webkit-overflow-scrolling:auto;
+ }
+ html body:has(>main>#activeWorkout.screen.active){
+  box-sizing:border-box;height:100vh;height:100dvh;min-height:0!important;
+  padding:0!important;overflow:hidden!important;overscroll-behavior:none!important;-webkit-overflow-scrolling:auto;
+ }
+ html body:has(>main>#activeWorkout.screen.active)>main{
+  box-sizing:border-box;padding:0!important;margin:0 auto!important;
+  height:calc(100vh - var(--sx-header-live-height) - var(--sx-active-bottom-clearance,var(--sx-nav-live-height,82px)))!important;
+  height:calc(100dvh - var(--sx-header-live-height) - var(--sx-active-bottom-clearance,var(--sx-nav-live-height,82px)))!important;
+  overflow:hidden!important;min-height:0!important;
+ }
+ html body:has(>main>#activeWorkout.screen.active)>main>#activeWorkout.screen.active{
+  box-sizing:border-box;height:100%!important;margin:0!important;
+  padding:16px 16px 12px!important;overflow-x:hidden!important;overflow-y:auto!important;
+  overscroll-behavior:none!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+  scroll-padding-bottom:12px;
+ }
+}

@@ -91,6 +91,7 @@ const {chromium}=require('playwright');
   assert.equal(await dead.locator('.sx-milestone-progress > span').evaluate(el=>el.style.width),'80%');
   assert.equal(await bench.locator('.sx-strength-percent').innerText(),'81.5%');
   assert.equal(await page.locator('[data-milestone-id="ohp"] .sx-milestone-count').innerText(),'0.00 / 0.5× BW');
+  assert.equal(await page.locator('[data-milestone-id="ohp"] .sx-milestone-title small').innerText(),'Overhead press - no single logged');
   assert.equal(await dead.locator('.sx-milestone-next,.sx-milestone-step').count(),0,'Do not restore redundant progress headings');
   assert.deepEqual(await dead.locator('.sx-milestone-tier small').allTextContents(),['1.25× BW','1.75× BW','2.25× BW','3× BW']);
   assert.deepEqual(await bench.locator('.sx-milestone-tier small').allTextContents(),['0.75× BW','1× BW','1.5× BW','2× BW']);
@@ -114,6 +115,20 @@ const {chromium}=require('playwright');
   assert.equal(await squat.locator('.sx-milestone-tier.is-earned').count(),2);
   assert.match(await page.locator('[data-milestone-id="ohp"] .sx-milestone-count').innerText(),/^≈0.87 /);
   assert.equal(await bench.locator('.sx-strength-percent').innerText(),'81.5%','Captured weight remains authoritative');
+  await page.keyboard.press('Escape');
+  // Regression: explicitly completed warm-ups are real singles, not inferred
+  // from heavier doubles or training maxes. Do not change working-set metrics.
+  await page.evaluate(()=>{
+   db.sessions=[{id:'warmup-fixture',date:'2026-12-03T12:00:00Z',achievementBodyweightKg:100,exercises:[
+    {name:'Deadlift',sets:[{weight:180,reps:1,type:'Warm-up',done:true},{weight:200,reps:2,type:'Working Set',done:true},{weight:220,reps:1,type:'Warm-up',done:false}]},
+    {name:'Overhead Press',sets:[{weight:80,reps:6,type:'Working Set',done:true}]}
+   ]}];
+  });
+  await opener.click();
+  assert.equal(await dead.locator('.sx-milestone-count').innerText(),'1.80 / 2.25× BW');
+  assert.equal(await dead.locator('.sx-strength-percent').innerText(),'80%');
+  assert.equal(await dead.locator('.sx-milestone-tier.is-earned').count(),2);
+  assert.equal(await page.locator('[data-milestone-id="ohp"] .sx-milestone-title small').innerText(),'Overhead press - no single logged');
   await page.keyboard.press('Escape');
   console.log('PASS: no-nav full-screen milestone popup, four tiers on all eleven paths, actual-single progress, focus return and mobile geometry');
   if(errors.length)console.log('Browser warnings:',errors.slice(0,5));

@@ -47,14 +47,16 @@ function identity(name){
 const kind=name=>identity(name)?.split(':')[0]||null;
 const unchecked=v=>v===false||v===0||v==='false'||v==='0';
 const checked=v=>v===true||v===1||v==='true'||v==='1';
-// A saved native row is actual evidence, even when it belongs to a secondary
-// or technique session. Legacy rows may omit completion flags; explicit
-// failures, unchecked sets, warmups and holds must not become achievements.
+const warmup=s=>/^(?:w|warm ?up(?: set)?(?: \d+)?)$/.test(canonical(s?.type||s?.label));
+// Saved main-lift work is evidence even on secondary/technique days. For
+// single-only badges, an explicitly completed warm-up single is also actual
+// weight lifted. Never count warm-ups toward working-set or progression metrics.
 function actualSet(s){
  const type=canonical(s?.type||s?.label);
  return !!s&&positive(s.weight)>0&&positive(s.reps)>0&&Number.isInteger(Number(s.reps))&&
   !unchecked(s.done)&&!unchecked(s.completed)&&!checked(s.failed)&&
-  !/^(?:w|warm ?up(?: set)?(?: \d+)?|failed(?: set| attempt)?(?: \d+)?|hold|static hold|isometric hold)$/.test(type);
+  !/^(?:failed(?: set| attempt)?(?: \d+)?|hold|static hold|isometric hold)$/.test(type)&&
+  (!warmup(s)||(Number(s.reps)===1&&(checked(s.done)||checked(s.completed))));
 }
 function recordDate(record){
  for(const raw of [record?.date,record?.completedAt,record?.startedAt,record?.createdAt,record?.timestamp]){
@@ -108,7 +110,7 @@ function records(sessions,measurements,ascension){
     if(!actualSet(s))continue;
     const reps=Number(s.reps),kg=Number(s.weight);
     const cycle=kind(link?.lift)===lift&&Number.isFinite(when(link.cycleId))&&Number.isInteger(Number(link.week))&&Number(link.week)>=1&&Number(link.week)<=6&&date>=when(link.cycleId)?link.cycleId:null;
-    result.push({lift,comparison,date,cycle,week:Number(link?.week)||null,kg,reps,estimate:reps<=8?(reps===1?kg:kg*(1+reps/30)):null,technical,comparable:setOK(s),...evidence});
+    result.push({lift,comparison,date,cycle,week:Number(link?.week)||null,kg,reps,estimate:reps<=8?(reps===1?kg:kg*(1+reps/30)):null,technical,warmup:warmup(s),comparable:setOK(s)&&!warmup(s),...evidence});
    }
   }
  }
@@ -121,7 +123,7 @@ function records(sessions,measurements,ascension){
   const evidence=bodyweightEvidence(log,date,measurements);
   for(const s of Array.isArray(log.sets)?log.sets:[]){
    if(!actualSet(s)||!(checked(s.done)||checked(s.completed)||(s.done==null&&s.completed==null&&log.setsComplete===true)))continue;
-   result.push({lift,comparison,date,kg:Number(s.weight),reps:Number(s.reps),standalone:true,...evidence});
+   result.push({lift,comparison,date,kg:Number(s.weight),reps:Number(s.reps),standalone:true,warmup:warmup(s),...evidence});
   }
  }
  return result;
@@ -207,9 +209,9 @@ function snapshot({sessions,ascension,measurements=[],profile={},prefs={},legacy
  const seconds=saved.reduce((n,s)=>n+positive(s.duration),0),bw=positive(profile.bodyweight),standard=profile.standard==='female'?'female':profile.standard==='male'?'male':null;
  const scores={},absolute={},workingMax={},references={};
  for(const k of Object.keys(LIFTS)){
-  const working=actualRows.filter(r=>r.lift===k);
+  const working=actualRows.filter(r=>r.lift===k&&!r.warmup);
   workingMax[k]=working.reduce((m,r)=>Math.max(m,r.kg),0);
-  const singles=working.filter(r=>r.reps===1);
+  const singles=actualRows.filter(r=>r.lift===k&&r.reps===1);
   absolute[k]=singles.reduce((m,r)=>Math.max(m,r.kg),0);
   // Keep the established best actual-single ratio, using captured workout
   // weight first or the closest dated Measures entry when capture is absent.
@@ -227,6 +229,7 @@ function snapshot({sessions,ascension,measurements=[],profile={},prefs={},legacy
   if(r)Object.assign(c,{referenceKg:r.bodyweight,referenceDate:r.bodyweightDate,referenceApproximate:r.bodyweightSource==='measurement'});
   if(id==='total')c.referenceApproximate=scores.total>0&&SBD.some(k=>references[k]?.bodyweightSource==='measurement');
   if(id!=='total'&&absolute[id]>0&&!r)c.missingBodyweight=true;
+  if(id!=='total'&&!absolute[id])c.missingSingle=true;
   categories.push(c);
  });
  const flags={first:saved.length>0,forged:SBD.every(k=>workingMax[k]>=100),club500:total>=500,club600:total>=600,club700:total>=700,renaissance:renaissance(rows,all),complete:false,discipline:week.discipline,veteran:week.weeks>=52,elite:legacy?.categories?.length===4&&legacy.categories.every(c=>c.unlocked===4),trifecta:trifecta(rows)};

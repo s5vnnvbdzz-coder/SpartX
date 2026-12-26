@@ -2464,7 +2464,7 @@ body #themeChoice,body #toolsThemeChoice{appearance:none!important;-webkit-appea
 <section id="routineBuilderScreen" class="screen"><div class="row between"><div><div class="eyebrow">ROUTINE BUILDER</div><h1>Create routine</h1></div><button type="button" class="back-button spartan-back-button sx-page-back" id="cancelRoutineBuilder"><span class="sx-page-back-arrow" aria-hidden="true">←</span></button></div><div class="card"><label for="routineName">ROUTINE NAME</label><input id="routineName" maxlength="40" placeholder="e.g. Upper body A"><div class="row between" style="margin-top:15px"><h2>Exercises</h2><span class="tiny" id="routineExerciseCount">0 exercises</span></div><div id="routineDraftList"><p class="muted tiny">Add exercises to build your routine.</p></div><button id="addRoutineExercise" class="secondary" style="width:100%;margin-top:10px">＋ ADD EXERCISE</button><button id="saveRoutine" class="start-workout-button">SAVE ROUTINE</button></div></section>
 <section id="activeWorkout" class="screen">
  <div class="sx-active-workout-name"><h1 id="activeWorkoutName" role="button" tabindex="0" title="Tap to rename workout" aria-label="Rename active workout">Workout</h1></div>
-<div class="session-summary-sticky" id="sessionSummarySticky"><div class="session-summary-bar"><div class="summary-metric session-duration-metric"><span>DURATION</span><div class="session-duration-control"><strong id="sessionClock">00:00:00</strong><button type="button" id="sessionPauseButton" class="session-pause-button" aria-label="Pause workout timer" title="Pause workout timer">Ⅱ</button></div></div><div class="summary-metric"><span>VOLUME</span><strong id="liveVolume">0 kg</strong></div><div class="summary-metric"><span>SETS</span><strong id="liveSets">0</strong></div><button type="button" class="muscle-preview" id="openMuscleDiagram" aria-label="View muscles worked" title="View muscles worked"><div id="muscleDiagram"></div></button><button type="button" class="summary-dismiss" id="dismissSessionSummary" aria-label="Hide session summary">×</button></div></div><div id="discardWorkoutOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardWorkoutTitle"><div class="detail-panel" style="max-width:360px;text-align:center"><div class="eyebrow">END SESSION</div><h2 id="discardWorkoutTitle" style="font-size:22px;margin:10px 0">Are you sure?</h2><p class="muted" style="margin:0 0 20px">Do you want to discard this workout? Your exercises and logged sets will be lost.</p><div class="row" style="gap:10px"><button id="cancelDiscardWorkout" class="secondary" type="button" style="flex:1">NO</button><button id="confirmDiscardWorkout" type="button" style="flex:1;background:#e34b4b;color:#fff">YES</button></div></div></div><div id="muscleOverlay" class="detail-overlay hidden"><div class="detail-panel"><div class="row between"><h2>Muscles worked</h2><button class="secondary small" id="closeMuscleDiagram">Close</button></div><div id="muscleDiagramLarge" class="muscle-diagram"></div><div id="muscleLegend" class="muscle-legend"></div></div></div><div id="prOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prTitle"><div class="detail-panel sx-achievement-modal"><div class="row between"><div><div class="eyebrow">NEW PERSONAL RECORD</div><h2 id="prTitle">Achievements</h2></div><button type="button" class="secondary small" id="closePr" aria-label="Close achievement details">✕</button></div><div id="prDetails" aria-live="polite"></div></div></div>
+<div class="session-summary-sticky" id="sessionSummarySticky"><div class="session-summary-bar"><div class="summary-metric session-duration-metric"><span>DURATION</span><div class="session-duration-control"><strong id="sessionClock">00:00:00</strong><button type="button" id="sessionPauseButton" class="session-pause-button" aria-label="Pause workout timer" title="Pause workout timer">Ⅱ</button></div></div><div class="summary-metric"><span>VOLUME</span><strong id="liveVolume">0 kg</strong></div><div class="summary-metric"><span>SETS</span><strong id="liveSets">0</strong></div><button type="button" class="muscle-preview" id="openMuscleDiagram" aria-label="View muscles worked" title="View muscles worked"><div id="muscleDiagram"></div></button><button type="button" class="summary-dismiss" id="dismissSessionSummary" aria-label="Hide session summary">×</button></div></div><div id="discardWorkoutOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardWorkoutTitle"><div class="detail-panel" style="max-width:360px;text-align:center"><div class="eyebrow">END SESSION</div><h2 id="discardWorkoutTitle" style="font-size:22px;margin:10px 0">Are you sure?</h2><p class="muted" style="margin:0 0 20px">Do you want to discard this workout? Your exercises and logged sets will be lost.</p><div class="row" style="gap:10px"><button id="cancelDiscardWorkout" class="secondary" type="button" style="flex:1">NO</button><button id="confirmDiscardWorkout" type="button" style="flex:1;background:#e34b4b;color:#fff">YES</button></div></div></div><div id="muscleOverlay" class="detail-overlay hidden"><div class="detail-panel"><div class="row between"><h2>Muscles worked</h2><button class="secondary small" id="closeMuscleDiagram">Close</button></div><div id="muscleDiagramLarge" class="muscle-diagram"></div><div id="muscleLegend" class="muscle-legend"></div></div></div>
 <div id="exerciseList"></div>
 <button id="openExerciseLibrary" class="library-add-button">＋ ADD EXERCISE</button>
 <div id="regularWorkoutActions" class="row" style="display:flex;gap:10px;margin-top:16px;align-items:stretch"><button type="button" id="discardWorkout" class="secondary" style="flex:1;min-width:0;border-color:#a94444;color:#ff7777;padding:15px 8px;font-weight:850">DISCARD</button><button type="button" id="finishWorkoutBottom" class="start-workout-button" style="flex:1;min-width:0;margin:0;padding:15px 8px;font-weight:850">✓ FINISH &amp; SAVE</button></div>
@@ -2545,6 +2545,7 @@ body #themeChoice,body #toolsThemeChoice{appearance:none!important;-webkit-appea
 <section id="native531" class="screen"><div id="native531Host"></div></section><section id="tools" class="screen"><div id="toolsReplica"></div></section><section id="sxToolDetail" class="screen" aria-label="Training tool"><div class="eyebrow">TRAINING UTILITIES</div><h1 id="sxToolDetailTitle" style="margin:5px 0 14px">Calculator</h1><div class="sx-tool-detail-mount"></div></section>
 
 </main>
+<div id="prOverlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prTitle"><div class="detail-panel sx-achievement-modal"><div class="row between"><div><div class="eyebrow">NEW PERSONAL RECORD</div><h2 id="prTitle">Achievements</h2></div><button type="button" class="secondary small" id="closePr" aria-label="Close achievement details">✕</button></div><div id="prDetails" tabindex="0" role="region" aria-label="Personal records" aria-live="polite"></div></div></div>
 <div id="sessionOptionsMenu" role="presentation" hidden>
   <section id="sxSessionOptionsDialog" role="dialog" aria-modal="true" aria-labelledby="sxSessionOptionsTitle">
     <div id="sxSessionOptionsHeader"><div><div class="eyebrow">WORKOUT LOGGER</div><h2 id="sxSessionOptionsTitle">Start a Workout</h2></div><button type="button" id="sxCloseSessionOptions" aria-label="Close workout choices">✕ Close</button></div>
@@ -2650,8 +2651,16 @@ body.sx-black-yellow .sx-gamer-card{box-shadow:0 0 15px rgba(244,205,55,.10),ins
  box-shadow:0 0 12px #c5a34b24!important;border-radius:10px;cursor:pointer}
 #activeWorkout .exercise-title-row .sx-live-pr-button:focus-visible{outline:2px solid #f4d277;outline-offset:2px}
 #activeWorkout .exercise-title-row .exercise-title{min-width:0}
-#prOverlay .sx-achievement-modal{max-width:390px;width:calc(100% - 26px);border:1px solid #96763e;
- border-radius:17px;background:var(--panel);color:var(--txt)}
+/* PB dialog is a body-level modal, never a child of the workout scroll pane.
+   Keep its close control above the stationary app chrome and outside the list. */
+#prOverlay{z-index:1000;box-sizing:border-box;overflow:hidden;overscroll-behavior:contain;
+ padding: max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));}
+#prOverlay .sx-achievement-modal{display:flex;flex-direction:column;min-height:0;max-width:390px;width:100%;max-height:100%;
+ max-height:calc(100dvh - max(12px,env(safe-area-inset-top,0px)) - max(12px,env(safe-area-inset-bottom,0px)));
+ overflow:hidden;box-sizing:border-box;border:1px solid #96763e;border-radius:17px;background:var(--panel);color:var(--txt)}
+#prOverlay .sx-achievement-modal>.row{flex:0 0 auto;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#prOverlay #closePr{flex:0 0 auto;min-width:36px;min-height:36px}
+#prOverlay #prDetails{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 #prOverlay .sx-achievement-modal .eyebrow{color:#e5c16e}
 #prOverlay .sx-achievement-modal h2{font-size:21px;margin:4px 0 0}
 #prOverlay .sx-achievement-intro{color:var(--muted);font-size:12px;margin:14px 0;line-height:1.45}
@@ -3424,6 +3433,7 @@ function refreshLiveAchievementBadge(i){
  const slot=$('exerciseList')?.children[i]?.querySelector('[data-sx-live-pr-slot]');
  if(slot)slot.innerHTML=sxLiveAchievementButton(i,work[i]?.name||'',sxLiveAchievements(i));
 }
+let sxAchievementReturnFocus=null;
 window.openSessionAchievement=i=>{
  const ex=work[i],records=sxLiveAchievements(i);
  if(!ex||!records.length)return;
@@ -3443,15 +3453,26 @@ window.openSessionAchievement=i=>{
     '<span class="sx-achievement-previous">'+esc(previous)+'</span></div></div>';
   }).join('')+'</div>'+
   '<p class="sx-achievement-footnote">A tested 1RM is a completed single. Estimated 1RM uses the Epley formula and is not a tested maximum.</p>';
+ sxAchievementReturnFocus=$('exerciseList')?.children[i]?.querySelector('.sx-live-pr-button')||document.activeElement;
  modal.classList.remove('hidden');
- $('closePr')?.focus();
+ $('prDetails').scrollTop=0;
+ window.SXModalViewport?.refresh();
+ $('closePr')?.focus({preventScroll:true});
 };
+function sxCloseSessionAchievement(){
+ const modal=$('prOverlay');if(modal.classList.contains('hidden'))return;
+ modal.classList.add('hidden');window.SXModalViewport?.refresh();
+ if(sxAchievementReturnFocus?.isConnected)sxAchievementReturnFocus.focus({preventScroll:true});
+ sxAchievementReturnFocus=null;
+}
 $('prOverlay').addEventListener('click',event=>{
- if(event.target===event.currentTarget)$('prOverlay').classList.add('hidden');
+ if(event.target===event.currentTarget)sxCloseSessionAchievement();
 });
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&!$('prOverlay').classList.contains('hidden'))
-  $('prOverlay').classList.add('hidden');
+ if($('prOverlay').classList.contains('hidden'))return;
+ if(event.key==='Escape'){event.preventDefault();sxCloseSessionAchievement();}
+ // Keep keyboard focus in the dialog; the list itself supports keyboard scrolling.
+ if(event.key==='Tab'){event.preventDefault();const next=document.activeElement===$('closePr')?$('prDetails'):$('closePr');next.focus({preventScroll:true});}
 });
 function sxExerciseCompletion(exercise,active,editing,validSet){
  const sets=Array.isArray(exercise?.sets)?exercise.sets:[];
@@ -5134,7 +5155,7 @@ function renderExerciseStats(){
  })||'<p class="muted tiny">No matching exercises found.</p>';
 }
 $('openExerciseStats').onclick=()=>{statsCategory='All';$('exerciseStatsSearch').value='';renderExerciseStats();switchScreen('exerciseStatsScreen');};$('closeExerciseStats').onclick=()=>returnToScreen('profile');$('exerciseStatsSearch').addEventListener('input',renderExerciseStats);$('exerciseStatsCategories').addEventListener('click',e=>{const b=e.target.closest('[data-stats-category]');if(b){statsCategory=b.dataset.statsCategory;renderExerciseStats();}});$('exerciseStatsList').addEventListener('click',e=>{const b=e.target.closest('[data-open-exercise-stats]');if(b){exerciseHistoryReturn='exerciseStatsScreen';renderExerciseHistory(b.dataset.openExerciseStats);switchScreen('exerciseHistoryScreen');}});
-$('openMuscleDiagram').onclick=()=>$('muscleOverlay').classList.remove('hidden');$('closeMuscleDiagram').onclick=()=>$('muscleOverlay').classList.add('hidden');$('closePr').onclick=()=>$('prOverlay').classList.add('hidden');const customExerciseDialog=$('customExerciseDialog');
+$('openMuscleDiagram').onclick=()=>$('muscleOverlay').classList.remove('hidden');$('closeMuscleDiagram').onclick=()=>$('muscleOverlay').classList.add('hidden');$('closePr').onclick=sxCloseSessionAchievement;const customExerciseDialog=$('customExerciseDialog');
 function closeCustomExerciseDialog(){if(customExerciseDialog.open)customExerciseDialog.close();$('customExerciseName').value='';}
 $('openCustomExercise').addEventListener('click',()=>{$('customExerciseName').value='';customExerciseDialog.showModal();$('customExerciseName').focus();});
 $('closeCustomExercise').addEventListener('click',closeCustomExerciseDialog);
@@ -5591,7 +5612,7 @@ document.addEventListener('keydown',e=>{
  if(!$('completedWorkoutOverlay').classList.contains('hidden')&&calendarWorkoutReturn){e.preventDefault();closeCompletedWorkout();return;}
  if(!$('workoutCalendarOverlay').classList.contains('hidden')&&!calendarWorkoutReturn){e.preventDefault();closeWorkoutCalendar();}
 });
-$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=566',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
+$('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').value;$('measuresOverlay').classList.remove('hidden');};$('closeMeasures').onclick=()=>$('measuresOverlay').classList.add('hidden');$('measuresOverlay').addEventListener('click',e=>{if(e.target===$('measuresOverlay'))$('measuresOverlay').classList.add('hidden');});renderSpartanRanks();renderLatestSessionRank();renderProfile();savePreferences();renderWork();updateMinimizedSession();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=567',{updateViaCache:'none'}).catch(()=>{});const hashScreen=location.hash.slice(1);const validScreens=new Set(Array.from(document.querySelectorAll('.screen')).map(screen=>screen.id));const restoreScreen=hashScreen==='sxToolDetail'||hashScreen==='native531'?'tools':['home','tools','workout','profile'].includes(hashScreen)?hashScreen:(hashScreen==='activeWorkout'&&sessionActive?'activeWorkout':'home');try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}switchScreen(restoreScreen);if(sessionActive){beginSessionClock();updateSessionClock();}
 </script><script src="./assets/stats/statistics.js?v=356"></script>
 <script src="./assets/profile/measures.js?v=328"></script><script src="./assets/profile/profile-dashboard-headers.js?v=329"></script><script src="./social.js?v=317"></script><script src="./assets/workouts/active-cycle-guard.js?v=287"></script><script src="./tools/replica.js?v=548"></script><script src="./tools/531-native.js?v=488"></script><script src="./tools/531-multilift.js?v=287"></script><script src="./assets/workouts/531-manage-design.js?v=314"></script><script src="./assets/ascension/load-guard.js?v=480"></script><script src="./assets/ascension/workout-prescription.js?v=542"></script><script>
 (function upgradeRestoredAscensionWarmups(){
@@ -6007,7 +6028,7 @@ $('openMeasures').onclick=()=>{$('measureBodyweight').value=$('rankBodyweight').
  // Use an immutable build number, not the mutable Settings status label.
  // A stale "Build 296" label caused repeat update prompts on Build 298.
  const status=document.getElementById('sxUpdateStatus');
- const BUILD=566;
+ const BUILD=567;
  // Public version advances by one minor release every 200 internal builds.
  // Keep BUILD numeric for precise update detection, even within one version.
  const versionForBuild=build=>{const milestone=Math.floor(build/200);return (1+Math.floor(milestone/10))+'.'+(milestone%10);};

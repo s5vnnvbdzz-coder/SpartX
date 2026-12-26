@@ -30,19 +30,20 @@ assert.deepEqual(kinds(badges('Bench Press',[set(110,5,true,'Warm-up')],[set(100
 assert.deepEqual(kinds(badges('Bench Press',[set(105,5),set(107.5,5)],[set(100,5)])),
  ['repPr','estimated'],'Repeated record sets on one session collapse to the best');
 assert.equal(badges('Bench Press',[set(105,5),set(107.5,5)],[set(100,5)])[0].kg,107.5);
-// Repeated qualifying sets are ONE singular PB — the user's live Bench
-// Press and Lateral Raise examples used to show 2–3 duplicate trophies.
+// Different weight/rep performances qualify independently; identical or
+// superseded sets still do not produce duplicate trophies.
 const benchHistory=[set(117.5,5),set(100,6)];
 const mixedBench=badges('Bench Press',[set(130,5),set(105,8),set(105,8)],benchHistory);
 const bestBench=Array.from(mixedBench.filter(item=>item.kind==='repPr'||item.kind==='oneRm'));
-assert.equal(bestBench.length,1,'Only one weight-for-reps PB for Bench Press');
+assert.equal(bestBench.length,2,'Distinct rep PBs both appear');
+assert.ok(bestBench.some(item=>item.kg===105&&item.reps===8));
 assert.equal(bestBench[0].kg,130,'The best new Bench Press set wins');
 assert.equal(bestBench[0].reps,5);
 assert.equal(mixedBench.filter(item=>item.kind==='estimated').length,1,
  'Estimated 1RM may be shown separately, but never duplicate weight × reps');
 const reversedBench=badges('Bench Press',[set(105,8),set(105,8),set(130,5)],benchHistory);
-assert.equal(reversedBench.filter(item=>item.kind==='repPr').length,1,
- 'Ordering of completed sets must not produce extra PBs');
+assert.equal(reversedBench.filter(item=>item.kind==='repPr').length,2,
+ 'Ordering of completed sets must not change the distinct PBs');
 assert.equal(reversedBench.find(item=>item.kind==='repPr').kg,130);
 const repeatRaise=badges('Lateral Raise',
  [set(20,15),set(20,15),set(20,15)],
@@ -60,8 +61,8 @@ assert.equal(strongerReps.find(item=>item.kind==='repPr').reps,9,
 const actualAndRep=badges('Bench Press',
  [set(120,1),set(105,5)],
  [set(110,1),set(100,5)]);
-assert.equal(actualAndRep.filter(item=>item.kind==='oneRm'||item.kind==='repPr').length,1,
- 'An actual 1RM and rep PB in the same exercise must still be one principal achievement');
+assert.equal(actualAndRep.filter(item=>item.kind==='oneRm'||item.kind==='repPr').length,2,
+ 'A tested single must not hide a multi-rep PB');
 assert.equal(actualAndRep[0].kind,'oneRm',
  'A genuine 1RM takes priority over a multi-rep PB in the same workout');
 assert.deepEqual(kinds(badges('Bench Press',[set(55,5)],[set(100,5,false),set(50,5)])),
@@ -74,10 +75,21 @@ assert.deepEqual(kinds(badges('Bench Press',[set(100,5)],[set(100,5),set(100,6)]
  'Better historical rep performances exclude weaker new sets');
 assert.deepEqual(kinds(badges('Bench Press',[set(110,5)],[set(100,5,true,'W')])),
  [],'Warmups alone are not a historical baseline');
+// Boxing Day: an actual single, two independent rep improvements and e1RM.
+const boxingPrior=[set(150,1),set(145,2),set(130,7),set(120,8),set(100,4),set(60,6)];
+const boxingSets=[set(60,6),set(100,4),set(120,8),set(130,7),set(145,4),set(150,3),set(160,1)];
+const boxing=badges('Bench Press',boxingSets,boxingPrior);
+assert.deepEqual(Array.from(boxing.filter(r=>r.kind!=='estimated'),r=>[r.kg,r.reps,r.previousReps]),[[160,1,null],[150,3,1],[145,4,2]]);
+// Higher historical weight does not erase a genuine exact-load rep PB.
+const exact=badges('Bench Press',[set(145,4)],[set(150,4),set(145,2)]);
+assert.equal(exact.find(r=>r.kind==='repPr').previousReps,2);
+assert.equal(badges('Bench Press',[set(145,4,false)],boxingPrior).length,0);
+assert.equal(badges('Bench Press',[set(145,4,true,'Warm-up')],boxingPrior).length,0);
+assert.deepEqual(Array.from(badges('Bench Press',[set(155,1),set(160,1)],boxingPrior).filter(r=>r.kind==='oneRm'),r=>r.kg),[160]);
 const source=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
-assert.ok(source.includes('session-achievements.js?v=396'),'Release includes new PR engine');
+assert.ok(source.includes('session-achievements.js?v=566'),'Release includes new PR engine');
 assert.ok(source.includes('sxLiveAchievementButton(i,e.name,newRecords)'),'Active exercise title has a medal');
-assert.ok(source.includes("refreshLiveAchievementBadge(i);\n updateLiveStats();saveDraft();"),
+assert.ok(source.includes("refreshLiveAchievementBadge(i);sxRefreshAssessmentPanel(i);\n updateLiveStats();saveDraft();"),
  'Completing and unchecking a set refreshes medals');
 assert.ok(source.includes('window.openSessionAchievement=i=>'),
  'Medal opens the achievement popup');

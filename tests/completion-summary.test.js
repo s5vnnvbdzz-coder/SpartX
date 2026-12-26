@@ -7,3 +7,16 @@ const coverage=S.muscleCoverage(S.metrics(session).exercises,n=>n==='Deadlift'?{
 assert.deepEqual(coverage,{primary:['glutes','lats'],secondary:['core']});
 const snapshot=JSON.stringify(session);S.metrics(session);assert.equal(JSON.stringify(session),snapshot);
 console.log('PASS: saved-only totals, roles and read-only summary data.');
+// Saved completion uses the same PB engine and retains every distinct record.
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const ctx={window:{}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/workouts/session-achievements.js'),'utf8'),ctx);
+const lift=(weight,reps,done=true)=>({weight,reps,done,type:'Working Set'});
+const earlier={id:1,date:'2026-12-25',exercises:[{name:'Bench Press',sets:[lift(145,2),lift(150,1)]}]};
+const boxing={id:2,date:'2026-12-26',exercises:[{name:'Bench Press',sets:[lift(145,4),lift(150,3),lift(160,1),lift(170,1,false)]}]};
+const later={id:3,date:'2026-12-27',exercises:[{name:'Bench Press',sets:[lift(180,5)]}]};
+const snapshot2=JSON.stringify([earlier,boxing,later]);
+const pbs=S.records(boxing,[earlier,boxing,later],ctx.window.SpartanXSessionAchievements);
+assert.deepEqual(Array.from(pbs.filter(r=>r.kind!=='estimated'),r=>[r.kg,r.reps]),[[160,1],[150,3],[145,4]]);
+assert.equal(JSON.stringify([earlier,boxing,later]),snapshot2);
+console.log('PASS: saved summary preserves distinct PRs and excludes current/future history.');

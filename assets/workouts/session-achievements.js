@@ -40,30 +40,37 @@
   const bestPriorWeight=Math.max(...history.map(s=>s.kg));
   const priorEst=Math.max(...history.filter(s=>s.reps<=10)
    .map(s=>strength({weight:s.kg,reps:s.reps})),0);
-  // One exercise gets ONE weight × reps award per workout. Multiple
-  // successful sets, including identical sets, are competing candidates for
-  // the same PB rather than separate trophies. If a new actual 1RM was
-  // achieved, it takes precedence over a multi-rep PB; otherwise choose
-  // the highest-performing new set by Epley score, then kg and reps.
-  const candidates=recorded.map(set=>{
+  // Retain the best completed set at each actual load. A new rep PB
+  // must not disappear merely because a different set had a higher e1RM.
+  const byWeight=new Map();
+  for(const set of recorded){
+   const previous=byWeight.get(set.kg);
+   if(!previous||set.reps>previous.reps)byWeight.set(set.kg,set);
+  }
+  const bestSingle=recorded.filter(set=>set.reps===1).sort((a,b)=>b.kg-a.kg)[0];
+  const distinct=[...byWeight.values()].filter(set=>set.reps>1||set.kg===bestSingle?.kg);
+  if(bestSingle&&bestSingle.kg>bestPriorWeight+0.0001&&!distinct.some(set=>set.kg===bestSingle.kg&&set.reps===1))distinct.push(bestSingle);
+  const candidates=distinct.map(set=>{
    const priorForReps=Math.max(0,...history.filter(x=>x.reps>=set.reps).map(x=>x.kg));
-   if(set.kg<=priorForReps+0.0001)return null;
-   return {...set,priorForReps,
+   const priorAtWeight=Math.max(0,...history.filter(x=>Math.abs(x.kg-set.kg)<=0.0001).map(x=>x.reps));
+   const repImprovement=set.reps>1&&priorAtWeight>0&&set.reps>priorAtWeight;
+   if(!repImprovement&&set.kg<=priorForReps+0.0001)return null;
+   return {...set,priorForReps,priorAtWeight,repImprovement,
     trueSingle:set.reps===1&&set.kg>bestPriorWeight+0.0001};
   }).filter(Boolean);
-  candidates.sort((a,b)=>Number(b.trueSingle)-Number(a.trueSingle)||
-   strength({weight:b.kg,reps:b.reps})-strength({weight:a.kg,reps:a.reps})||
-   b.kg-a.kg||b.reps-a.reps);
-  const records=[];
-  const winner=candidates[0];
-  if(winner)records.push({
-   kind:winner.trueSingle?'oneRm':'repPr',
-   title:winner.trueSingle?'New 1RM':'Weight × reps record',
-   kg:winner.kg,reps:winner.reps,
-   previousKg:winner.priorForReps>0?winner.priorForReps:null,
-   subtitle:winner.trueSingle?'Heaviest completed single recorded for this exercise':
-    'Best completed weight for '+winner.reps+' or more reps'
-  });
+  // Suppress superseded weight-for-reps candidates within this workout,
+  // but keep genuine improvements at a previously recorded exact load.
+  const records=candidates.filter(set=>set.trueSingle||set.repImprovement||!candidates.some(other=>
+   other.kg>set.kg+0.0001&&other.reps>=set.reps)).map(set=>({
+   kind:set.trueSingle?'oneRm':'repPr',
+   title:set.trueSingle?'New 1RM':'Weight × reps record',
+   kg:set.kg,reps:set.reps,
+   previousKg:set.repImprovement?set.kg:(set.priorForReps>0?set.priorForReps:null),
+   previousReps:set.repImprovement?set.priorAtWeight:null,
+   subtitle:set.trueSingle?'Heaviest completed single recorded for this exercise':
+    set.repImprovement?'Most completed reps at this weight':
+    'Best completed weight for '+set.reps+' or more reps'
+  }));
   // Only multi-rep sets can set an ESTIMATED 1RM. Never label an Epley
   // calculation a tested 1RM, or extrapolate from extreme rep counts.
   const bestEst=recorded.filter(set=>set.reps>=2&&set.reps<=10)

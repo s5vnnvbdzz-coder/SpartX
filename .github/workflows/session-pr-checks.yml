@@ -1,0 +1,26 @@
+name: SpartanX distinct session personal records
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/workouts/session-achievements*'
+      - 'assets/workouts/completion-summary*'
+      - 'tests/session-prs.browser.test.cjs'
+      - 'tests/completion-summary.test.js'
+      - '.github/workflows/session-pr-checks.yml'
+  workflow_dispatch:
+jobs:
+  records:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node assets/workouts/session-achievements.test.js && node tests/completion-summary.test.js
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/spartanx-pr-server.log 2>&1 &
+          node tests/session-prs.browser.test.cjs

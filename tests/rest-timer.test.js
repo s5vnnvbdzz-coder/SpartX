@@ -56,3 +56,30 @@ assert.equal(completion({name:'Empty',sets:[]},true,false,valid).collapsed,false
 assert(src.includes('refreshAdaptiveSetGuidance();syncCompletedExerciseCards();'));
 assert(src.includes('exercise.sxCompletedCardExpanded=state.collapsed;syncCompletedExerciseCards();saveDraft();'));
 console.log('PASS — completed exercise collapse, reopen and valid-set checks.');
+
+// Exercise completion and workout persistence use the same real validation.
+// Weighted Dip may be performed with no added load before loading the belt.
+const validationStart=src.indexOf('const BODYWEIGHT_EXERCISES=');
+const validationEnd=src.indexOf('const categories=',validationStart);
+assert(validationStart>=0&&validationEnd>validationStart);
+const tracked=new Function('window',src.slice(validationStart,validationEnd)+'\nreturn isValidTrackedSet;')({});
+const dip={name:'Weighted Dip',sets:[
+ {done:true,weight:'',reps:12,rpe:6.5},
+ {done:true,weight:0,reps:12,rpe:6.5},
+ {done:true,weight:25,reps:9,rpe:7.5},
+ {done:false,weight:25,reps:9,rpe:8.5}
+]};
+assert.equal(completion(dip,true,false,tracked).completed,3);
+assert.equal(completion(dip,true,false,tracked).collapsed,false);
+dip.sets[3].done=true;
+assert.deepEqual(completion(dip,true,false,tracked),{completed:4,total:4,complete:true,collapsed:true});
+assert.equal(dip.sets.filter(s=>s.done&&tracked(s,dip.name)).length,4,'All completed sets are eligible for saving');
+assert.equal(tracked({weight:0,reps:12},'Bench Press'),false,'Loaded exercises still require positive weight');
+assert.equal(tracked({weight:-5,reps:12},dip.name),false);
+assert.equal(tracked({weight:0,reps:0},dip.name),false);
+assert.equal(tracked({weight:25,reps:''},dip.name),false);
+dip.sets[0].done=false;
+assert.equal(completion(dip,true,false,tracked).collapsed,false);
+dip.sets[0].done=true;
+assert.equal(completion(dip,true,false,tracked).collapsed,true);
+console.log('PASS — mixed bodyweight/weighted dips count all four sets and collapse without weakening load validation.');

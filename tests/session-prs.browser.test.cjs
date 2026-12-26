@@ -35,6 +35,34 @@ const {chromium,webkit,devices}=require('playwright');
    await trophy.click();
    assert(!(await modal.locator('.sx-achievement-value').allTextContents()).includes('145 kg × 4'));
    console.log('PASS: independent PBs, prior reps, scrollable dialog, unchecked set removal',device);
+   await modal.locator('#closePr').click();
+   // Boxing Day: 2 bodyweight and 2 loaded dips must all count and save.
+   await page.evaluate(()=>{
+    work=[{name:'Weighted Dip',rest:120,notes:'',sets:[
+     {type:'Working Set',weight:'',reps:12,rpe:6.5,done:true},
+     {type:'Working Set',weight:'',reps:12,rpe:6.5,done:true},
+     {type:'Working Set',weight:25,reps:9,rpe:7.5,done:true},
+     {type:'Working Set',weight:25,reps:9,rpe:8.5,done:false}
+    ]}];renderWork();
+   });
+   const dip=page.locator('#exerciseList>.exercise-card');
+   const toggle=dip.locator('[data-sx-completed-toggle]');
+   assert.equal(await toggle.count(),0);
+   assert.equal(await page.locator('#liveSets').textContent(),'3');
+   await dip.locator('input[type=checkbox]').last().check();
+   assert.equal(await toggle.textContent(),'✓ 4/4');
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await page.locator('#liveSets').textContent(),'4');
+   await toggle.click();
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   await dip.locator('input[type=checkbox]').first().uncheck();
+   assert.equal(await toggle.count(),0);
+   await dip.locator('input[type=checkbox]').first().check();
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   await page.evaluate(()=>commitFinishSession());
+   const saved=await page.evaluate(()=>db.sessions[0].exercises.find(e=>e.name==='Weighted Dip').sets.map(s=>[s.weight,s.reps,s.done]));
+   assert.deepEqual(saved,[[0,12,true],[0,12,true],[25,9,true],[25,9,true]]);
+   console.log('PASS: mixed bodyweight/weighted dip collapse, reopen and saved sets',device);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

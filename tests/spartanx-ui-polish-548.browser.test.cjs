@@ -138,10 +138,10 @@ const {chromium}=require('playwright');
    window.dispatchEvent(new StorageEvent('storage',{key:'spartx_db'}));
   },saved('2026-12-19','Back Squat (High Bar)',165,9));
   await page.waitForFunction(()=>document.querySelector('#sxApexSquat').textContent==='165 kg');
-  assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 165 kg"]').count(),1,'Fresh persisted session reflected without stale memory');
+  assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 176 kg"]').count(),1,'Fresh persisted session reflected without stale memory');
   assert.equal(strengthErrors.length,0,'Profile runtime errors: '+strengthErrors.join('; '));
   await page.close();
-  console.log('PASS Build 560: secondary squat 160kg, exact programme metadata retained, standalone history, actual weekly dots, dashed missing week, live storage refresh and data preservation');
+  console.log('PASS Build 560: secondary squat 160kg, exact programme metadata retained, standalone history, estimated weekly dots, dashed missing week, live storage refresh and data preservation');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});
 

@@ -93,7 +93,8 @@ body:has(#exerciseHistoryScreen.screen.active) #trackerNav{display:none!importan
 }
 #exerciseHistoryScreen #exerciseMetricTabs.history-metric-tabs{
  display:flex!important;gap:8px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;
- margin:3px -16px 34px;padding:0 16px 10px;white-space:nowrap;
+ margin:3px 0 34px;padding:0 0 10px;white-space:nowrap;
+ justify-content:flex-start!important;min-width:0;max-width:100%;box-sizing:border-box;
 }
 #exerciseHistoryScreen #exerciseMetricTabs::-webkit-scrollbar{display:none}
 #exerciseHistoryScreen #exerciseMetricTabs button{
@@ -118,6 +119,16 @@ body:has(#exerciseHistoryScreen.screen.active) #trackerNav{display:none!importan
 #exerciseHistoryScreen .sx-exercise-pr-row strong{
  font-size:14px;color:var(--lime);font-weight:830;text-align:right;white-space:nowrap;
 }
+#exerciseHistoryScreen .sx-exercise-set-records{padding:18px 2px 0}
+#exerciseHistoryScreen .sx-exercise-set-records[hidden]{display:none!important}
+#exerciseHistoryScreen .sx-exercise-set-records h2{font-size:20px;margin:0 0 12px}
+#exerciseHistoryScreen .sx-exercise-set-records table{width:100%;border-collapse:collapse;font-size:14px}
+#exerciseHistoryScreen .sx-exercise-set-records th,#exerciseHistoryScreen .sx-exercise-set-records td{padding:10px 0;text-align:left;border-bottom:1px solid var(--line)}
+#exerciseHistoryScreen .sx-exercise-set-records thead{color:var(--muted)}
+#exerciseHistoryScreen .sx-exercise-set-records tbody th{font-weight:500}
+#exerciseHistoryScreen .sx-exercise-set-records td,#exerciseHistoryScreen .sx-exercise-set-records th:last-child{text-align:right}
+#exerciseHistoryScreen .sx-exercise-set-records td{font-weight:750;color:var(--lime)}
+#exerciseHistoryScreen .sx-exercise-set-records tbody tr:last-child>*{border-bottom:0}
 #exerciseHistoryScreen .sx-exercise-muscle-summary{
  display:flex;flex-direction:column;gap:8px;margin:26px 0 0;padding:14px 0;
  border-top:1px solid var(--line);color:var(--muted);font-size:12px;

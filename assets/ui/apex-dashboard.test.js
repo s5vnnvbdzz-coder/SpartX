@@ -118,3 +118,13 @@ for(const [kind,name,variant] of [['squat','Back Squat','Paused Squat'],['bench'
  }
 }
 console.log('PASS Build 560: secondary squat working-set regression, all actual main-lift roles included, variants/failed/unchecked/warmups excluded, original data preserved');
+const estimateFixture=[
+ bench('2026-12-07',[set(155,1),set(145,3)]),
+ bench('2026-12-21',[set(160,1),set(150,3),set(145,4),set(155,11),set(999,1,'Warm Up'),set(999,3,'Working Set',false),{...set(999,2),failed:true}])
+];
+assert.equal(strengthSeries(estimateFixture,true).series.bench[5],165,'Weekly best Epley estimate wins over heavier single');
+assert.equal(strengthSeries(estimateFixture,true).series.bench[4],null);
+assert.equal(strengthSeries([bench('2026-12-21',[set(160,1)])],true).series.bench[5],160);
+assert.equal(strengthSeries([bench('2026-12-21',[set(100,11)])],true).weeks.length,0);
+assert.equal(bestWeight(estimateFixture,'bench'),160,'Actual all-time tiles remain actual weight');
+console.log('PASS Build 568: Epley estimated trend, actual singles, comparable sets and missing weeks');

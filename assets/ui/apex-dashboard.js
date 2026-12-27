@@ -83,7 +83,9 @@
  // Select load first, repetitions only as the tie-breaker. Never let a
  // lighter set win merely because its calculated estimate is higher.
  const heavier=(candidate,current)=>!current||candidate.weight>current.weight||(candidate.weight===current.weight&&candidate.reps>current.reps);
- function strengthSeries(sessions){
+ function strengthSeries(sessions,estimated=false){
+  const value=set=>estimated?(set.reps===1?set.weight:set.weight*(1+set.reps/30)):set.weight;
+  const better=(candidate,current)=>!current||value(candidate)>value(current)||(value(candidate)===value(current)&&heavier(candidate,current));
   const records=[];
   for(const session of sessions||[]){
    const date=recordDate(session);if(!Number.isFinite(date))continue;
@@ -91,7 +93,8 @@
     let best=null;
     for(const s of values(session,kind)){
      const candidate={weight:Number(s.weight),reps:Number(s.reps)};
-     if(heavier(candidate,best))best=candidate;
+     if(estimated&&(candidate.reps>10||Number(s.durationSeconds)>0))continue;
+     if(better(candidate,best))best=candidate;
     }
     if(best)records.push({kind,date,...best});
    }
@@ -101,9 +104,9 @@
   const end=weekStart(records.reduce((latest,r)=>Math.max(latest,r.date),0)),weeks=Array.from({length:6},(_,i)=>end-(5-i)*WEEK),selected=Object.fromEntries(Object.keys(kinds).map(k=>[k,Array(6).fill(null)]));
   for(const r of records){
    const i=(weekStart(r.date)-weeks[0])/WEEK;if(i<0||i>=6||!Number.isInteger(i))continue;
-   if(heavier(r,selected[r.kind][i]))selected[r.kind][i]=r;
+   if(better(r,selected[r.kind][i]))selected[r.kind][i]=r;
   }
-  const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?set.weight:null)]));
+  const series=Object.fromEntries(Object.entries(selected).map(([kind,sets])=>[kind,sets.map(set=>set?value(set):null)]));
   return {weeks,series};
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={strengthSeries,values,weekStart,bestWeight,combinedHistory,readHistory,mainLiftKind,recordDate};return}
@@ -120,21 +123,21 @@
   renderTrend(sessions);
  }
  function renderTrend(sessions=records()){
-  const host=$('sxApexTrendPlot'),{weeks,series}=strengthSeries(sessions);host.replaceChildren();
-  if(!weeks.length){const note=document.createElement('p');note.className='tiny muted';note.textContent='Log a main-lift session to see your strength trend.';host.append(note);return}
+  const host=$('sxApexTrendPlot'),{weeks,series}=strengthSeries(sessions,true);host.replaceChildren();
+  if(!weeks.length){const note=document.createElement('p');note.className='tiny muted';note.textContent='Log a main-lift set of 1–10 reps to see your estimated strength trend.';host.append(note);return}
   const legend=document.createElement('div');legend.className='sx-apex-trend-legend';
   for(const kind of Object.keys(kinds)){
    const item=document.createElement('div');item.className='sx-apex-trend-key';item.dataset.lift=kind;
    const name=document.createElement('span');name.textContent=labels[kind];
    const val=document.createElement('strong'),last=series[kind].findLastIndex(v=>v!==null);val.textContent=last<0?'—':format(series[kind][last]);
-   if(last>=0){const day=new Date(weeks[last]).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});val.title='Latest logged: week of '+day;val.setAttribute('aria-label',format(series[kind][last])+', latest logged week of '+day);}
+   if(last>=0){const day=new Date(weeks[last]).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});val.title='Latest estimate: week of '+day;val.setAttribute('aria-label',format(series[kind][last])+', latest estimated week of '+day);}
    item.append(name,val);legend.append(item);
   }
   host.append(legend);
   const all=Object.values(series).flat().filter(v=>v!==null),min=Math.min(...all),max=Math.max(...all),step=Math.max(5,Math.ceil((max-min)/4/5)*5);
   const low=Math.max(0,Math.floor(min/step)*step-step),high=Math.max(low+step*4,Math.ceil(max/step)*step);
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of heaviest completed main-lift working weights, including deloads. Dashed lines bridge unlogged weeks; no point is plotted for a missing value.');
+  svg.setAttribute('viewBox','0 0 340 155');svg.setAttribute('role','img');svg.setAttribute('aria-label','Six calendar weeks of best Epley estimated 1RM from completed main-lift working sets of 1–10 reps, including deloads. Singles use actual lifted weight. Dashed lines bridge weeks without comparable sets.');
   const node=(tag,attrs={},content)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=content;return el};
   const axisValue=v=>typeof weightValueFromKg==='function'?Math.round(weightValueFromKg(v)):Math.round(v);
   const x=i=>39+i*280/5,y=v=>119-(v-low)*104/(high-low);

@@ -119,9 +119,9 @@ const {chromium}=require('playwright');
   await page.locator('#trackerNav [data-screen="profile"]').click();
   assert.equal(await page.locator('#sxApexSquat').innerText(),'160 kg','Actual completed secondary squat is the lifetime high');
   assert.equal(await page.locator('#sxApexDeadlift').innerText(),'170 kg','Independent standalone log still included');
-  assert.equal(await page.locator('#sxApexTrendPlot [data-lift="squat"] strong').innerText(),'135 kg','Latest week and all-time best remain distinct');
+  assert.equal(await page.locator('#sxApexTrendPlot [data-lift="squat"] strong').innerText(),'144 kg','Latest weekly Epley estimate and all-time actual best remain distinct');
   assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 160 kg"]').count(),1,'Actual missing point restored');
-  assert.equal(await page.locator('circle[aria-label="Squat 21 Dec: 135 kg"]').count(),1);
+  assert.equal(await page.locator('circle[aria-label="Squat 21 Dec: 144 kg"]').count(),1);
   assert.equal(await page.locator('path.sx-apex-gap.sx-apex-squat').count(),0,'All recorded squat weeks connect solidly');
   assert.equal(await page.locator('path.sx-apex-gap.sx-apex-bench').count(),1,'Genuine gap gets a separate dashed connector');
   assert.equal(await page.locator('circle[aria-label^="Bench 14 Dec"]').count(),0,'No invented data point');
@@ -138,10 +138,10 @@ const {chromium}=require('playwright');
    window.dispatchEvent(new StorageEvent('storage',{key:'spartx_db'}));
   },saved('2026-12-19','Back Squat (High Bar)',165,9));
   await page.waitForFunction(()=>document.querySelector('#sxApexSquat').textContent==='165 kg');
-  assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 165 kg"]').count(),1,'Fresh persisted session reflected without stale memory');
+  assert.equal(await page.locator('circle[aria-label="Squat 14 Dec: 176 kg"]').count(),1,'Fresh persisted session reflected without stale memory');
   assert.equal(strengthErrors.length,0,'Profile runtime errors: '+strengthErrors.join('; '));
   await page.close();
-  console.log('PASS Build 560: secondary squat 160kg, exact programme metadata retained, standalone history, actual weekly dots, dashed missing week, live storage refresh and data preservation');
+  console.log('PASS Build 560: secondary squat 160kg, exact programme metadata retained, standalone history, estimated weekly dots, dashed missing week, live storage refresh and data preservation');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});
 

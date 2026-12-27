@@ -30,17 +30,23 @@ const api={metrics,records,muscleCoverage};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!root.document)return;
 const doc=root.document;
-let view=null,scroll=null,cardIndex=0,carousel=null,dots=[],shareStatus=null,active=null,restoreFocus=null;
+let view=null,scroll=null,cardIndex=0,carousel=null,dots=[],shareStatus=null,active=null,restoreFocus=null,cardObserver=null;
 const node=(tag,txt,cls)=>{const e=doc.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 function button(txt,cls,action){const e=node('button',txt,cls);e.type='button';e.addEventListener('click',action);return e;}
 function metric(label,value){const e=node('div',null,'sx-cs-metric');e.append(node('strong',value),node('span',label));return e;}
 function brand(card,label){card.append(node('div','SPARTANX','sx-cs-brand'),node('div',label,'sx-cs-kicker'));}
 function formatWeight(n){return typeof kg==='function'?kg(n):Number(n).toLocaleString()+' kg';}
 function formatDate(s){const d=new Date(s);return Number.isNaN(+d)?'Date unavailable':d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});}
-function setCard(index,move=true){cardIndex=Math.max(0,Math.min(dots.length-1,index));dots.forEach((d,i)=>{d.classList.toggle('selected',i===cardIndex);d.setAttribute('aria-current',i===cardIndex?'true':'false');});if(move&&carousel){const c=carousel.children[cardIndex];carousel.scrollTo({left:c.offsetLeft-carousel.offsetLeft,behavior:'smooth'});}}
+function syncCardHeight(){
+ const card=carousel?.children[cardIndex];if(!card)return;
+ const style=getComputedStyle(carousel);
+ const height=Math.ceil(card.getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));
+ if(carousel.style.height!==height+'px')carousel.style.height=height+'px';
+}
+function setCard(index,move=true){cardIndex=Math.max(0,Math.min(dots.length-1,index));dots.forEach((d,i)=>{d.classList.toggle('selected',i===cardIndex);d.setAttribute('aria-current',i===cardIndex?'true':'false');});syncCardHeight();if(move&&carousel){const c=carousel.children[cardIndex];carousel.scrollTo({left:c.offsetLeft-carousel.children[0].offsetLeft,behavior:'smooth'});}}
 function close(){
  if(!view)return;
- view.remove();view=null;carousel=null;dots=[];active=null;
+ cardObserver?.disconnect();cardObserver=null;view.remove();view=null;carousel=null;dots=[];active=null;
  doc.getElementById('workoutSavedOverlay')?.classList.remove('sx-completion-trial');
  if(scroll){doc.body.style.overflow=scroll.body;doc.documentElement.style.overflow=scroll.html;scroll=null;}
  try{restoreFocus?.focus({preventScroll:true});}catch(_){}restoreFocus=null;
@@ -77,7 +83,7 @@ function open(session,history,awards={}){
  const achievement=node('article',null,'sx-cs-card');brand(achievement,'PERSONAL ACHIEVEMENTS');achievement.append(node('strong',String(pbs.length),'sx-cs-volume'),node('span',pbs.length?'NEW RECORDS':'NEW RECORDS THIS SESSION','sx-cs-kicker'));for(const r of pbs)achievement.append(node('p',r.exercise+' · '+r.title+' · '+(r.kind==='estimated'?formatWeight(r.valueKg)+' estimated':formatWeight(r.kg)+' × '+r.reps),'sx-cs-pb'));if(!pbs.length)achievement.append(node('p','Every completed session builds your training history.'));if(awards.xpEarned>0)achievement.append(node('p','+'+awards.xpEarned.toLocaleString()+' XP earned','sx-cs-pb'));carousel.append(achievement);
  content.append(carousel);
  const nav=node('div',null,'sx-cs-dots');dots=[0,1,2,3].map(i=>{const d=button('','sx-cs-dot',()=>setCard(i));d.setAttribute('aria-label',['Summary','Exercise breakdown','Muscle coverage','Achievements'][i]);nav.append(d);return d;});content.append(nav);
- carousel.addEventListener('scroll',()=>{let i=0,best=Infinity;for(const [j,c] of [...carousel.children].entries()){const distance=Math.abs(c.offsetLeft-carousel.offsetLeft-carousel.scrollLeft);if(distance<best){best=distance;i=j;}}setCard(i,false);},{passive:true});
+ carousel.addEventListener('scroll',()=>{let i=0,best=Infinity;for(const [j,c] of [...carousel.children].entries()){const distance=Math.abs(c.offsetLeft-carousel.children[0].offsetLeft-carousel.scrollLeft);if(distance<best){best=distance;i=j;}}setCard(i,false);},{passive:true});
  carousel.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();setCard(cardIndex+(e.key==='ArrowRight'?1:-1));}});
  const list=node('section',null,'sx-cs-list');list.append(node('h2','Session breakdown'));const rows=node('div',null,'sx-cs-list-panel');
  for(const ex of m.exercises){const line=node('details',null,'sx-cs-exercise');const summary=node('summary');summary.append(node('span',ex.name),node('strong',ex.sets.length+' '+(root.SpartanXCardio?.isCardio(ex.name)?'intervals':'sets')));line.append(summary);for(const s of ex.sets){const t=root.SpartanXCardio?.isCardio(ex.name)?root.SpartanXCardio.summary(s,ex.name,preferences.distance):formatWeight(s.weight)+' × '+(isBenchStaticHold(ex.name)?(s.durationSeconds||0)+' sec':s.reps+' reps')+(s.rpe!=null&&s.rpe!==''?' · RPE '+s.rpe:'');line.append(node('p',t,'sx-cs-set'));}rows.append(line);}list.append(rows);content.append(list);
@@ -88,7 +94,7 @@ function open(session,history,awards={}){
  if(awards.xpEarned>0)insight.append(node('p','+'+awards.xpEarned+' XP earned'+(awards.weekBonus?' · includes '+awards.weekBonus+' weekly bonus':'')));
  insight.append(node('small','Muscle involvement and logged effort are not a recovery or workout-quality score.'));
  content.append(intel,button('VIEW WORKOUT INSIGHTS','sx-cs-primary',()=>{insight.hidden=!insight.hidden;if(!insight.hidden)insight.scrollIntoView({block:'nearest',behavior:'smooth'});}),insight,button('SHARE WORKOUT','sx-cs-secondary',share));shareStatus=node('p','','sx-cs-share-status');shareStatus.setAttribute('role','status');content.append(shareStatus,button('DONE','sx-cs-final',finish));
- view.append(head,content);restoreFocus=doc.activeElement;scroll={body:doc.body.style.overflow,html:doc.documentElement.style.overflow};doc.body.style.overflow='hidden';doc.documentElement.style.overflow='hidden';overlay.append(view);overlay.classList.add('sx-completion-trial');overlay.classList.remove('hidden');setCard(0,false);view.focus({preventScroll:true});
+ view.append(head,content);restoreFocus=doc.activeElement;scroll={body:doc.body.style.overflow,html:doc.documentElement.style.overflow};doc.body.style.overflow='hidden';doc.documentElement.style.overflow='hidden';overlay.append(view);overlay.classList.add('sx-completion-trial');overlay.classList.remove('hidden');setCard(0,false);if(root.ResizeObserver){cardObserver=new root.ResizeObserver(syncCardHeight);for(const card of carousel.children)cardObserver.observe(card);}view.focus({preventScroll:true});
  view.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish();}if(e.key==='Tab'){const focus=[...view.querySelectorAll('button,summary,[tabindex="0"]')].filter(x=>!x.closest('[hidden]'));if(!focus.length)return;const first=focus[0],last=focus[focus.length-1];if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===view)){e.preventDefault();last.focus();}else if(!e.shiftKey&&doc.activeElement===last){e.preventDefault();first.focus();}}});
  return true;
 }

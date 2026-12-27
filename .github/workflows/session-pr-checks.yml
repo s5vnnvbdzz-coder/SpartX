@@ -8,6 +8,11 @@ on:
       - 'assets/workouts/completion-summary*'
       - 'tests/session-prs.browser.test.cjs'
       - 'tests/completion-summary.test.js'
+      - 'tests/exercise-set-records.test.js'
+      - 'tests/profile-summary-polish.browser.test.cjs'
+      - 'assets/exercises/exercise-stats-layout*'
+      - 'assets/exercises/exercise-library-recent.css'
+      - 'assets/ui/apex-dashboard*'
       - '.github/workflows/session-pr-checks.yml'
   workflow_dispatch:
 jobs:
@@ -18,9 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node assets/workouts/session-achievements.test.js && node tests/completion-summary.test.js
+      - run: node assets/workouts/session-achievements.test.js && node tests/completion-summary.test.js && node tests/exercise-set-records.test.js
       - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
       - run: npx playwright install --with-deps chromium webkit
       - run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/spartanx-pr-server.log 2>&1 &
           node tests/session-prs.browser.test.cjs
+          node tests/profile-summary-polish.browser.test.cjs

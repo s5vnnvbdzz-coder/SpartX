@@ -2,6 +2,21 @@
    active exercise names and the exercise library. Predicted 1RM derives only from logged set weights/reps; Intelligence data is never used. */
 (()=>{
 'use strict';
+function setRecords(points){
+ const best=Array(10).fill(null),unchecked=v=>v===false||v===0||v==='false'||v==='0',checked=v=>v===true||v===1||v==='true'||v==='1';
+ for(const point of points||[]){
+  if(point.isLive)continue;
+  for(const s of point.sets||[]){
+   const reps=Number(s.reps),weight=Number(s.weight),type=String(s.type||s.label||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+   if(s.weight==null||s.weight===''||!Number.isFinite(weight)||weight<0||!Number.isInteger(reps)||reps<1||reps>10||
+      unchecked(s.done)||unchecked(s.completed)||checked(s.failed)||Number(s.durationSeconds)>0||
+      /^(?:w|warm ?up(?: set)?(?: \d+)?|failed(?: set| attempt)?(?: \d+)?|hold|static hold|isometric hold)$/.test(type))continue;
+   if(best[reps-1]===null||weight>best[reps-1])best[reps-1]=weight;
+  }
+ }
+ return best;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={setRecords};return;}
 const $=id=>document.getElementById(id);
 // Shared with the logger's fallback renderer; do not read Intelligence summaries.
 const predictedOneRepMax=window.SpartanXPredictedOneRepMax;
@@ -66,6 +81,9 @@ function selectedPoints(){
  return allPoints().filter(p=>p.isLive||new Date(p.date).getTime()>=after.getTime());
 }
 function records(){
+ const section=$('sxExerciseSetRecords'),show=!cardio()&&!isBandExercise(exerciseName)&&!isBenchStaticHold(exerciseName);
+ section.hidden=!show;
+ $('sxExerciseSetRecordRows').innerHTML=show?setRecords(points).map((best,i)=>'<tr><th scope="row">'+(i+1)+'</th><td>'+escape(best===null?'—':weight(best))+'</td></tr>').join(''):'';
  if(cardio()){
   const recordMetrics=currentMetrics();
   const rowsOut=recordMetrics.map(m=>{
@@ -127,9 +145,10 @@ function drawMetric(){
  $('exerciseMetricLabel').textContent=m.name.toUpperCase();
  $('exerciseMetricUnit').textContent=metric==='duration'?'min':metric==='distance'?preferences.distance:metric==='floors'?'floors':metric==='steps'?'steps':metric==='calories'?'kcal':metric==='totalReps'?'reps':preferences.weight==='lb'?'lbs':'kg';
  $('exerciseHistoryCharts').innerHTML=chartSVG(series,metric);
- const row=$('exerciseMetricTabs');
+ const row=$('exerciseMetricTabs'),scrollLeft=row.scrollLeft;
  row.innerHTML=available.map(m=>'<button type="button" role="tab" data-exercise-metric="'+m.id+
   '" aria-selected="'+(m.id===metric)+'" class="'+(m.id===metric?'selected':'')+'">'+m.name+'</button>').join('');
+ row.scrollLeft=scrollLeft;
  if(selectedPoints().some(p=>p.isLive)){
   const live=series.find(p=>p.isLive),previous=series.filter(p=>!p.isLive).at(-1),current=live?metricsFor(live)[metric]:0;
   const el=document.createElement('p');el.className='sx-exercise-live-note';
@@ -211,7 +230,7 @@ function render(name,list,isLive,muscles){
  $('sxExerciseChartRange').value='3m';
  $('exerciseHistorySubtitle').textContent=points.filter(x=>!x.isLive).length+' logged workouts'+(points.some(x=>x.isLive)?(cardio()?' · Live cardio intervals included':' · Live sets included'):'');
  $('exerciseHistoryMuscles').innerHTML=cardio()?'<strong>CARDIO SESSION</strong><span>Time, '+(cardioMeasure()==='floors'?'floors climbed':cardioMeasure()==='steps'?'steps climbed':'distance')+' and calories recorded separately from strength stats</span>':'<strong>MUSCLES WORKED</strong><span>'+escape(muscleNames(muscles.primary)||'Not classified')+' · '+escape(muscleNames(muscles.secondary)||'None')+'</span>';
- drawWeightLoggingSummary();drawMetric();records();drawHowTo(muscles);showTab('summary');
+ $('exerciseMetricTabs').scrollLeft=0;drawWeightLoggingSummary();drawMetric();$('exerciseMetricTabs').scrollLeft=0;records();drawHowTo(muscles);showTab('summary');
 }
 $('exerciseMetricTabs').addEventListener('click',e=>{
  const b=e.target.closest('[data-exercise-metric]');if(!b)return;

@@ -323,6 +323,30 @@ function setFeedback(p,history,input={}){
  }else throw Error('Choose technique or capacity feedback.');
  return {plan:next,week};
 }
+// A review is stored on the selected cycle only. The athlete explicitly
+// chooses whether its recognised technique hypothesis guides future assistance.
+// This uses the existing feedback path, not the logger or primary load model.
+function recordTechniqueReview(p,history,input,options={}){
+ if(!modern(p)||p.mode!=='powerlifting')throw Error('Choose a Periodised powerlifting programme.');
+ const api=root.SXAthleteObservations||(typeof require==='function'?require('../../intelligence/athlete-observations.js'):null);
+ if(!api)throw Error('Technique evidence is unavailable; reload SpartanX.');
+ const row=api.techniqueReview(input,{core,beforeMs:options.beforeMs});
+ const next=progress(p,history).next;
+ if(!selected(settingsAt(p,next?.week||p.weeks)).includes(row.lift))throw Error('Choose a lift in the current programme.');
+ const stored=Array.isArray(p.techniqueReviews)?p.techniqueReviews:[];
+ if(stored.some(x=>x.key===row.key))throw Error('This dated lift review is already saved.');
+ let plan=clone(p),week=null;
+ if(options.apply===true&&row.stickingPoints.length){
+  if(hasDraft(p.id,options.drafts||[]))throw Error('Finish or discard the active workout before applying technique feedback. You can save the review without applying it.');
+  const effective=feedbackWeek(p,history);
+  if(!effective)throw Error('No future training week is available; save the review without applying it.');
+  const existing=weaknessesFor(p,effective)[row.lift];
+  const ids=[...new Set([...(Array.isArray(existing)?existing:existing?[existing]:[]),...row.stickingPoints])];
+  const result=setFeedback(p,history,{lift:row.lift,ids});plan=result.plan;week=result.week;
+ }
+ plan.techniqueReviews=[...stored,{...row,appliedFromWeek:week}];
+ return {plan,week,review:row};
+}
 // A repeated difficult prescribed-load exposure is a workload signal, not
 // a measurement of sleep, injury or physiological readiness. Existing
 // per-lift TM adjustments remain the primary loading response; automatic
@@ -567,6 +591,6 @@ function logger(p,day){
  programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,plannedWorkingSets:e.sets.filter(s=>s.type!=='Warm-up').map(s=>({weight:s.weight,reps:s.reps})),recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true,...(e.assessment?{assessment:e.assessment}:{})},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,periodisedPlans,addCycle,deleteCycle,resumeCycle,hasDraft,settingsAt,editWeek,editCycle,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recoveryFeedback,upgradePhasePlans,assessmentConfig,assessmentNext});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,periodisedPlans,addCycle,deleteCycle,resumeCycle,hasDraft,settingsAt,editWeek,editCycle,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recordTechniqueReview,recoveryFeedback,upgradePhasePlans,assessmentConfig,assessmentNext});
 })(typeof window!=='undefined'?window:globalThis);
 

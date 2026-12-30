@@ -138,9 +138,18 @@ assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
 // Registration uses a single-quoted URL; check the actual register call and cache declaration.
 assert.equal(Number(rootHtml.match(/navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js\?v=(\d+)['"]/)?.[1]),releaseBuild);
 assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[1]),releaseBuild);
-for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
-// Build 569 updated the actual Intelligence app, engine and live scripts; preserve cache validation.
-for(const asset of ['app','engine','live'])assert(intelHtml.includes(asset+'.js?v=569'));
+// Build 572 adds the same review evidence reader to both entry points and
+// updates the Intelligence app. Keep exact cache assertions for changed and
+// unchanged scripts; the older engine/live assets are intentionally untouched.
+for(const h of [rootHtml,intelHtml]){
+ assert(h.includes('athlete-observations.js?v=572'));
+ assert(h.includes('athlete-intelligence-layer.js?v=572'));
+}
+assert(intelHtml.includes('app.js?v=572'));
+for(const asset of ['engine','live'])assert(intelHtml.includes(asset+'.js?v=569'));
+assert(rootHtml.includes('adaptive-blocks.js?v=572'));
+assert(rootHtml.includes('adaptive-blocks-ui.js?v=572'));
+assert(rootHtml.includes('adaptive-blocks.css?v=572'));
 assert(intelHtml.includes('bridge.js?v=536'));
 assert(intelHtml.includes('powerlifting-obsidian.css?v=549'));
 for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=542'));

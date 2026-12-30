@@ -125,7 +125,58 @@ function adviceOutcome(sessions=[],exercise={},options={}){
  const delta=median(baseline)-median(longer);
  return {...empty,status:'advisory-association',baselineCount:baseline.length,longerCount:longer.length,delta,extra:delta>=.5?15:0};
 }
- return Object.freeze({VERSION,measuredRest,analyse,adviceOutcome});
+ // External reviews are coach/athlete observations, never completed workout logs
+ // or calibrated bar-speed measurements. Require recognised lift/points and date.
+ function techniqueReview(input,options={}){
+  const core=options.core,cutoff=options.beforeMs;
+  if(!input||input.version!==1||input.source!=='external-video-review'||!finite(cutoff))throw Error('Choose a version 1 external video review.');
+  const date=input.observedOn;
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!finite(Date.parse(date))||new Date(Date.parse(date)).toISOString().slice(0,10)!==date||Date.parse(date)>cutoff)throw Error('Enter a real review date that is not in the future.');
+  const lift=input.lift,allowed=core?.techniqueOptions?.(lift)||[];
+  if(!allowed.length||!Array.isArray(input.stickingPoints)||input.stickingPoints.length>allowed.length||input.stickingPoints.some(id=>!allowed.some(x=>x.id===id)))throw Error('Choose a recognised lift and sticking point from CORE.');
+  const kg=input.weightKg,reps=input.reps;
+  if(!finite(kg)||kg<=0||kg>1000||!Number.isInteger(reps)||reps<1||reps>30)throw Error('Enter a valid load in kg and rep count.');
+  const seconds=input.concentricSeconds;
+  if(seconds!=null&&(!finite(seconds)||seconds<.1||seconds>30))throw Error('Enter a plausible clip ascent time or leave it blank.');
+  const timing=input.timing;
+  if(!['edited-unverified','original-speed-unverified','not-timed'].includes(timing)||timing==='not-timed'&&seconds!=null)throw Error('Choose the clip timing status; clip time is not measured velocity.');
+  const effort=input.visualRpe;
+  if(effort!=null&&(!Array.isArray(effort)||effort.length!==2||effort.some(x=>!finite(x)||x<6||x>10)||effort[0]>effort[1]))throw Error('Visual RPE must be an estimated range from 6 to 10.');
+  if(typeof input.findings!=='string'||input.findings.trim().length<1||input.findings.length>600)throw Error('Enter a short coaching observation (up to 600 characters).');
+  return {version:1,source:'external-video-review',observedOn:date,lift,weightKg:kg,reps,stickingPoints:[...new Set(input.stickingPoints)],concentricSeconds:seconds??null,timing,visualRpe:effort?effort.slice():null,findings:input.findings.trim(),key:JSON.stringify([date,lift,kg,reps]),advisoryOnly:true,measuredVelocity:false};
+ }
+ // Use distinct dated reviews, not repeat imports of the same set. Even a
+ // repeated observation is descriptive, not evidence of causation or a weak muscle.
+ function techniqueEvidence(reviews=[],options={}){
+  const rows=[],seen=new Set(),groups=new Map();
+  for(const raw of Array.isArray(reviews)?reviews:[]){
+   let row;try{row=techniqueReview(raw,options);}catch(_){continue;}
+   if(seen.has(row.key))continue;seen.add(row.key);
+   const week=raw.appliedFromWeek;
+   rows.push({...row,appliedFromWeek:Number.isInteger(week)&&week>=1&&week<=12?week:null});
+   for(const id of row.stickingPoints){
+    const key=JSON.stringify([row.lift,id]);
+    if(!groups.has(key))groups.set(key,new Set());
+    groups.get(key).add(row.observedOn);
+   }
+  }
+  const signals=[...groups].map(([k,dates])=>{
+   const [lift,id]=JSON.parse(k),opt=options.core.techniqueOptions(lift).find(x=>x.id===id);
+   const lastObservedOn=[...dates].sort().at(-1);
+   const latestReviewDate=rows.filter(x=>x.lift===lift).map(x=>x.observedOn).sort().at(-1);
+   // A later review without this point is a prompt for reassessment, not proof
+   // of improvement; loads, camera angle and effort may differ.
+   return {lift,id,label:opt.label,exercise:opt.exercise,cue:opt.cue,distinctDates:dates.size,lastObservedOn,latestReviewDate,notNotedInLatest:latestReviewDate>lastObservedOn,status:dates.size>=2?'repeated-observation':'single-observation',advisoryOnly:true};
+  });
+  return {reviews:rows.sort((a,b)=>b.observedOn.localeCompare(a.observedOn)),signals,readOnly:true,causal:false,autoApply:false};
+ }
+ function activeTechniqueReviews(storage){
+  try{const state=JSON.parse(storage.getItem('sx_adaptive_blocks_v1')||'null');if(state?.version!==1||!Array.isArray(state.programmes))return [];
+   const p=state.programmes.find(x=>x?.id===state.activeId&&x.periodisedVersion===1&&x.mode==='powerlifting');
+   return Array.isArray(p?.techniqueReviews)?p.techniqueReviews:[];
+  }catch(_){return [];}
+ }
+ return Object.freeze({VERSION,measuredRest,analyse,adviceOutcome,techniqueReview,techniqueEvidence,activeTechniqueReviews});
 }
 const api=createAthleteObservations();
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXAthleteObservations=api;

@@ -331,7 +331,7 @@ rows=await draft();
 const fresh=rows[oldIndex];assert.equal(fresh.name,'Machine Preacher Curl');assert.equal(fresh.programmeLink.role,'assistance');assert.equal(fresh.programmeLink.repsMin,10);assert.equal(fresh.programmeLink.repsMax,15);assert.equal(fresh.programmeLink.targetRpe,7);assert(fresh.sets.every(s=>!s.done&&s.reps==='10'&&s.rpe===''));
 await supportPage.reload({waitUntil:'domcontentloaded'});
 await supportPage.waitForFunction(()=>window.SXAdaptiveBlocks&&window.SpartanXAdaptiveBlockDrafts);
-rows=await draft();assert.equal(rows[oldIndex].programmeLink.targetRpe,7);assert.equal(rows[idx].sets[0].weight,'110');assert.equal(rows[idx].sets[0].rpe,'7.5');
+rows=await draft();assert.equal(rows[oldIndex].programmeLink.targetRpe,7);assert.equal(Number(rows[idx].sets[0].weight),110);assert.equal(Number(rows[idx].sets[0].reps),4);assert.equal(Number(rows[idx].sets[0].rpe),7.5);assert.equal(rows[idx].sets[0].done,true);
 await supportPage.close();
 console.log('PASS real Periodised support, excessive effort guidance, no automatic load increase, new substitution targets and draft reload');
 }

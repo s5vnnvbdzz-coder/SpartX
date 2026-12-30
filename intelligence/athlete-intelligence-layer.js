@@ -125,7 +125,7 @@ function learn(exposures,beforeMs){
   return {version:'1.0-candidate',strength:strength.sort(byRecent),fatigue:fatigue.sort(byRecent),recovery:recovery.sort(byRecent),overlap,effectiveness:effectiveness.sort(byRecent),readOnly:true,causal:false,physiologicalReadiness:false};
  }
 
-function build({core,programmes=[],sessions=[],beforeMs,goal}={}){
+function build({core,programmes=[],sessions=[],techniqueReviews=[],beforeMs,goal}={}){
  if(!finite(beforeMs)||!core?.responseProfile)throw Error('Explicit evidence cutoff and CORE response model required');
  const history=clean(sessions,beforeMs,'date','id');
  const model=core.responseProfile(history,{now:beforeMs,...(goal?{goal}:{})});
@@ -141,7 +141,8 @@ function build({core,programmes=[],sessions=[],beforeMs,goal}={}){
   cycles.push({programmeId:p.id,goal:p.goal,loggedSlots:logs.length,comparableExposures:relevant.length,controlled:relevant.filter(x=>x.controlled).length,outcomes:evaluated?.observations||0,completionVerified:false});
  }
  const rest=root.SXAthleteObservations?.analyse?.(history,{beforeMs})||null;
- return {version:VERSION,cutoff:beforeMs,goal:goal||null,observations:model.observations,knownEffort:model.knownEffort,programmeCount:model.programmeCount,exerciseResponses:model.exerciseResponses,cycles,outcomes,forecast:forecast(model.exposures),learning:learn(model.exposures,beforeMs),predictive:predictive(model.exposures,beforeMs),rest,readOnly:true,causal:false,shadowOnly:true};
+ const technique=root.SXAthleteObservations?.techniqueEvidence?.(techniqueReviews,{core,beforeMs})||null;
+ return {version:VERSION,cutoff:beforeMs,goal:goal||null,observations:model.observations,knownEffort:model.knownEffort,programmeCount:model.programmeCount,exerciseResponses:model.exerciseResponses,cycles,outcomes,forecast:forecast(model.exposures),learning:learn(model.exposures,beforeMs),predictive:predictive(model.exposures,beforeMs),rest,technique,readOnly:true,causal:false,shadowOnly:true};
 }
 function summary(s){
  return {version:VERSION,observations:s.observations,knownEffort:s.knownEffort,programmeCount:s.programmeCount,decisionOutcomes:s.outcomes.length,favourableAssociations:s.outcomes.filter(x=>x.status==='favourable-effort-association').length,forecast:s.forecast,predictive:s.predictive,learning:{version:s.learning.version,name:s.learning.name,cohorts:s.learning.cohorts,observations:s.learning.observations,qualified:s.learning.qualified,findings:s.learning.findings.slice(0,12),shadowOnly:true,autoApply:false},shadowOnly:true};

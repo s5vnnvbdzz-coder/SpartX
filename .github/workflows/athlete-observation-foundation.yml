@@ -11,4 +11,5 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/athlete-observations.test.cjs
+      - run: node tests/technique-review.test.cjs
       - run: node tests/core-rest-feedback.test.cjs

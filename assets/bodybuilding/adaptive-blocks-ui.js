@@ -74,10 +74,13 @@ function cleanup(s){
  return '<article class="card sx-block-cleanup">'+M.periodisedPlans(s).map(p=>{const g=M.progress(p,history()),isActive=active?.id===p.id;return '<div class="sx-block-old-row"><div><strong>'+esc(p.createdAt?.slice(0,10)||'Cycle')+(isActive?' · Current':'')+'</strong><small>'+(g.finished?'Complete':'Week '+g.next.week+' of 12')+'</small></div><div class="sx-block-actions">'+(isActive?action('Edit','edit','','data-id="'+esc(p.id)+'"'):action('Resume','activate','','data-id="'+esc(p.id)+'" '+(active?'disabled':'')))+action('Delete','delete','sx-block-danger','data-id="'+esc(p.id)+'"')+'</div></div>';}).join('')+'</article>';
 }
 function athleteFeedback(p,h){
- const week=M.feedbackWeek(p,h);if(!week)return '';
- const points=M.weaknessesFor(p,week);
- const lifts=M.selected(M.settingsAt(p,week)).filter(l=>M.techniqueOptions(l).length);
- return '<article class="card sx-block-feedback"><details><summary>Technique &amp; recovery feedback</summary><p class="muted">Sticking points guide assistance from Week '+week+'. Recovery is assessed from logged training.</p>'+lifts.map(l=>{
+ const week=M.feedbackWeek(p,h);
+ const points=week?M.weaknessesFor(p,week):{};
+ const lifts=week?M.selected(M.settingsAt(p,week)).filter(l=>M.techniqueOptions(l).length):[];
+ const evidence=window.SXAthleteObservations?.techniqueEvidence(p.techniqueReviews,{core:window.SXCore,beforeMs:Date.now()});
+ const recent=(evidence?.reviews||[]).slice(0,3).map(r=>'<p class="muted"><strong>'+esc(r.lift)+' · '+esc(r.weightKg)+' kg × '+esc(r.reps)+'</strong> · '+esc(r.observedOn)+'<br>'+esc(r.findings)+(r.appliedFromWeek?' · Assistance feedback from Week '+r.appliedFromWeek:' · Review only')+'</p>').join('');
+ const motion='<details class="sx-block-feedback-lift" id="sxBlockTechniqueReview"><summary>Import coach video review</summary><p class="muted">Paste a structured review from your coach. Clip timing and visual effort are estimates, not measured velocity or logged RPE. No automatic 1RM changes.</p><form id="sxBlockTechniqueImport"><label for="sxBlockTechniqueJson">Review JSON</label><textarea id="sxBlockTechniqueJson" name="review" rows="5" maxlength="3500" required placeholder="Paste the review here"></textarea>'+(week?'<label class="sx-block-check"><input type="checkbox" name="apply"><span>Use recognised sticking points for future assistance from Week '+week+'</span></label>':'')+'<button type="submit" class="secondary">Save review</button></form>'+recent+'</details>';
+ return '<article class="card sx-block-feedback"><details><summary>Technique &amp; recovery feedback</summary><p class="muted">'+(week?'Sticking points guide assistance from Week '+week+'. Recovery is assessed from logged training.':'No future training week remains.')+'</p>'+motion+lifts.map(l=>{
  const current=Array.isArray(points[l])?points[l]:points[l]?[points[l]]:[];
  return '<details class="sx-block-feedback-lift"><summary>'+esc(l)+(current.length?' · '+esc(M.techniqueOptions(l).filter(o=>current.includes(o.id)).map(o=>o.label).join(', ')):'')+'</summary><form class="sx-block-feedback-form" data-lift="'+esc(l)+'">'+M.techniqueOptions(l).map(o=>'<label class="sx-block-check"><input type="checkbox" name="weak" value="'+esc(o.id)+'" '+(current.includes(o.id)?'checked':'')+'><span>'+esc(o.label)+'</span></label>').join('')+'<button type="submit" class="secondary">Save sticking points</button></form></details>';
  }).join('')+'</details></article>';
@@ -116,6 +119,18 @@ function deletePlan(id,inScreen=true){
 }
 screen.addEventListener('submit',event=>{
  const form=event.target;
+ if(form.id==='sxBlockTechniqueImport'){
+  event.preventDefault();try{
+   const s=readPlans(),p=current(s),f=new FormData(form);
+   if(!p)return;
+   let review;try{review=JSON.parse(String(f.get('review')));}catch(_){throw Error('Paste valid review JSON.');}
+   const result=M.recordTechniqueReview(p,history(),review,{beforeMs:Date.now(),apply:f.has('apply'),drafts:drafts()});
+   M.save({...s,programmes:s.programmes.map(x=>x.id===p.id?result.plan:x)});render();
+   const details=screen.querySelector('.sx-block-feedback>details');if(details)details.open=true;
+   const panel=screen.querySelector('#sxBlockTechniqueReview');if(panel)panel.open=true;
+   const notice=document.createElement('p');notice.className='muted';notice.setAttribute('role','status');notice.textContent=result.week?'Review saved. CORE will consider the selected technique feedback from Week '+result.week+'.':'Review saved for Intelligence. Programme not changed.';panel?.append(notice);
+  }catch(e){alert(e.message);}return;
+ }
  if(form.matches('.sx-block-feedback-form')){
   event.preventDefault();try{const s=readPlans(),p=current(s),f=new FormData(form);if(!p||p.periodisedVersion!==1)return;
   const input={lift:form.dataset.lift,ids:f.getAll('weak')};

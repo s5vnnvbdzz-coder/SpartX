@@ -81,6 +81,24 @@ await page.locator('.sx-block-feedback-form[data-lift="Back Squat"] input[value=
 await page.locator('.sx-block-feedback-form[data-lift="Back Squat"] button[type=submit]').click();
 assert.deepEqual(await page.evaluate(()=>window.SXAdaptiveBlocks.active().weakPointChanges[0]),{week:2,lift:'Back Squat',ids:['hips-first']});
 assert.match(await page.locator('.sx-block-feedback [role=status]').innerText(),/Week 2/);
+// Coach-review import is deliberately review-only by default. It should not
+// change the current workout or silently overwrite the existing squat feedback.
+await page.locator('#sxBlockTechniqueReview > summary').click();
+assert.equal(await page.locator('#sxBlockTechniqueImport input[name=apply]').isChecked(),false);
+const review={version:1,source:'external-video-review',observedOn:'2025-01-15',lift:'Bench Press',weightKg:125,reps:1,stickingPoints:['midpoint'],concentricSeconds:1.9,timing:'edited-unverified',visualRpe:[9,9.5],findings:'Stable setup, visible mid-range slowdown.'};
+await page.locator('#sxBlockTechniqueJson').fill(JSON.stringify(review));
+for(const width of [320,390,768,1440]){
+ await page.setViewportSize({width,height:844});
+ assert(await page.evaluate(()=>{const el=document.getElementById('sxBlockTechniqueJson'),a=el.getBoundingClientRect(),b=el.closest('.sx-block-feedback').getBoundingClientRect();return a.left>=b.left&&a.right<=b.right+1&&document.documentElement.scrollWidth<=innerWidth+2;}),'Review textarea fits at '+width);
+}
+await page.setViewportSize({width:390,height:844});
+await page.locator('#sxBlockTechniqueImport button[type=submit]').click();
+assert.match(await page.locator('#sxBlockTechniqueReview [role=status]').innerText(),/Programme not changed/);
+const imported=await page.evaluate(()=>window.SXAdaptiveBlocks.active());
+assert.equal(imported.techniqueReviews.length,1);
+assert.equal(imported.techniqueReviews[0].appliedFromWeek,null);
+assert.deepEqual(imported.weakPointChanges,[{week:2,lift:'Back Squat',ids:['hips-first']}]);
+
 await page.locator('[data-action=back]').click();
 await page.waitForSelector('#workout.active');
 await page.waitForFunction(()=>document.querySelectorAll('#sxProgrammeStack .sx-hub-continue').length>=3);

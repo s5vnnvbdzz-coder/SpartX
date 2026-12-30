@@ -384,7 +384,7 @@
         const p=r.programme;
         const cycleId=r.cycleId||p?.cycleId,week=r.week||p?.week;
         const cycleNumber=s.cycleCoverage.findIndex(c=>c.cycleId===cycleId)+1;
-        const label=cycleId?'Cycle '+(cycleNumber||'')+' · W'+week+' · '+dateLabel(cycleId):r.track==='support'?'Support':'Independent';
+        const label=p?.system==='adaptive-block'?'Periodised · W'+week:cycleId?'Cycle '+(cycleNumber||'')+' · W'+week+' · '+dateLabel(cycleId):r.track==='support'?'Support':'Independent';
         const reason=included.has(r)?'Included':r.excludedReason||(r.track==='deload'?'Deload · excluded':r.track==='support'?'Support · excluded':'Separate track · excluded');
         return '<div class="sx-strength-record"><span><strong>'+escapeHtml(dateLabel(r.date))+'</strong><small>'+escapeHtml(label)+'</small></span><span><strong>'+fmtKg(r.set.weight)+' × '+format(r.set.reps)+'</strong><small>'+fmtKg(r.max)+' e1RM · RPE '+(Number.isFinite(r.set.rpe)?format(r.set.rpe,1):'—')+(r.topSource==='legacy-working'?' · legacy working-set fallback':' · top set')+(r.combinedMax!=null?' · mean '+fmtKg(r.combinedMax)+' ('+r.workingSets.length+' sets)':'')+'</small></span><small>'+escapeHtml(reason)+'<br>'+escapeHtml(r.source||'Workout history')+'</small></div>';
       }).join('')||'<p class="small-copy">No saved eligible working sets in this range.</p>';
@@ -394,7 +394,7 @@
         const live=state.source.startsWith('spartanx')?(state.live?.exercises||[]).find(ex=>ex.name===state.selectedLift&&ex.programmeLink?.role==='primary'):null;
         const liveTop=live?.sets.filter(set=>set.isTopSet&&E.estimatedMax(set)!=null).sort((a,b)=>b.weight-a.weight||b.reps-a.reps)[0];
         coverage.innerHTML='<p class="small-copy">Coverage across all saved history. Empty week slots mean no eligible linked record was found, not a failed lift.</p>'+
-          s.cycleCoverage.map((c,i)=>'<div class="sx-coverage-row"><strong>Cycle '+(i+1)+' · '+escapeHtml(dateLabel(c.cycleId))+'</strong><div class="sx-coverage-slots">'+[1,2,3,4,5].map(w=>'<span class="'+(c.weeks.includes(w)?'is-saved':'')+'">W'+w+' '+(c.weeks.includes(w)?'✓':'—')+'</span>').join('')+'<span>W6 '+(c.deload?'deload':'—')+'</span></div></div>').join('')+
+          s.cycleCoverage.map((c,i)=>c.periodised?'<div class="sx-coverage-row"><strong>Periodised · 12 weeks</strong><div class="sx-coverage-slots">'+Array.from({length:12},(_,j)=>j+1).map(w=>'<span class="'+(c.weeks.includes(w)?'is-saved':'')+'">W'+w+' '+(c.weeks.includes(w)?'✓':c.recoveryWeeks.includes(w)?'recovery':'—')+'</span>').join('')+'</div></div>':'<div class="sx-coverage-row"><strong>Cycle '+(i+1)+' · '+escapeHtml(dateLabel(c.cycleId))+'</strong><div class="sx-coverage-slots">'+[1,2,3,4,5].map(w=>'<span class="'+(c.weeks.includes(w)?'is-saved':'')+'">W'+w+' '+(c.weeks.includes(w)?'✓':'—')+'</span>').join('')+'<span>W6 '+(c.deload?'deload':'—')+'</span></div></div>').join('')+
           (liveTop?'<div class="sx-coverage-live"><strong>Live top set · not saved</strong><span>W'+escapeHtml(live.programmeLink.week)+' · '+fmtKg(liveTop.weight)+' × '+format(liveTop.reps)+' · '+fmtKg(E.estimatedMax(liveTop))+' e1RM · RPE '+(liveTop.rpe==null?'—':format(liveTop.rpe,1))+'</span><small>Included in historical trend only after Finish &amp; Save.</small></div>':'');
       }
     }

@@ -34,7 +34,8 @@
   const legacy=/AscensionX (?:Adaptive Programming|Adaptive Substitute|Upper Assistance)/i.test(notes);
   const link=ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.bodybuildingLink||ex.programmeLink||ex.programLink||ex.sxAdaptiveTarget;
   const programmed=!!link||legacy||/(?:SpartanX cycle:|Imported from (?:AscensionX|5\/3\/1|SpartanX Tools)|BBB supplemental work|Bodybuilding ·|Powerbuilding support ·)/i.test(notes);
-  if(mainLift(ex.name)&&programmed)return null;
+  const blockSecondary=link?.system==='adaptive-block'&&link.role==='secondary';
+  if(mainLift(ex.name)&&programmed&&!blockSecondary)return null;
   const range=notes.match(/(?:\b\d+\s*[×x]\s*)?(\d+)(?:\s*[–—-]\s*(\d+))?\s+reps\b/i);
   const week=number(link?.week??ex.sxUserAddedCycle?.week??notes.match(/\bWeek\s+(\d+)\b/i)?.[1]);
   const rawMin=number(link?.repsMin??range?.[1]),rawMax=number(link?.repsMax??range?.[2]??range?.[1]);
@@ -44,9 +45,9 @@
   const hasTarget=Number.isFinite(target)&&target>=6&&target<=9;
   const weakPoint=link?.weakPointAdaptive===true&&link?.weakPointTechnique===true&&week>=1&&week<=3&&/^(?:pause(?:d)? squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press|bulgarian split squat)$/i.test(String(ex.name||''));
   return {week,min:bounded?rawMin:null,max:bounded?rawMax:null,target:hasTarget?target:null,sets:Array.isArray(ex.sets)?ex.sets:[],
-   prescribed:number(link?.prescribedReps),weakPoint,loadRule:loadRule(ex.name,ex),fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
-   technical:!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
-   recovery:!!link?.deloadSupport||(!Number.isFinite(week)&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(!link&&!legacy&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||link?.adaptive===false};
+   prescribed:number(link?.prescribedReps),blockSecondary,weakPoint,loadRule:loadRule(ex.name,ex),fixed:!!link?.fixedDeadliftRdl||!!link?.deloadSupport||(!weakPoint&&(!!link?.weakPointTechnique||number(link?.trainingMaxPercent)>0)),
+   technical:blockSecondary||!weakPoint&&/^(?:bench press|pause squat|paused squat|tempo squat|paused deadlift|tempo deadlift|paused bench press|close-grip bench press|paused overhead press)$/i.test(String(ex.name||'')),
+   recovery:!!link?.recovery||!!link?.deloadSupport||(!Number.isFinite(week)&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(!link&&!legacy&&/\b(?:deload|recovery week|taper)\b/i.test(notes))||(legacy&&week===6)||((ex.sxStrengthSizeCompanion||ex.sxPowerbuildingSupport||ex.sxUserAddedCycle)&&week===6)||(ex.bodybuildingLink&&[5,8].includes(week))||(link?.adaptive===false&&!blockSecondary)};
  }
  function at(ctx,index,reference){
   const {sets,min,max,target,prescribed,fixed,technical,recovery}=ctx;
@@ -71,6 +72,11 @@
    const reason=recovery?' Recovery prescription: do not increase load.':' No explicit RPE target is recorded; this is a performance comparison only.';
    return show('rpe','down',improved?'RPE improved — maintain load':'RPE increased — review effort',
     'Same '+weight+' kg × '+reps+' at RPE '+rpe+' versus previous '+oldRpe+'. '+(improved?'Effort improved by ':'Effort increased by ')+Math.abs(rpe-oldRpe).toFixed(1)+' RPE.'+reason+' No values are changed automatically.',improved?'positive':'negative');
+  }
+  if(ctx.blockSecondary){
+   if(rpe>target)return show('rpe','down','Secondary effort above target',
+    'Completed '+weight+' kg × '+reps+' at RPE '+rpe+' against target '+target+'. Do not carry this heavier load into remaining sets automatically. Keep the planned technique dose; choose a lighter load if needed to meet the target.');
+   return null; // A technique exposure is not permission to increase load.
   }
   if(improved&&rpe>=target&&rpe<9.5)return show('rpe','down','RPE improved — maintain load',
    'Same '+weight+' kg × '+reps+' at RPE '+rpe+' versus previous '+oldRpe+'. Effort improved by '+(oldRpe-rpe).toFixed(1)+' RPE. '+(rpe>target?'Target '+target+' has not yet been reached. Keep this load and reps while consolidating.':'Target '+target+' reached. Maintain the load until effort is below target before considering an increase.')+' No values are changed automatically.','positive');

@@ -319,6 +319,8 @@
     for(const exercise of Array.isArray(session.exercises)?session.exercises:[]){
      if(norm(exercise?.name)!==norm(name))continue;
      const link=exercise.sxStrengthSizeCompanion||exercise.sxPowerbuildingSupport;
+     const block=exercise.programmeLink;
+     if(block?.system==='adaptive-block'&&(block.recovery||!allowTechnique&&block.role!=='assistance'))continue;
      const parent=(session.exercises||[]).find(e=>e.ascensionLink)?.ascensionLink;
      if(link?.deloadSupport||Number(link?.week)===6||Number(parent?.week)===6||Number(session.cycleWeek)===4||[5,8].includes(Number(exercise.bodybuildingLink?.week??session.bodybuildingLink?.week))||/\b(?:deload|recovery week)\b/i.test(String(exercise.notes||'').replace(/Week 6 uses light technique work/gi,'')))continue;
      if(!allowTechnique&&(link?.weakPointTechnique||global.SXAdaptiveSetGuidance?.recoveryExercise(exercise,session)))continue;
@@ -368,6 +370,16 @@
   const equipmentSource=confirmed?'confirmed increment '+explicit+' kg':'previously logged loads only';
   const evidence={sessions:records.length,totalSessions:history.length,sets:comparable.length,previousKg:base,previousReps:low,previousRpe:effort,date:new Date(last.when).toISOString(),equipmentSource};
   const continuous=global.SXAdaptiveSetGuidance;
+  // With unknown equipment increments, prefer the middle valid actual set
+  // for dumbbells rather than carrying the heaviest ramp into every set.
+  if(!confirmed&&/dumbbell/i.test(ex.name)&&!ex.tmPercent&&!ex.fixedDeadliftRdl&&!ex.weakPointTechnique&&!ex.deloadSupport&&week<6){
+   const actual=last.sets.filter(s=>validRpe(s)&&Number(s.rpe)<=8.5&&Number(s.reps)>=min);
+   if(actual.length){
+    const anchor=actual[Math.floor((actual.length-1)/2)],kg=Number(anchor.weight),reps=Number(anchor.reps),rpe=Number(anchor.rpe);
+    const adjusted=rpe<target?Math.min(max,reps+Math.max(1,Math.floor(target-rpe))):Math.min(max,reps);
+    return {suggestedKg:kg,targetReps:clamp(adjusted,min,max),confidence:'moderate',evidence:{...evidence,previousKg:kg,previousReps:reps,previousRpe:rpe},reason:'Use the middle comparable working set; adjust repetitions to target effort without guessing dumbbell increments.'};
+   }
+  }
   // Ordinary assistance progresses throughout the loading phase. Fixed TM
   // work and recovery retain their own original prescription.
   if(continuous&&week<6&&!ex.tmPercent&&!ex.fixedDeadliftRdl&&!ex.weakPointTechnique&&!ex.deloadSupport&&

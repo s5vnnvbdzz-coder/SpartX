@@ -139,7 +139,9 @@ assert(Number.isInteger(releaseBuild)&&releaseBuild>=537);
 assert.equal(Number(rootHtml.match(/navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js\?v=(\d+)['"]/)?.[1]),releaseBuild);
 assert.equal(Number(worker.match(/const CACHE\s*=\s*['"]spartanx-v(\d+)['"]/)?.[1]),releaseBuild);
 for(const h of [rootHtml,intelHtml])assert(h.includes('athlete-intelligence-layer.js?v=536'));
-assert(intelHtml.includes('app.js?v=549')&&intelHtml.includes('bridge.js?v=536'));
+// Build 569 updated the actual Intelligence app, engine and live scripts; preserve cache validation.
+for(const asset of ['app','engine','live'])assert(intelHtml.includes(asset+'.js?v=569'));
+assert(intelHtml.includes('bridge.js?v=536'));
 assert(intelHtml.includes('powerlifting-obsidian.css?v=549'));
 for(const h of [rootHtml,intelHtml])assert(h.includes('goal-intelligence.js?v=542'));
 assert(rootHtml.includes('quick-access.js?v=542'));

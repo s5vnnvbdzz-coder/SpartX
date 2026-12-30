@@ -23,10 +23,16 @@ const PL12_PHASED=[
 // Revision 2 preserves the 80% accumulation ceiling while increasing the
 // actual rounded back-down workload into Week 3. Revision 1 remains available
 // for every historical/current week of an existing plan.
-const PHASE_REVISION=2;
+const PHASE_REVISION=2, PROGRESSION_POLICY=1;
 const modern=p=>p?.periodisedVersion===1;
 const revised=(p,w)=>p?.phaseRevision===PHASE_REVISION&&Number(p.phaseRevisionFromWeek)<=w;
-const phasedRow=(p,w)=>revised(p,w)&&w===3?[79,4,72.5,4,6,7.5,80]:PL12_PHASED[w-1];
+// Independent version: do not change the effective date of the earlier volume
+// or assessment revisions when introducing the adaptive intensity envelope.
+const earningPolicy=(p,w)=>phased(p)&&p.progressionPolicy===PROGRESSION_POLICY&&Number(p.progressionPolicyFromWeek)<=w;
+const phasedRow=(p,w)=>{
+ const row=revised(p,w)&&w===3?[79,4,72.5,4,6,7.5,80]:PL12_PHASED[w-1];
+ return w<=3&&earningPolicy(p,w)?[...row.slice(0,6),85]:row;
+};
 const phased=p=>modern(p)&&p.methodologyVersion===2&&p.oneRms&&p.lifts.every(l=>Number.isFinite(Number(p.oneRms[l]))&&Number(p.oneRms[l])>=25);
 const selected=p=>modern(p)?p.lifts:LIFTS;
 const allLifts=[...LIFTS,'Overhead Press'];
@@ -111,7 +117,7 @@ function create(o){
   if(newMethod)for(const l of lifts){const n=num(o.oneRms?.[l]);if(!(n>=25&&n<=600))throw Error('Enter a valid current 1RM for '+l);oneRms[l]=n;}
   const tms={};for(const l of lifts){const n=newMethod&&o.tms?.[l]==null?Math.max(20,Math.round(oneRms[l]*.90/5)*5):num(o.tms?.[l]);if(!(n>=(newMethod?20:25)&&n<=600)||newMethod&&n>oneRms[l])throw Error('Enter a valid training max for '+l);tms[l]=n;}
   const weakPoints=Object.fromEntries(lifts.map(l=>[l,Array.isArray(o.weakPoints?.[l])?o.weakPoints[l].filter(x=>typeof x==='string'):typeof o.weakPoints?.[l]==='string'?[o.weakPoints[l]]:[]]));
-  return {id:uid(),mode:'powerlifting',periodisedVersion:1,days:Number(o.days),weeks:12,lifts,tms,...(newMethod?{methodologyVersion:2,oneRms,phaseRevision:PHASE_REVISION,phaseRevisionFromWeek:1,...(o.feedbackVersion===1?{feedbackVersion:1}:{})}:{}),technique:{},weakPoints,trainingDays:Array.isArray(o.trainingDays)&&o.trainingDays.length===Number(o.days)&&new Set(o.trainingDays).size===Number(o.days)&&o.trainingDays.every(d=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(d))?o.trainingDays.slice():[],experience:['beginner','intermediate','experienced','advanced'].includes(o.experience)?o.experience:'experienced',lowReadiness:o.readiness==='limited',coreVersion:5,movementPolicy:1,excluded:[...new Set((o.excluded||[]).map(norm))],paused:[...new Set((o.paused||[]).map(norm))],preferredExercises:[...new Set((o.preferred||[]).filter(n=>core.exerciseIntelligence.get(n)))],successor:o.successor?.version===1?o.successor:core.successorProfile(o.history||[],{experience:o.experience,preferred:o.preferred,excluded:o.excluded}),sourceCycleId:o.sourceCycleId||null,sourceCompleted:o.sourceCompleted||0,sourcePreferences:o.sourcePreferences||null,createdAt:new Date().toISOString()};
+  return {id:uid(),mode:'powerlifting',periodisedVersion:1,days:Number(o.days),weeks:12,lifts,tms,...(newMethod?{methodologyVersion:2,oneRms,phaseRevision:PHASE_REVISION,phaseRevisionFromWeek:1,progressionPolicy:PROGRESSION_POLICY,progressionPolicyFromWeek:1,...(o.feedbackVersion===1?{feedbackVersion:1}:{})}:{}),technique:{},weakPoints,trainingDays:Array.isArray(o.trainingDays)&&o.trainingDays.length===Number(o.days)&&new Set(o.trainingDays).size===Number(o.days)&&o.trainingDays.every(d=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(d))?o.trainingDays.slice():[],experience:['beginner','intermediate','experienced','advanced'].includes(o.experience)?o.experience:'experienced',lowReadiness:o.readiness==='limited',coreVersion:5,movementPolicy:1,excluded:[...new Set((o.excluded||[]).map(norm))],paused:[...new Set((o.paused||[]).map(norm))],preferredExercises:[...new Set((o.preferred||[]).filter(n=>core.exerciseIntelligence.get(n)))],successor:o.successor?.version===1?o.successor:core.successorProfile(o.history||[],{experience:o.experience,preferred:o.preferred,excluded:o.excluded}),sourceCycleId:o.sourceCycleId||null,sourceCompleted:o.sourceCompleted||0,sourcePreferences:o.sourcePreferences||null,createdAt:new Date().toISOString()};
  }
  if(!['powerlifting','powerbuilding'].includes(o?.mode)||![3,4,5].includes(Number(o.days)))throw Error('Choose a training system and 3–5 days.');
  const tms={};for(const lift of LIFTS){const n=num(o.tms?.[lift]);if(!(n>=25&&n<=600))throw Error('Enter a valid training max for '+lift+'.');tms[lift]=round(n);}
@@ -228,14 +234,16 @@ function progress(p,history=[]){
 function upgradePhasePlans(s,history=[],drafts=[]){
  let changed=false;
  const programmes=(s.programmes||[]).map(p=>{
-  if(!phased(p)||p.mode!=='powerlifting'||p.phaseRevision===PHASE_REVISION)return p;
+  if(!phased(p)||p.mode!=='powerlifting'||(p.phaseRevision===PHASE_REVISION&&p.progressionPolicy===PROGRESSION_POLICY))return p;
   const next=progress(p,history).next;
   if(!next)return p;
   const linkedWeeks=history.flatMap(x=>(x.exercises||[]).map(e=>e.programmeLink)).concat(drafts)
    .filter(l=>l?.system==='adaptive-block'&&l.programmeId===p.id&&Number.isInteger(Number(l.week))&&Number(l.week)>=1&&Number(l.week)<=p.weeks).map(l=>Number(l.week));
   const from=Math.max(next.week,...linkedWeeks,0)+1;
   if(from>p.weeks)return p;
-  changed=true;return {...p,phaseRevision:PHASE_REVISION,phaseRevisionFromWeek:from};
+  changed=true;return {...p,
+   ...(p.phaseRevision===PHASE_REVISION?{}:{phaseRevision:PHASE_REVISION,phaseRevisionFromWeek:from}),
+   ...(p.progressionPolicy===PROGRESSION_POLICY?{}:{progressionPolicy:PROGRESSION_POLICY,progressionPolicyFromWeek:from})};
  });
  return changed?{...s,programmes}:s;
 }
@@ -256,6 +264,7 @@ function evidence(p,lift,history,before){
 }
 function trainingMax(p,lift,history,before){
  p=settingsAt(p,before);const referenceFrom=p._referenceFrom?.[lift]||1;
+ const earnedReps=earningPolicy(p,before);
  let tm=p.tms[lift],prior=null,reason='Starting training max retained.',last=null;
  const source=p.movementPolicy===1&&referenceFrom===1?p.successor?.primary?.[lift]:null;
  // A user-confirmed TM is retained in storage. A recent, matched repeated
@@ -267,11 +276,19 @@ function trainingMax(p,lift,history,before){
  for(const e of evidence(p,lift,history,before).filter(e=>e.week>=referenceFrom)){
  const reps=num(e.top.reps),rpe=num(e.top.rpe),load=num(e.top.weight);
  const hard=core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).hard;
- const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&rpe<=e.target-.5&&e.estimate>=tm+2.5;
- const strong=eligible&&core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).strong;
- const moderate=eligible&&prior?.eligible&&prior.week===e.week-1;
+ // Extra capacity at the prescribed effort is useful, not just lower RPE.
+ // Require the matched primary dose and a meaningful estimate, never reward
+ // extra reps purchased by exceeding the target. Legacy policies are unchanged.
+ const extraAtTarget=earnedReps&&reps>=e.reps+1&&rpe<=e.target;
+ const eligible=reps<=10&&load>=e.kg-0.01&&reps>=e.reps&&(rpe<=e.target-.5||extraAtTarget)&&e.estimate>=tm+2.5;
+ const strong=eligible&&(core.assessTop({reps:e.reps,rpe:e.target},{reps,rpe,kg:load}).strong||(extraAtTarget&&reps>=e.reps+2));
+ // A scheduled deload is not a missed strength exposure. A missing normal
+ // training week still breaks the evidence streak.
+ const consecutive=prior&&(prior.week===e.week-1||(earnedReps&&prior.week<e.week-1&&Array.from({length:e.week-prior.week-1},(_,i)=>prior.week+i+1).every(w=>recoveryFor(p,w))));
+ const moderate=eligible&&prior?.eligible&&consecutive;
  if(hard){tm=Math.max(roundFor(p,p.tms[lift]*.85),tm-(modern(p)?5:2.5));reason='Difficult exposure: reduced training reference and review recovery.';}
- else if((strong||moderate)&&!(p.mode==='powerlifting'&&e.week>=(modern(p)?9:11))){tm=Math.min(tm+(modern(p)?5:2.5),roundFor(p,p.tms[lift]*1.10));reason='Earned conservative increase from '+(strong?'extra reps at lower effort.':'two consecutive low-effort exposures.');}
+ else if((strong||moderate)&&!(p.mode==='powerlifting'&&e.week>=(modern(p)?9:11))){tm=Math.min(tm+(modern(p)?5:2.5),roundFor(p,p.tms[lift]*1.10));reason='Earned conservative increase from '+(earnedReps?(strong?'extra reps at or below target effort.':'two consecutive positive in-range exposures.'):(strong?'extra reps at lower effort.':'two consecutive low-effort exposures.'));}
+ else if(extraAtTarget&&eligible&&e.week<9)reason='Positive extra-rep exposure at target effort; retain reference pending repeat evidence.';
  else reason='Retain training reference; continue planned progression.';
  prior={eligible:eligible&&!hard,week:e.week};last=e;
  }
@@ -424,7 +441,7 @@ function prescribeBase(p,w,dayId,history=[]){
  const oneRM=newMethod?Number(p.oneRms[e.lift]):null;
  // The independent adaptive TM can conservatively adjust loading, but a
  // strong session cannot exceed the phase ceiling on the confirmed 1RM.
- const ref=newMethod?oneRM*Math.min(1.10,tm/p.tms[e.lift])*((p.primaryLimited??p.lowReadiness)&&!rec ? .96 : 1):test?Math.min(tm,t.last?.estimate||tm):tm;
+ const ref=newMethod?oneRM*Math.min(earningPolicy(p,w)&&(p.primaryLimited??p.lowReadiness)?1:1.10,tm/p.tms[e.lift])*((p.primaryLimited??p.lowReadiness)&&!rec ? .96 : 1):test?Math.min(tm,t.last?.estimate||tm):tm;
  const cap=newMethod?Math.max(20,Math.floor(oneRM*phaseCap/100/5)*5):Infinity;
  let kg=Math.min(cap,roundFor(p,ref*pct/100));
  // An unusually hard prior set must not lead to a larger upcoming load.

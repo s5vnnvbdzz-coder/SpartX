@@ -198,3 +198,65 @@ console.log('Build 563 optional assistance and protected primary progression pas
  const legacy=M.logger(old,M.prescribe(old,12,'bench'))[0];assert.equal(M.assessmentConfig(legacy),null);
 }
 console.log('Build 564 rounded accumulation, migration, assessment gates and legacy preservation passed');
+
+// Build 570: extra reps at target effort are real performance evidence.
+// The 85% confirmed-max accumulation cap is only reachable through earned
+// reference progression; no baseline increase or broader back-down ceiling.
+{
+ const q=M.create({periodisedVersion:1,methodologyVersion:2,feedbackVersion:1,lifts:M.LIFTS,days:4,oneRms:{'Back Squat':185,'Bench Press':160,Deadlift:215}});
+ const lift='Bench Press',base=q.tms[lift],kg=(w,h=[],plan=q)=>M.prescribe(plan,w,'bench',h).exercises[0].prescribedKg;
+ const actual=(w,h=[],extra=1,delta=0,loadDelta=0,plan=q)=>record(plan,w,'bench',h,ex=>{
+  const a=top(ex),l=ex[0].programmeLink;
+  a.reps=String(Number(l.prescribedReps)+extra);a.rpe=String(Number(l.targetRpe)+delta);a.weight=String(Number(l.prescribedKg)+loadDelta);
+ });
+ const old={...q};delete old.progressionPolicy;delete old.progressionPolicyFromWeek;
+ assert.equal(kg(1),120);assert.equal(kg(2),125);assert.equal(kg(3),125);
+ const one=actual(1),two=actual(2,[one]),both=[one,two],snapshot=JSON.stringify([q,both]);
+ assert.equal(M.trainingMax(q,lift,[one],2).tm,base);
+ assert.match(M.trainingMax(q,lift,[one],2).reason,/Positive extra-rep/);
+ assert.equal(M.trainingMax(q,lift,both,3).tm,base+5);
+ assert.equal(kg(3,both),130);
+ assert.equal(M.trainingMax(old,lift,both,3).tm,base,'legacy policy retains same-RPE reference');
+ assert.equal(M.trainingMax(q,lift,[one,structuredClone(one)],3).tm,base,'duplicates cannot earn a reference increase');
+ assert.equal(M.trainingMax(q,lift,[one,actual(2,[one],1,.5)],3).tm,base,'extra effort is not extra capacity');
+ assert.equal(M.trainingMax(q,lift,[one,actual(2,[one],1,0,-5)],3).tm,base,'lighter than prescribed is not qualifying evidence');
+ assert.equal(M.trainingMax(q,lift,[one,actual(2,[one],0,0)],3).tm,base);
+ assert.equal(M.trainingMax(q,lift,[one,actual(2,[one],0,2)],3).tm,base-5);
+ const strong1=actual(1,[],2),strong2=actual(2,[strong1],2),strong=[strong1,strong2];
+ assert.equal(M.trainingMax(q,lift,[strong1],2).tm,base+5);
+ assert.equal(M.trainingMax(q,lift,strong,3).tm,base+10);
+ assert.equal(kg(3,strong),135,'earned strength may access the expanded 85% cap');
+ assert.equal(kg(3,strong,old),125,'earlier 80% cap is retained for old prescriptions');
+ const back=M.prescribe(q,3,'bench',strong).exercises[0].sets.filter(s=>s.type==='Backdown Set');
+ assert(back.every(s=>s.weight<=160*.725));assert.equal(back.length,4);
+ const w3=actual(3),w5=actual(5,[w3]);
+ assert.equal(M.trainingMax(q,lift,[w3,w5],6).tm,base+5,'carry evidence through scheduled recovery');
+ const missed=actual(5,[one]);
+ assert.equal(M.trainingMax(q,lift,[one,missed],6).tm,base,'a missed strength week breaks moderate evidence streak');
+ const peak=actual(9,[],2,0);
+ assert.equal(M.trainingMax(q,lift,[peak],10).tm,base,'peak does not award new training reference increases');
+ const taper=actual(11,[],2,0);
+ assert.equal(M.trainingMax(q,lift,[taper],12).tm,base);
+ const lowerReadiness={...q,lowReadiness:true};
+ assert(kg(3,strong,lowerReadiness)<=kg(3,[],lowerReadiness),'explicit reduced capacity does not apply earned upside');
+ for(let w=1;w<=12;w++){
+  const cap=[85,85,85,65,87.5,87.5,87.5,65,92.5,92.5,80,92.5][w-1];
+  for(const l of M.LIFTS){
+   const e=M.prescribeWeek(q,w,strong).sessions.flatMap(d=>d.exercises).find(e=>e.role==='primary'&&e.lift===l);
+   assert(e.prescribedKg<=q.oneRms[l]*cap/100);assert.equal(e.prescribedKg%5,0);
+  }
+ }
+ const s={version:1,activeId:old.id,programmes:[old,p]};
+ const upgraded=M.upgradePhasePlans(s,[one],[]),active=upgraded.programmes[0];
+ assert.equal(active.phaseRevisionFromWeek,1,'previous volume/assessment revision preserved');
+ assert.equal(active.progressionPolicyFromWeek,2);
+ assert.deepEqual(M.prescribeWeek(active,1,[one]),M.prescribeWeek(old,1,[one]));
+ assert.equal(kg(3,both,active),130);
+ assert.equal(M.upgradePhasePlans(upgraded,[one],[]),upgraded);
+ const draft=M.upgradePhasePlans(s,both,[{system:'adaptive-block',programmeId:old.id,week:3}]).programmes[0];
+ assert.equal(draft.progressionPolicyFromWeek,4);
+ assert.deepEqual(M.prescribeWeek(draft,3,both),M.prescribeWeek(old,3,both));
+ assert.equal(JSON.stringify([q,both]),snapshot);
+ assert.equal(upgraded.programmes[1],p);
+}
+console.log('Build 570 earned same-RPE progression, phase caps, recovery, and historical/draft protection passed');

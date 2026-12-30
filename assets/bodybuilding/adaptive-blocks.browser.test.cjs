@@ -294,4 +294,46 @@ assert.equal(await assessment.getByRole('button',{name:/^Add /}).count(),0);
 await assessPage.close();
 console.log('PASS adaptive assessment native logger, unchecked attempt and draft restoration');
 
+// Periodised support day: actual logger, real replacement picker, draft round trip.
+{
+const supportPage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+supportPage.on('dialog',d=>d.accept());
+await supportPage.goto('http://127.0.0.1:4173/index.html',{waitUntil:'domcontentloaded'});
+await supportPage.waitForFunction(()=>window.SXAdaptiveBlocks&&window.SpartanXStartAdaptiveBlockSession);
+await supportPage.evaluate(()=>{
+ const M=window.SXAdaptiveBlocks,p=M.create({periodisedVersion:1,methodologyVersion:2,feedbackVersion:1,lifts:M.LIFTS,days:4,oneRms:{'Back Squat':185,'Bench Press':160,Deadlift:215}});
+ const sessions=M.prescribeWeek(p,1).sessions.filter(d=>d.exercises.some(e=>e.role==='primary')).map((d,i)=>{
+  const exercises=M.logger(p,d).filter(e=>e.programmeLink.role==='primary');
+  for(const e of exercises)for(const set of e.sets){set.done=true;set.rpe=e.programmeLink.targetRpe;}
+  return {id:'support-seed-'+i,date:new Date(Date.now()-(4-i)*86400000).toISOString(),name:d.name,exercises};
+ });
+ M.save({version:1,activeId:p.id,programmes:[p]});
+ const db=JSON.parse(localStorage.getItem('spartx_db')||'{}');db.sessions=sessions;localStorage.setItem('spartx_db',JSON.stringify(db));
+});
+await supportPage.reload({waitUntil:'domcontentloaded'});
+await supportPage.waitForFunction(()=>window.SXAdaptiveBlocks&&window.SpartanXStartAdaptiveBlockSession);
+await supportPage.evaluate(()=>{const M=SXAdaptiveBlocks,p=M.active(),next=M.progress(p,SpartanXAdaptiveBlockHistory()).next;return SpartanXStartAdaptiveBlockSession(p.id,next.week,next.day.id);});
+await supportPage.waitForSelector('#activeWorkout.active');
+const pauseCard=supportPage.locator('#exerciseList .exercise-card').filter({has:supportPage.getByRole('button',{name:'View statistics for Pause Squat',exact:true})});
+assert.equal(await pauseCard.count(),1);
+const draft=()=>supportPage.evaluate(()=>JSON.parse(localStorage.getItem('spartx_draft_v1')).work);
+let rows=await draft(),idx=rows.findIndex(e=>e.name==='Pause Squat'),oldLoad=rows[idx].sets[1].weight;
+await supportPage.evaluate(i=>{window.setVal(i,0,0,'110');window.setVal(i,0,1,'4');window.setVal(i,0,2,'7.5');},idx);
+await pauseCard.locator('input.done').first().check();
+await pauseCard.locator('.sx-set-guidance-arrow[aria-label="Secondary effort above target"]').waitFor();
+rows=await draft();assert.equal(rows[idx].sets[1].weight,oldLoad);
+const oldIndex=rows.findIndex(e=>e.programmeLink.role==='assistance');
+await supportPage.evaluate(i=>window.replaceExercise(i),oldIndex);
+await supportPage.waitForFunction(()=>document.querySelector('#libraryList')?.closest('.screen')?.classList.contains('active'));
+await supportPage.evaluate(()=>window.pickExercise('Machine Preacher Curl'));
+await supportPage.waitForSelector('#activeWorkout.active');
+rows=await draft();
+const fresh=rows[oldIndex];assert.equal(fresh.name,'Machine Preacher Curl');assert.equal(fresh.programmeLink.role,'assistance');assert.equal(fresh.programmeLink.repsMin,10);assert.equal(fresh.programmeLink.repsMax,15);assert.equal(fresh.programmeLink.targetRpe,7);assert(fresh.sets.every(s=>!s.done&&s.reps==='10'&&s.rpe===''));
+await supportPage.reload({waitUntil:'domcontentloaded'});
+await supportPage.waitForFunction(()=>window.SXAdaptiveBlocks&&window.SpartanXAdaptiveBlockDrafts);
+rows=await draft();assert.equal(rows[oldIndex].programmeLink.targetRpe,7);assert.equal(rows[idx].sets[0].weight,'110');assert.equal(rows[idx].sets[0].rpe,'7.5');
+await supportPage.close();
+console.log('PASS real Periodised support, excessive effort guidance, no automatic load increase, new substitution targets and draft reload');
+}
+
 }finally{await browser.close();}})().catch(e=>{console.error(e.stack);process.exitCode=1;});

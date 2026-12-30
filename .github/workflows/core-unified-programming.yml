@@ -8,6 +8,7 @@ on:
       - 'assets/ascension/**'
       - 'AscensionX2/**'
       - 'tests/core-unified-programming.test.js'
+      - 'tests/periodised-core-parity.test.cjs'
       - 'tests/core-runtime-parity.test.js'
       - 'tests/core-architecture.test.js'
       - 'tests/core-rest-intelligence.test.js'
@@ -33,6 +34,7 @@ jobs:
       - run: node tests/core-rest-intelligence.test.js
       - run: node tests/power-shared-core.test.js
       - run: node tests/core-unified-programming.test.js
+      - run: node tests/periodised-core-parity.test.cjs
       - run: node assets/bodybuilding/adaptive-blocks.test.js
       - run: node tests/ascensionx2-standalone.test.js
       - run: node science/volume-intelligence.test.js

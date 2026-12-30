@@ -17,7 +17,7 @@
   if(link?.role==='primary')return (sets.some(s=>typeof s.isTopSet==='boolean')?valid.find(s=>s.isTopSet===true):valid.find(s=>!/back.?down|back.?off|^b$/i.test(String(s.type||''))))||null;
   return valid.reduce((best,s)=>!best||E.estimatedMax(s)>E.estimatedMax(best)?s:best,null);
  };
- const sameTrack=(a,b)=>!!a&&!!b&&a.cycleId===b.cycleId&&a.role===b.role&&a.sessionLift===b.sessionLift;
+ const sameTrack=(a,b)=>!!a&&!!b&&a.cycleId===b.cycleId&&a.role===b.role&&a.sessionLift===b.sessionLift&&a.system===b.system&&a.sourceRole===b.sourceRole&&(!a.system||a.dayId===b.dayId);
  const avgRpe=sets=>{const arr=sets.map(s=>s.rpe).filter(n=>Number.isFinite(n));return arr.length?round(arr.reduce((a,b)=>a+b,0)/arr.length):null};
  const change=(cur,prev)=>prev>0?round(100*(cur-prev)/prev):null;
  function summarise(live,history,requestedLift){
@@ -53,7 +53,7 @@
     const matches=(session.exercises||[]).filter(e=>{
      if(E.canonical(e.name)!==group.name)return false;
      const prior=e.programmeLink||E.programmeLink?.(e,group.name)||null;
-     return link?sameTrack(link,prior)&&prior.week<link.week:!group.programmed&&!prior;
+     return link?sameTrack(link,prior)&&prior.week<link.week&&!prior.recovery:!group.programmed&&!prior;
     });
     const eligible=matches.find(e=>topSet((e.sets||[]).filter(working),e.programmeLink||E.programmeLink?.(e,group.name)));
     if(eligible){previous=session;previousWork=eligible.sets.filter(working);previousLink=eligible.programmeLink||E.programmeLink?.(eligible,group.name)||null;break;}

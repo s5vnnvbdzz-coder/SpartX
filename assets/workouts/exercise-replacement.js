@@ -81,6 +81,27 @@
     result.sets=result.sets.map(s=>({...s,reps:''}));
    }
   }
+  const block=exercise.programmeLink;
+  if(!isCardio&&adaptive&&block?.system==='adaptive-block'&&block.mode==='powerlifting'&&block.slot==null&&['assistance','secondary'].includes(block.role)&&global.SXCore?.substituteAssistance){
+   const week=Number(block.week),effortWeek=week<=3?week:week<=8?4:5;
+   let history=[];try{history=JSON.parse(storage?.getItem('spartx_db')||'{}').sessions||[]}catch(_){}
+   history=history.map(s=>({...s,exercises:(s.exercises||[]).filter(e=>!(e.programmeLink?.system==='adaptive-block'&&(e.programmeLink.recovery||e.programmeLink.programmeId===block.programmeId&&Number(e.programmeLink.week)>=week)))}));
+   const plan=global.SXCore.substituteAssistance(exercise,nextName,history,{effortWeek,plannedSets:block.plannedSets,targetRpe:block.targetRpe,equipment:adaptive.equipmentRules?.(storage)||{}});
+   if(plan){
+    const family=global.SXCore.profile,original=family(exercise.name),replacement=family(nextName);
+    const equivalent=block.role==='secondary'&&original&&replacement&&original.pattern===replacement.pattern&&original.primary===replacement.primary&&/^(?:pause|paused|tempo|closegrip|back|bench|deadlift|overhead)/.test(norm(nextName));
+    const role=equivalent?'secondary':'assistance';
+    const count=Math.max(1,Math.min(block.plannedSets||3,plan.sets)),target=Math.min(plan.targetRpe,Number(block.targetRpe)||7,block.recovery?6:9);
+    const min=equivalent?block.repsMin:plan.min,max=equivalent?block.repsMax:plan.max;
+    const reps=equivalent?min:Math.max(min,Math.min(max,plan.targetReps||min));
+    // A substitute never inherits the previous exercise's loads or technical ceiling.
+    const kg=block.recovery||equivalent||target<plan.targetRpe?'':Number(plan.suggestedKg)>0?String(plan.suggestedKg):'';
+    result.programmeLink={system:block.system,programmeId:block.programmeId,mode:block.mode,dayId:block.dayId,week,exerciseName:nextName,role,lift:equivalent?block.lift:null,expected:block.expected,plannedSets:count,repsMin:min,repsMax:max,targetRpe:target,prescribedReps:reps,prescribedKg:kg||null,plannedWorkingSets:Array.from({length:count},()=>({weight:kg,reps})),recovery:!!block.recovery,adaptive:role==='assistance'&&!block.recovery,protectedPrescription:equivalent,substitutionVersion:1,substitutedFrom:block.substitutedFrom||exercise.name,slotRole:block.slotRole||block.role};
+    result.rest=plan.rest;
+    result.notes='AscensionX Periodised substitute · Week '+week+' · '+min+'–'+max+' reps · Target RPE '+target+' · '+(equivalent?'Controlled secondary technique. ':block.role==='secondary'?'Different movement: does not complete original technique slot. ':'Training day only. ')+plan.reason;
+    result.sets=Array.from({length:count},()=>({weight:kg,reps:String(reps),rpe:'',type:'Working Set',done:false}));
+   }
+  }
   if(!isCardio&&norm(nextName)==='benchpressstatichold'){
    result.sets=Array.from({length:3},()=>({weight:'',reps:0,durationSeconds:'',rpe:'',type:'Isometric Hold',done:false}));
    delete result.sxStrengthSizeCompanion;delete result.sxPowerbuildingSupport;
@@ -99,6 +120,7 @@
   return {
    exercise:result,hadLoggedData:hasRecordedData(exercise),
    unlinksAscension:!!exercise.ascensionLink,
+   unlinksPeriodised:!!(block?.system==='adaptive-block'&&block.mode==='powerlifting'&&(block.role==='primary'||block.role==='secondary'&&result.programmeLink?.role!=='secondary')),
    unlinksBodybuilding:!!exercise.bodybuildingLink&&isCardio,
    source531:!!(exercise.notes&&/(?:Imported from SpartanX Tools|SpartanX cycle:)/.test(exercise.notes))
   };

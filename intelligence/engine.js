@@ -20,7 +20,7 @@
   const ALIASES = {
     'barbell bench press':'Bench Press','flat bench press':'Bench Press',
     'barbell back squat':'Squat','back squat':'Squat','squats':'Squat','back squats':'Squat',
-    'paused back squat':'Squat','high bar back squat':'Squat','low bar squat':'Squat',
+    'paused back squat':'Pause Squat','paused squat':'Pause Squat','pause squat':'Pause Squat','high bar back squat':'Squat','low bar squat':'Squat',
     'conventional deadlift':'Deadlift','barbell deadlift':'Deadlift',
     'ohp':'Overhead Press','shoulder press':'Overhead Press',
     'barbell overhead press':'Overhead Press','bent over row':'Barbell Row',
@@ -77,7 +77,15 @@
     const raw=ex?.sxStrengthSizeCompanion||ex?.sxPowerbuildingSupport;
     // Re-normalisation (bridge/import -> analyse) must preserve validated support links.
     const prior=ex?.programmeLink;
-    if(!raw&&prior?.role==='support'&&Number.isFinite(Date.parse(prior.cycleId))&&Number.isInteger(Number(prior.week))&&Number(prior.week)>=1&&Number(prior.week)<=6){
+    if(!raw&&prior?.system==='adaptive-block'&&prior.mode==='powerlifting'&&typeof prior.programmeId==='string'&&prior.programmeId.length>0&&prior.programmeId.length<=120&&typeof prior.dayId==='string'&&prior.dayId.length>0&&Number.isInteger(Number(prior.week))&&Number(prior.week)>=1&&Number(prior.week)<=12&&canonical(prior.exerciseName)===canonical(name)){
+      const sourceRole=prior.sourceRole||prior.role;
+      if(!['primary','secondary','assistance'].includes(sourceRole)||sourceRole==='primary'&&(!CORE.includes(canonical(name))||canonical(prior.lift||prior.sessionLift)!==canonical(name)||prior.substitutedFrom))return null;
+      const count=Number(prior.plannedCount??prior.plannedSets),target=Number(prior.targetRpe);
+      const planned=prior.plannedWorkingSets||prior.plannedSets;
+      const plannedSets=Array.isArray(planned)&&planned.length===count&&count<=20&&planned.every(p=>Number(p.weight)>0&&Number(p.weight)<=1500&&Number.isInteger(Number(p.reps))&&Number(p.reps)>0&&Number(p.reps)<=100)?planned.map(p=>({weight:Number(p.weight),reps:Number(p.reps)})):null;
+      return {system:'adaptive-block',mode:'powerlifting',programmeId:prior.programmeId,cycleId:prior.programmeId,dayId:prior.dayId,week:Number(prior.week),role:sourceRole==='primary'?'primary':'support',sourceRole,exerciseName:canonical(name),lift:prior.lift||prior.sessionLift||null,sessionLift:canonical(prior.lift||prior.sessionLift||''),plannedCount:Number.isInteger(count)&&count>=1&&count<=20?count:null,plannedSets,targetRpe:target>=6&&target<=10?target:null,recovery:prior.recovery===true};
+    }
+    if(!raw&&prior?.role==='support' &&Number.isFinite(Date.parse(prior.cycleId))&&Number.isInteger(Number(prior.week))&&Number(prior.week)>=1&&Number(prior.week)<=6){
       return {role:'support',cycleId:String(prior.cycleId),week:Number(prior.week),sessionLift:canonical(prior.sessionLift||''),plannedCount:Number.isInteger(prior.plannedCount)&&prior.plannedCount>0&&prior.plannedCount<=20?prior.plannedCount:null,plannedSets:Array.isArray(prior.plannedSets)&&prior.plannedSets.length===prior.plannedCount&&prior.plannedSets.length<=20&&prior.plannedSets.every(p=>p&&Number.isFinite(p.weight)&&p.weight>0&&p.weight<=1500&&Number.isInteger(p.reps)&&p.reps>0&&p.reps<=100)?prior.plannedSets.map(p=>({weight:p.weight,reps:p.reps})):null,targetRpe:Number(prior.targetRpe)>=6&&Number(prior.targetRpe)<=10?Number(prior.targetRpe):null};
     }
     if(!raw||!Number.isFinite(Date.parse(raw.cycleId))||!Number.isInteger(Number(raw.week))||
@@ -101,7 +109,14 @@
   }
   function normalisedProgramme(ex){
     const link=ex.ascensionLink;
-    if(!link)return null;
+    if(!link){
+      const block=ex.programmeLink;
+      if(block?.system==='adaptive-block'&&block.role==='primary'){
+        const working=ex.sets.filter(strengthWorking);
+        return {...block,complete:!!block.plannedCount&&working.length>=block.plannedCount,workingSets:working};
+      }
+      return null;
+    }
     const working=ex.sets.filter(isWorking);
     const complete=working.length===link.plannedSets.length&&
       working.every((set,i)=>set.weight>0&&set.reps>=link.plannedSets[i].reps);
@@ -212,9 +227,9 @@
       if(!evidence)continue;
       (moves[ex.name] ||= []).push({
         date:s.date,...evidence,id:s.id,
-        cycleId:ex.historyLink?.cycleId,week:ex.historyLink?.week,
+        cycleId:ex.historyLink?.cycleId||(ex.programmeLink?.system==='adaptive-block'&&ex.programmeLink.role==='primary'?ex.programmeLink.cycleId:undefined),week:ex.historyLink?.week??ex.programmeLink?.week,
         programme:normalisedProgramme(ex),source:'Workout history',
-        track:recovery?'deload':ex.historyLink?'primary':
+        track:recovery?'deload':ex.historyLink||ex.programmeLink?.role==='primary'?'primary':
           ['support','additional'].includes(ex.programmeLink?.role)?'support':'independent'
       });
     }
@@ -275,7 +290,8 @@
       const delta=(first&&latest&&first!==latest)?+(100*(latest.max-first.max)/first.max).toFixed(1):null;
       const cycleCoverage=[...new Set(history.filter(r=>r.cycleId).map(r=>r.cycleId))].sort((a,b)=>Date.parse(a)-Date.parse(b)).map(cycleId=>{
         const rows=[...latestBySlot.values()].filter(r=>r.cycleId===cycleId);
-        return {cycleId,weeks:rows.filter(r=>r.week!==6).map(r=>r.week).sort((a,b)=>a-b),deload:rows.some(r=>r.week===6)};
+        const periodised=rows.some(r=>r.programme?.system==='adaptive-block');
+        return {cycleId,...(periodised?{periodised:true,recoveryWeeks:rows.filter(r=>r.track==='deload').map(r=>r.week)}:{}),weeks:rows.filter(r=>periodised?r.track!=='deload':r.week!==6).map(r=>r.week).sort((a,b)=>a-b),deload:!periodised&&rows.some(r=>r.week===6)};
       });
       const combinedRecords=trendRecords.filter(r=>Number.isFinite(r.combinedMax)).map(r=>({...r,max:r.combinedMax}));
       const actualRecords=(actual[name]||[]).filter(r=>dayStamp(r.date)>=from).sort((a,b)=>dayStamp(a.date)-dayStamp(b.date));
@@ -384,6 +400,10 @@
     const latest=Array.isArray(records)?records.at(-1):null;
     // An AscensionX progression is rep-prescription driven, not a generic
     // five-rep strength-estimate rule. Handle even the first logged week.
+    if(latest?.programme?.system==='adaptive-block'){
+      const p=latest.programme,hard=p.targetRpe!=null&&p.workingSets.some(s=>s.rpe!=null&&s.rpe>p.targetRpe+1);
+      return {kind:!p.complete||hard?'caution':'neutral',title:!p.complete?'Review incomplete Periodised exposure':hard?'Review effort against the prescribed target':'Follow CORE’s Periodised prescription',detail:'Week '+p.week+' · '+p.workingSets.length+' of '+(p.plannedCount||'unknown')+' planned working sets logged. CORE derives the next phase-specific load from saved evidence; no separate Intelligence load increase.',next:null,nextLabel:'Review Periodised programme',programme:true,confidence:'Moderate'};
+    }
     if(latest?.programme)return ascensionRecommendation(latest.programme);
     if(!records||records.length<2)return {kind:'neutral',title:'More data needed',detail:'Log at least two comparable work sessions to establish a trend.',next:null,confidence:'Low'};
     const previous=records.at(-2),rpe=latest.set.rpe;

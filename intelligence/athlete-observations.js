@@ -170,13 +170,16 @@ function adviceOutcome(sessions=[],exercise={},options={}){
   });
   return {reviews:rows.sort((a,b)=>b.observedOn.localeCompare(a.observedOn)),signals,readOnly:true,causal:false,autoApply:false};
  }
- function activeTechniqueReviews(storage){
-  try{const state=JSON.parse(storage.getItem('sx_adaptive_blocks_v1')||'null');if(state?.version!==1||!Array.isArray(state.programmes))return [];
-   const p=state.programmes.find(x=>x?.id===state.activeId&&x.periodisedVersion===1&&x.mode==='powerlifting');
-   return Array.isArray(p?.techniqueReviews)?p.techniqueReviews:[];
-  }catch(_){return [];}
+ function activePeriodisedPlan(storage){
+  try{const state=JSON.parse(storage.getItem('sx_adaptive_blocks_v1')||'null');if(state?.version!==1||!Array.isArray(state.programmes))return null;
+   return state.programmes.find(x=>x?.id===state.activeId&&x.periodisedVersion===1&&x.mode==='powerlifting')||null;
+  }catch(_){return null;}
  }
- return Object.freeze({VERSION,measuredRest,analyse,adviceOutcome,techniqueReview,techniqueEvidence,activeTechniqueReviews});
+ function activeTechniqueReviews(storage){
+  const p=activePeriodisedPlan(storage);
+  return Array.isArray(p?.techniqueReviews)?p.techniqueReviews:[];
+ }
+ return Object.freeze({VERSION,measuredRest,analyse,adviceOutcome,techniqueReview,techniqueEvidence,activePeriodisedPlan,activeTechniqueReviews});
 }
 const api=createAthleteObservations();
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXAthleteObservations=api;

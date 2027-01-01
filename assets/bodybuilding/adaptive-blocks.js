@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const core=root.SXCore||(typeof require==='function'?require('../core/programming-engine.js'):null);
+const deviation=root.SXSessionDeviation||(typeof require==='function'?require('../core/session-deviation.js'):null);
 const KEY='sx_adaptive_blocks_v1', LIFTS=['Back Squat','Bench Press','Deadlift'];
 const PL=[
 [72.5,6,67.5,3,6,7],[75,6,70,4,6,7],[77.5,5,72.5,4,5,7.5],[80,5,75,4,5,8],[77.5,4,70,2,4,7],
@@ -213,7 +214,7 @@ function sessionComplete(session,p,w,day){
   // complete. Omitted optional assistance must not force the athlete to repeat
   // that exposure. Preserve exact historical slot and exercise identities.
   const primary=expected.filter(x=>x.role==='primary');
-  if(primary.length)return primary.every(completed);
+  if(primary.length)return primary.every(x=>completed(x)||phased(p)&&!recoveryFor(p,w)&&!testFor(p,w)&&linked.some(e=>matches(e,p.id,w,day.id,x.name)&&deviation?.analyseExercise(e,{programmeId:p.id,plan:p})?.modifiedComplete));
   // On support-only days require an actual logged support exposure, not just
   // an empty or warm-up-only save. Technique-led slots retain their prescribed
   // secondary working sets; other assistance is optional.
@@ -253,6 +254,9 @@ function evidence(p,lift,history,before){
  for(const s of history||[])for(const ex of s.exercises||[]){
  const l=ex.programmeLink,w=Number(l?.week);
  if(!(w>=1&&w<before)||l?.role!=='primary'||l.lift!==lift||!matches(ex,p.id,w,l.dayId,lift)||recoveryFor(p,w)||p.mode==='powerlifting'&&w>=(modern(p)?11:13))continue;
+ // An unscheduled heavy single is strength-test evidence, not an ordinary
+ // top-set response. Never reward or penalise mixed-dose testing as progression.
+ if(phased(p)&&deviation?.analyseExercise(ex,{programmeId:p.id,plan:p})?.testLike)continue;
  const top=(ex.sets||[]).find(x=>/^top set$/i.test(x.type||''));
  if(!validRpe(top)||!(num(l.targetRpe)>=6&&num(l.targetRpe)<=9)||!(num(l.prescribedReps)>=1)||!(num(l.prescribedKg)>0))continue;
  // Require the actual primary exposure, not a substituted or duplicate workout.
@@ -560,6 +564,38 @@ function inheritAssistance(p,w,sessions,history){
  });
  return {sessions:mapped,inherited:{source:inherited.source,effortWeek,coverage:modern(p)?inherited.coverage:core.inheritedCoverage(mapped,effortWeek)}};
 }
+// A high-effort unplanned test creates a bounded next-training-week support
+// guard, not a diagnosis or a direct primary load/1RM change. A logged
+// session and a fixed RDL or protected technical dose remain authoritative.
+function deviationReview(p,history=[]){
+ return phased(p)&&deviation?deviation.analyseHistory(history,{programmeId:p.id,plan:p}).filter(r=>r.kind!=='as-prescribed'):[];
+}
+function deviationGuard(p,w,sessions,history){
+ const risks=phased(p)&&deviation?deviation.nextWeekRisk(history,p,w):[];
+ const families=new Set(risks.map(r=>r.family));
+ const changes=[];
+ if(!families.size||recoveryFor(p,w)||testFor(p,w))return {sessions,risks,changes};
+ const affected=e=>{
+  if(e.lift&&families.has(deviation.family(e.lift)))return true;
+  const info=core.profile(e.name),p=core.exerciseIntelligence.get(e.name);
+  return families.has('lower')&&['Quads','Hamstrings','Glutes','Calves','Adductors'].includes(info?.primary)||
+   families.has('press')&&(['Chest','Triceps'].includes(info?.primary)||/^(?:horizontal-press|incline-press|vertical-press|dip)$/.test(p?.pattern||''));
+ };
+ const mapped=sessions.map(d=>{
+  if(d.blocked||history.some(s=>(s.exercises||[]).some(e=>e.programmeLink?.system==='adaptive-block'&&e.programmeLink.programmeId===p.id&&Number(e.programmeLink.week)===w&&e.programmeLink.dayId===d.id&&setsFor(e).length)))return d;
+  return {...d,exercises:d.exercises.map(e=>{
+   if(!affected(e))return e;
+   const note='Recent high-effort unplanned singles: review recovery; do not chase another maximal effort.';
+   if(e.role==='primary'||e.role==='secondary')return {...e,reason:e.reason+' '+note};
+   if(e.role!=='assistance'||norm(e.name)==='romaniandeadlift'||e.weakPointTechnique||e.deloadSupport)return e;
+   if(e.targetRpe>7)changes.push({day:d.id,name:e.name,fromRpe:e.targetRpe,toRpe:7});
+   // Hold baseline set count for the affected movement; do not add volume
+   // while recovery is uncertain. Load remains guided by the new target RPE.
+   return {...e,targetRpe:Math.min(e.targetRpe,7),protectedPrescription:true,reason:e.reason+' '+note+' Hold baseline sets; assistance RPE capped at 7.'};
+  })};
+ });
+ return {sessions:mapped,risks,changes};
+}
 function prescribeWeek(p,w,history=[]){
  p=settingsAt(p,w);
  const feedback=modern(p)?recoveryFeedback(p,w,history):null;
@@ -576,8 +612,10 @@ function prescribeWeek(p,w,history=[]){
   // logged day slot. All completed history remains authoritative.
   distributed=core.redistributeMovement(usable,{offsets,locked:d=>history.some(s=>sessionComplete(s,p,w,d)),protect:(d,e)=>history.some(s=>(s.exercises||[]).some(x=>x.programmeLink?.programmeId===p.id&&x.programmeLink?.dayId===d.id&&norm(x.name)===norm(e.name)&&x.sets?.some(z=>z.done===true)))});
  }
- const result=core.optimiseWeek(distributed.sessions,history,{goal:p.mode,programmeId:p.id,week:w,experience:p.experience,trainingDays:p.trainingDays,lowReadiness:p.lowReadiness,recovery:recoveryFor(p,w)||p.mode==='powerlifting'&&w>=11,assessment:testFor(p,w),enabled:[2,3,4,5].includes(p.coreVersion),allowIncrease:p.mode==='powerbuilding'||(phased(p)?w<=3:w<=4),maxSets:4});
- return {...result,inherited,recoveryFeedback:feedback,movementDistribution:{before:distributed.before,after:distributed.after,changes:distributed.changes,heuristic:true},blockReview:core.reviewBlock(history,{programmeId:p.id,beforeWeek:w,lowReadiness:p.lowReadiness}),architecture:core.architecture.audit(result.sessions,{requiredLifts:selected(p),maxVariations:2,allowEmpty:recoveryFor(p,w)})};
+ const guard=deviationGuard(p,w,distributed.sessions,history);
+ const comparable=phased(p)&&deviation?deviation.comparableHistory(history,{programmeId:p.id,plan:p}):history;
+ const result=core.optimiseWeek(guard.sessions,comparable,{goal:p.mode,programmeId:p.id,week:w,experience:p.experience,trainingDays:p.trainingDays,lowReadiness:p.lowReadiness,recovery:recoveryFor(p,w)||p.mode==='powerlifting'&&w>=11,assessment:testFor(p,w),enabled:[2,3,4,5].includes(p.coreVersion),allowIncrease:p.mode==='powerbuilding'||(phased(p)?w<=3:w<=4),maxSets:4});
+ return {...result,inherited,recoveryFeedback:feedback,deviationGuard:{risks:guard.risks,changes:guard.changes},movementDistribution:{before:distributed.before,after:distributed.after,changes:distributed.changes,heuristic:true},blockReview:core.reviewBlock(comparable,{programmeId:p.id,beforeWeek:w,lowReadiness:p.lowReadiness}),architecture:core.architecture.audit(result.sessions,{requiredLifts:selected(p),maxVariations:2,allowEmpty:recoveryFor(p,w)})};
 }
 function prescribe(p,w,dayId,history=[]){
  if(!p||!Number.isInteger(w)||w<1||w>p.weeks)return null;
@@ -588,9 +626,9 @@ function logger(p,day){
  if(!day.exercises.length)throw Error('No exercises prescribed; review the programme.');
  const expected=day.exercises.map(e=>({name:e.name,role:e.role,count:e.sets.filter(s=>s.type!=='Warm-up').length}));
  return day.exercises.map(e=>({name:e.name,rest:e.rest,notes:day.phase+' · Week '+day.week+' · '+(phased(p)&&e.role==='primary'?'Top set RPE '+e.targetRpe+(e.sets.some(s=>s.type==='Backdown Set')?' · Back-down RPE '+e.backRpe:''):e.repsMin+'–'+e.repsMax+' reps · Target RPE '+e.targetRpe)+' · '+e.reason,
- programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,plannedWorkingSets:e.sets.filter(s=>s.type!=='Warm-up').map(s=>({weight:s.weight,reps:s.reps})),recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true,...(e.assessment?{assessment:e.assessment}:{})},
+ programmeLink:{system:'adaptive-block',programmeId:p.id,mode:p.mode,...(phased(p)?{goal:'powerlifting',periodisedVersion:1}:{}),dayId:day.id,week:day.week,exerciseName:e.name,role:e.role,lift:e.lift||null,expected,plannedSets:expected.find(x=>x.name===e.name).count,repsMin:e.repsMin,repsMax:e.repsMax,targetRpe:e.targetRpe,prescribedKg:e.prescribedKg,prescribedReps:e.prescribedReps,plannedWorkingSets:e.sets.filter(s=>s.type!=='Warm-up').map(s=>({weight:s.weight,reps:s.reps})),...(phased(p)&&e.role==='primary'&&e.oneRM?{referenceOneRM:e.oneRM}:{}),recovery:day.recovery,adaptive:e.role==='assistance'&&!day.recovery&&!(e.protectedPrescription&&e.name==='Romanian Deadlift'),protectedPrescription:e.protectedPrescription===true,...(e.assessment?{assessment:e.assessment}:{})},
  sets:e.sets.map(s=>({...s,weight:String(s.weight),reps:String(s.reps),rpe:'',done:false}))}));
 }
-root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,periodisedPlans,addCycle,deleteCycle,resumeCycle,hasDraft,settingsAt,editWeek,editCycle,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recordTechniqueReview,recoveryFeedback,upgradePhasePlans,assessmentConfig,assessmentNext});
+root.SXAdaptiveBlocks=Object.freeze({KEY,LIFTS,choices,techniqueOptions:core.techniqueOptions,PL,PL12,PL12_PHASED,PB,allLifts,selected,phaseFor,create,duplicateClassic,read,save,active,periodisedPlans,addCycle,deleteCycle,resumeCycle,hasDraft,settingsAt,editWeek,editCycle,phase,template,progress,trainingMax,prescribe,prescribeWeek,logger,sessionComplete,feedbackWeek,weaknessesFor,setFeedback,recordTechniqueReview,recoveryFeedback,deviationReview,upgradePhasePlans,assessmentConfig,assessmentNext});
 })(typeof window!=='undefined'?window:globalThis);
 

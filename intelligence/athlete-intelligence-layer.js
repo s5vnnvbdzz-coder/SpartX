@@ -125,10 +125,15 @@ function learn(exposures,beforeMs){
   return {version:'1.0-candidate',strength:strength.sort(byRecent),fatigue:fatigue.sort(byRecent),recovery:recovery.sort(byRecent),overlap,effectiveness:effectiveness.sort(byRecent),readOnly:true,causal:false,physiologicalReadiness:false};
  }
 
-function build({core,programmes=[],sessions=[],techniqueReviews=[],beforeMs,goal}={}){
+function build({core,programmes=[],sessions=[],techniqueReviews=[],periodisedPlan=null,beforeMs,goal}={}){
  if(!finite(beforeMs)||!core?.responseProfile)throw Error('Explicit evidence cutoff and CORE response model required');
  const history=clean(sessions,beforeMs,'date','id');
- const model=core.responseProfile(history,{now:beforeMs,...(goal?{goal}:{})});
+ const detector=root.SXSessionDeviation||(typeof require==='function'?require('../assets/core/session-deviation.js'):null);
+ const active=periodisedPlan?.periodisedVersion===1&&periodisedPlan.methodologyVersion===2&&periodisedPlan.mode==='powerlifting'&&periodisedPlan.id?periodisedPlan:null;
+ const deviations=active&&detector?detector.analyseHistory(history,{programmeId:active.id,plan:active,beforeMs}).filter(r=>r.kind!=='as-prescribed'):[];
+ const marked=detector?detector.comparableHistory(history):history;
+ const comparable=active&&detector?detector.comparableHistory(marked,{programmeId:active.id,plan:active}):marked;
+ const model=core.responseProfile(comparable,{now:beforeMs,...(goal?{goal}:{})});
  const accepted=Array.isArray(programmes)?programmes:[],ids=new Set(),duplicates=new Set();
  for(const p of accepted){if(typeof p?.id!=='string'||!p.id)continue;if(ids.has(p.id))duplicates.add(p.id);ids.add(p.id);}
  const outcomes=[],cycles=[];
@@ -142,7 +147,7 @@ function build({core,programmes=[],sessions=[],techniqueReviews=[],beforeMs,goal
  }
  const rest=root.SXAthleteObservations?.analyse?.(history,{beforeMs})||null;
  const technique=root.SXAthleteObservations?.techniqueEvidence?.(techniqueReviews,{core,beforeMs})||null;
- return {version:VERSION,cutoff:beforeMs,goal:goal||null,observations:model.observations,knownEffort:model.knownEffort,programmeCount:model.programmeCount,exerciseResponses:model.exerciseResponses,cycles,outcomes,forecast:forecast(model.exposures),learning:learn(model.exposures,beforeMs),predictive:predictive(model.exposures,beforeMs),rest,technique,readOnly:true,causal:false,shadowOnly:true};
+ return {version:VERSION,cutoff:beforeMs,goal:goal||null,observations:model.observations,knownEffort:model.knownEffort,programmeCount:model.programmeCount,exerciseResponses:model.exerciseResponses,cycles,outcomes,forecast:forecast(model.exposures),learning:learn(model.exposures,beforeMs),predictive:predictive(model.exposures,beforeMs),rest,technique,deviations,readOnly:true,causal:false,shadowOnly:true};
 }
 function summary(s){
  return {version:VERSION,observations:s.observations,knownEffort:s.knownEffort,programmeCount:s.programmeCount,decisionOutcomes:s.outcomes.length,favourableAssociations:s.outcomes.filter(x=>x.status==='favourable-effort-association').length,forecast:s.forecast,predictive:s.predictive,learning:{version:s.learning.version,name:s.learning.name,cohorts:s.learning.cohorts,observations:s.learning.observations,qualified:s.learning.qualified,findings:s.learning.findings.slice(0,12),shadowOnly:true,autoApply:false},shadowOnly:true};
